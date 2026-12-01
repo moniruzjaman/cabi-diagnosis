@@ -1,9 +1,8 @@
 // AICopilotTab — AI copilot for extension officers
 // Extracted from App.jsx (UI/UX Enhancement Plan refactor)
 
-import React, { useState, useCallback } from "react";
+import { useState, useCallback } from "react";
 import { lightThemeFull } from "../../data/themes.js";
-import { signedFetch } from "../shared/apiUtils.js";
 import { buildCaseContext } from "../../intelligence/copilotContext.js";
 
 /**

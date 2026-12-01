@@ -1,12 +1,10 @@
 // CABIGuideTab — CABI Plantwise guide with protocol, ETL, nutrients, IPM, resistance
 // Extracted from App.jsx (UI/UX Enhancement Plan refactor)
 
-import React, { useState, useEffect } from "react";
+import { useState, useEffect } from "react";
 import { lightThemeFull } from "../../data/themes.js";
 import { CABI_GUIDE } from "../../data/cabiGuide.js";
 import useTTS from "../../games/useTTS.js";
-import { signedFetch } from "../shared/apiUtils.js";
-import { MediaFrame } from "./MediaFrame.jsx";
 import MoAPesticideRegistryView from "../pesticide/MoAPesticideRegistryView.jsx";
 
 /**

@@ -1,7 +1,6 @@
 // DiagnosisHistory — recent diagnosis history carousel
 // Extracted from App.jsx (UI/UX Enhancement Plan refactor)
 
-import React from "react";
 import { lightThemeFull } from "../../data/themes.js";
 
 /**

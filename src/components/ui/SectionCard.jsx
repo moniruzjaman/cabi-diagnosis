@@ -1,7 +1,7 @@
 // SectionCard — collapsible card for diagnosis result sections
 // Extracted from App.jsx (UI/UX Enhancement Plan refactor)
 
-import React, { useState } from "react";
+import { useState } from "react";
 import { lightThemeFull } from "../../data/themes.js";
 import { getMeta, getFriendlySectionTitle, simplifyFarmerText, renderInline } from "../shared/helpers.jsx";
 

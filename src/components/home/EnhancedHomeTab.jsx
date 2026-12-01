@@ -1,7 +1,6 @@
 // EnhancedHomeTab — home tab with stakeholder hero, weather, hub cards, learning path, recent activity
 // Extracted from App.jsx (UI/UX Enhancement Plan refactor)
 
-import React from "react";
 import { lightThemeFull } from "../../data/themes.js";
 import { HeroStakeholderSection } from "../HeroStakeholderSection.jsx";
 import WeatherDecisionSummary from "../WeatherDecisionSummary.jsx";

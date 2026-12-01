@@ -1,7 +1,6 @@
 // FieldConfirmation — field confirmation steps display
 // Extracted from App.jsx (UI/UX Enhancement Plan refactor)
 
-import React from "react";
 import { lightThemeFull } from "../../data/themes.js";
 
 /**

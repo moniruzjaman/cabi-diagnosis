@@ -23,11 +23,7 @@ export function getCurrentSeason() {
 }
 
 /** District matching helper */
-export function findDistrictMatch(...values) {
-  const checks = values
-    .flat()
-    .filter(Boolean)
-    .map((v) => String(v).toLowerCase());
+export function findDistrictMatch() {
   // DISTRICTS would need to be imported from cropRegistry or passed in
   // For now, return empty - components should pass district list
   return "";

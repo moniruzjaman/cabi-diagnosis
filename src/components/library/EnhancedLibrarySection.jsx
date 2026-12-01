@@ -1,7 +1,7 @@
 // EnhancedLibrarySection — main library section with video, slides, readings, audio
 // Extracted from App.jsx (UI/UX Enhancement Plan refactor)
 
-import React, { useState } from "react";
+import { useState } from "react";
 import { lightThemeFull } from "../../data/themes.js";
 import { LIBRARY_MEDIA } from "../../data/libraryMedia.js";
 import { toDrivePreviewUrl, toDriveViewUrl, toDriveDownloadUrl } from "../shared/helpers.jsx";

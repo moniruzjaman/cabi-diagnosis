@@ -1,7 +1,7 @@
 // AudioPodcastCard — audio player for Google Drive podcasts
 // Extracted from App.jsx (UI/UX Enhancement Plan refactor)
 
-import React, { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect } from "react";
 import { lightThemeFull } from "../../data/themes.js";
 import { toDriveDownloadUrl, toDriveViewUrl, formatTime } from "../shared/helpers.jsx";
 

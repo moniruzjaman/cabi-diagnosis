@@ -1,7 +1,6 @@
 // SixPillarHomeDashboard — main home dashboard with six-pillar workflow
 // Extracted from App.jsx (UI/UX Enhancement Plan refactor)
 
-import React from "react";
 import { lightThemeFull } from "../../data/themes.js";
 import { getCaseStats, getActiveCases, getDueReminders, getLearningInsights } from "../../data/cropHealthCases.js";
 import { getCurrentRiskAlerts } from "../../data/cropCalendar.js";

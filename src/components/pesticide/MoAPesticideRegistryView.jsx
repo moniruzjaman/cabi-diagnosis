@@ -1,7 +1,7 @@
 // MoAPesticideRegistryView — DAE-registered pesticide database with MoA lookup
 // Extracted from App.jsx (UI/UX Enhancement Plan refactor)
 
-import React, { useState, useEffect } from "react";
+import { useState, useEffect } from "react";
 import { lightThemeFull } from "../../data/themes.js";
 import { getRegisteredProducts } from "../../data/pesticideRegistry.js";
 import { lookupMoA } from "../../data/moaDatabase.js";

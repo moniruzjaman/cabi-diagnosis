@@ -1,7 +1,7 @@
 // VoiceDiagnosis — voice input for symptoms (Bangla)
 // Extracted from App.jsx (UI/UX Enhancement Plan refactor)
 
-import React, { useState, useRef, useCallback } from "react";
+import { useState, useRef, useCallback } from "react";
 import { lightThemeFull } from "../../data/themes.js";
 
 /**

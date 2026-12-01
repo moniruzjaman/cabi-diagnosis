@@ -1,7 +1,6 @@
 // QuickCropRow — horizontal crop selector for diagnosis
 // Extracted from App.jsx (UI/UX Enhancement Plan refactor)
 
-import React from "react";
 import { lightThemeFull } from "../../data/themes.js";
 
 /** @type {Array<{id:string,en:string,label:string,emoji:string,color:string}>} */

@@ -1,8 +1,6 @@
 // UrgencyBanner — urgency indicator for diagnosis results
 // Extracted from App.jsx (UI/UX Enhancement Plan refactor)
 
-import React from "react";
-import { lightThemeFull } from "../../data/themes.js";
 
 const URGENCY_ACTION_BN = {
   immediate: "আজই ব্যবস্থা নিন — প্রথমে নিরাপদ (সবুজ তালিকা) ব্যবস্থা; প্রয়োজনে নিবন্ধিত পণ্য, নিরাপত্তা মেনে।",
@@ -19,7 +17,7 @@ const URGENCY_TONES = { immediate: "danger", within_3_days: "warning", within_we
  * @param {boolean} props.etlExceeded - Whether ETL is exceeded
  * @param {Object} [props.C=lightThemeFull] - Theme tokens
  */
-export default function UrgencyBanner({ urgency, actionRequired, etlExceeded, C = lightThemeFull }) {
+export default function UrgencyBanner({ urgency, actionRequired, etlExceeded }) {
   const cfg = {
     immediate: {
       bg: "#fef2f2",

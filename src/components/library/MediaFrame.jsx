@@ -1,7 +1,6 @@
 // MediaFrame — iframe wrapper for Google Drive media
 // Extracted from App.jsx (UI/UX Enhancement Plan refactor)
 
-import React from "react";
 import { lightThemeFull } from "../../data/themes.js";
 
 /**

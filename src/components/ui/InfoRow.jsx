@@ -1,7 +1,6 @@
 // InfoRow — icon + label + value row for weather/crop info
 // Extracted from App.jsx (UI/UX Enhancement Plan refactor)
 
-import React from "react";
 import { lightThemeFull } from "../../data/themes.js";
 
 /**

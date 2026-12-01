@@ -1,7 +1,7 @@
 // FeedbackPanel — user feedback collection for diagnosis results
 // Extracted from App.jsx (UI/UX Enhancement Plan refactor)
 
-import React, { useState } from "react";
+import { useState } from "react";
 import { lightThemeFull } from "../../data/themes.js";
 import { buildFeedbackMessage, postJson } from "../shared/apiUtils.js";
 

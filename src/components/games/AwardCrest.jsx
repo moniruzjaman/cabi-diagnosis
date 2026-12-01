@@ -1,15 +1,14 @@
 // AwardCrest — game achievement badge
 // Extracted from App.jsx (UI/UX Enhancement Plan refactor)
 
-import React, { useState, useEffect } from "react";
-import { lightThemeFull } from "../../data/themes.js";
+import { useState, useEffect } from "react";
 
 /**
  * @param {Object} props
  * @param {Object} props.game - Game object { id }
  * @param {Object} [props.C=lightThemeFull] - Theme tokens
  */
-export default function AwardCrest({ game, C = lightThemeFull }) {
+export default function AwardCrest({ game }) {
   const STORAGE_KEY = `game-${game.id}-high`;
   const [highScore, setHighScore] = useState(() => {
     try {

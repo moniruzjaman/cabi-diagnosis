@@ -30,7 +30,6 @@ export default function ConflictResolutionModal({ C = lightThemeFull, conflict, 
     if (field === "status") {
       const activeStatuses = ["active", "monitoring", "needs_attention"];
       const localActive = activeStatuses.includes(local.status);
-      const serverActive = activeStatuses.includes(server.status);
       return { ...local, status: localActive ? local.status : server.status };
     }
     return { ...local, [field]: server[field] };

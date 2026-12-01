@@ -1,7 +1,6 @@
 // SprayingWidget — weather-based spray condition indicator
 // Extracted from App.jsx (UI/UX Enhancement Plan refactor)
 
-import React from "react";
 import { lightThemeFull } from "../../data/themes.js";
 import { getSprayingCondition } from "../shared/helpers.jsx";
 

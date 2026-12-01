@@ -1,7 +1,6 @@
 // WeatherBar — weather display with risk assessment
 // Extracted from App.jsx (UI/UX Enhancement Plan refactor)
 
-import React from "react";
 import { lightThemeFull } from "../../data/themes.js";
 import { assessWeatherRisks } from "../shared/helpers.jsx";
 

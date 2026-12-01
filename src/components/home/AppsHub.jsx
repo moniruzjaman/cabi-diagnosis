@@ -1,7 +1,6 @@
 // AppsHub — external apps and YouTube channel section
 // Extracted from App.jsx (UI/UX Enhancement Plan refactor)
 
-import React from "react";
 import { lightThemeFull } from "../../data/themes.js";
 
 const OTHER_APPS = [

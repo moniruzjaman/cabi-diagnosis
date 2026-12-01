@@ -1,7 +1,7 @@
 // DiagnosisResultDashboard — main diagnosis result display component
 // Extracted from App.jsx (UI/UX Enhancement Plan refactor)
 
-import React, { useState } from "react";
+import { useState } from "react";
 import { lightThemeFull } from "../../data/themes.js";
 import { computeEnsembleScore } from "../../data/agronomicEngine.js";
 import { TokenBadge, NextActionBlock } from "../ui/index.js";

@@ -2,7 +2,6 @@
 // Extracted from App.jsx (UI/UX Enhancement Plan refactor)
 // Note: Different from ui/SeverityBadge.jsx which is for case management
 
-import React from "react";
 import { lightThemeFull } from "../../data/themes.js";
 
 /**

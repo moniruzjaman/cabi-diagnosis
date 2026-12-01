@@ -12,8 +12,6 @@ import {
   CABI_PRACTICE_GAMES,
   EXTERNAL_SIMULATION_GAMES,
 } from "../data/learnResourceData";
-import { getPHI, getPPE, getToxicityClass } from "../data/phiPpeData.js";
-import { getRegisteredProducts } from "../data/pesticideRegistry.js";
 
 // Lazy load the 5 CABI interactive game components
 const SymptomSpotter = React.lazy(() => import("../games/SymptomSpotter"));

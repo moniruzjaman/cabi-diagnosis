@@ -1,7 +1,6 @@
 // VideoGalleryCard — video card for library video gallery
 // Extracted from App.jsx (UI/UX Enhancement Plan refactor)
 
-import React from "react";
 import { lightThemeFull } from "../../data/themes.js";
 
 /**

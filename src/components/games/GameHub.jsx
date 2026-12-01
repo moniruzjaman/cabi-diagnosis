@@ -1,7 +1,7 @@
 // GameHub — CABI games and external simulations
 // Extracted from App.jsx (UI/UX Enhancement Plan refactor)
 
-import React, { useState, useRef } from "react";
+import React, { useState } from "react";
 import { lightThemeFull } from "../../data/themes.js";
 import SymptomSpotter from "../../games/SymptomSpotter";
 import CauseDetective from "../../games/CauseDetective";
@@ -10,7 +10,6 @@ import FieldScout from "../../games/FieldScout";
 import IPMCommander from "../../games/IPMCommander";
 import useTTS from "../../games/useTTS.js";
 import AwardCrest from "./AwardCrest.jsx";
-import ShareAndInstallBar from "./ShareAndInstallBar.jsx";
 
 const CABI_GAMES = [
   {

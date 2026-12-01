@@ -22,7 +22,6 @@ export default function FontScaleControl({ C = lightThemeFull }) {
     setFontScaleIndex(newIndex);
   }
 
-  const labels = ["ছোট", "নিয়মিত", "মাঝারি", "বড়", "খুব বড়"];
   const percents = ["85%", "100%", "115%", "130%", "150%"];
 
   return (

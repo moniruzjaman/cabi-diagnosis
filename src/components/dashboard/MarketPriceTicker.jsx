@@ -1,7 +1,7 @@
 // MarketPriceTicker — DAM market prices ticker
 // Extracted from App.jsx (UI/UX Enhancement Plan refactor)
 
-import React, { useState, useEffect } from "react";
+import { useState, useEffect } from "react";
 import { lightThemeFull } from "../../data/themes.js";
 
 /**

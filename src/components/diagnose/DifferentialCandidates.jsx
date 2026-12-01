@@ -1,7 +1,6 @@
 // DifferentialCandidates — differential diagnosis display
 // Extracted from App.jsx (UI/UX Enhancement Plan refactor)
 
-import React from "react";
 import { lightThemeFull } from "../../data/themes.js";
 
 /**
@@ -11,16 +10,6 @@ import { lightThemeFull } from "../../data/themes.js";
  */
 export default function DifferentialCandidates({ candidates, C = lightThemeFull }) {
   if (!candidates || candidates.length === 0) return null;
-  const causeIcon = (t) => {
-    const cl = (t || "").toLowerCase();
-    if (cl.includes("fungal")) return "🍄";
-    if (cl.includes("bacteria")) return "🦠";
-    if (cl.includes("viral") || cl.includes("virus")) return "🔬";
-    if (cl.includes("insect")) return "🐛";
-    if (cl.includes("mite")) return "🕷️";
-    if (cl.includes("nutrient")) return "🌿";
-    return "❓";
-  };
   return (
     <div
       style={{

@@ -1,7 +1,6 @@
 // ConfidenceDashboard — backward-compat alias for DiagnosisResultDashboard
 // Extracted from App.jsx (UI/UX Enhancement Plan refactor)
 
-import React from "react";
 import DiagnosisResultDashboard from "./DiagnosisResultDashboard.jsx";
 
 /**

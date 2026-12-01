@@ -1,7 +1,7 @@
 // ProductRecommendations — pesticide/product selection for diagnosis results
 // Extracted from App.jsx (UI/UX Enhancement Plan refactor)
 
-import React, { useState } from "react";
+import { useState } from "react";
 import { lightThemeFull } from "../../data/themes.js";
 import { InfoRow } from "../ui/index.js";
 

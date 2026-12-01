@@ -1,9 +1,9 @@
-import React, { useState, useRef, useEffect, useCallback } from "react";
+import { useState, useRef, useEffect, useCallback } from "react";
 
 import { diagnoseOffline, enrichDiagnosisWithImages } from "./offline/index";
 import VitSuggestions from "./offline/VitSuggestions";
 import { lightThemeFull, darkThemeFull, getPreferredTheme } from "./data/themes";
-import { CROP_CALENDAR, getCurrentRiskAlerts } from "./data/cropCalendar";
+import { CROP_CALENDAR } from "./data/cropCalendar";
 import {
   CROP_DISEASES,
   matchDiseasesBySymptoms,
@@ -12,28 +12,18 @@ import {
   getVarietySusceptibility,
 } from "./data/cropDiseases";
 import CropCalendarDashboard from "./components/CropCalendarDashboard";
-import WeatherDecisionSummary from "./components/WeatherDecisionSummary";
-import TodayDecisionView from "./components/TodayDecisionView";
 import OnboardingFlow from "./components/OnboardingFlow";
 import StructuredIntakeWizard from "./components/diagnose/StructuredIntakeWizard.jsx";
 import OutbreakList from "./components/OutbreakList";
-import { HeroStakeholderSection } from "./components/HeroStakeholderSection";
 import UnifiedLearnResourceHub from "./components/UnifiedLearnResourceHub";
 import PesticideNextPortal from "./components/PesticideNextPortal.jsx";
-import { computeEnsembleScore } from "./data/agronomicEngine";
-import { lookupMoA } from "./data/moaDatabase";
-import { getRegisteredProducts } from "./data/pesticideRegistry";
 import { CROP_REGISTRY as CROPS, CROP_FLAT } from "./data/cropRegistry.js";
-import SixPillarGrid from "./components/dashboard/SixPillarGrid.jsx";
 import JourneyProgress from "./components/JourneyProgress.jsx";
 // Atomic UI kit (UI/UX Enhancement Plan Phase 2)
 import {
-  ActionBlock as NextActionBlock,
-  Badge as TokenBadge,
   OfflineBanner,
   FontScaleControl,
   SectionCard,
-  InfoRow,
   SprayingWidget,
   WeatherBar,
 } from "./components/ui/index.js";
@@ -46,15 +36,11 @@ import SyncStatusChip from "./components/cases/SyncStatusChip.jsx";
 import AboutPanel from "./components/AboutPanel.jsx";
 import AuthErrorRecovery from "./components/AuthErrorRecovery.jsx";
 import {
-  getCaseStats,
   getActiveCases,
-  getDueReminders,
-  getLearningInsights,
   getCaseById,
 } from "./data/cropHealthCases.js";
 // Phase 5 — copilot case-awareness: appends an active case's context to the
 // copilot system prompt (crop / stage / risk / scouting action / diagnosis).
-import { buildCaseContext } from "./intelligence/copilotContext.js";
 // Extracted UI components (UI/UX Enhancement Plan refactor)
 import {
   QuickCropRow,
@@ -63,89 +49,31 @@ import {
   ProductRecommendations,
   FeedbackPanel,
   VoiceDiagnosis,
-  UrgencyBanner,
-  DifferentialCandidates,
-  ExclusionGatesPanel,
-  DiseaseTrianglePanel,
-  IPMRecommendations,
-  ChemicalOptions,
-  FieldConfirmation,
-  DiagnosisResultDashboard,
   ConfidenceDashboard,
   AICopilotTab,
-  URGENCY_ACTION_BN,
-  URGENCY_TONES,
 } from "./components/diagnose/index.js";
 import { EnhancedHomeTab, AppsHub } from "./components/home/index.js";
-import { MediaFrame, AudioPodcastCard, VideoGalleryCard, EnhancedLibrarySection, CABIGuideTab } from "./components/library/index.js";
-import { MoAPesticideRegistryView } from "./components/pesticide/index.js";
-import { AwardCrest, ShareAndInstallBar, GameHub } from "./components/games/index.js";
-import { SavedReportsView, MarketPriceTicker, HomeUrgentStrip, SixPillarHomeDashboard } from "./components/dashboard/index.js";
+import { EnhancedLibrarySection, CABIGuideTab } from "./components/library/index.js";
+import { ShareAndInstallBar, GameHub } from "./components/games/index.js";
+import { SavedReportsView, SixPillarHomeDashboard } from "./components/dashboard/index.js";
 // Shared helpers (extracted from inline functions)
 import {
   getCurrentSeason,
   findDistrictMatch,
-  extractDriveId,
-  toDrivePreviewUrl,
-  toDriveDownloadUrl,
-  toDriveViewUrl,
   simplifyFarmerText,
   guessCropFromText,
-  getFriendlySectionTitle,
-  FRIENDLY_SECTION_LABELS,
-  assessWeatherRisks,
-  getSprayingCondition,
   weatherPromptText,
-  renderTokens,
   renderInline,
-  getSectionMeta,
-  getMeta,
   extractResultHighlights,
   parseIntoSections,
 } from "./components/shared/helpers.jsx";
 import {
-  buildFeedbackMessage,
   getSigningToken,
   postJson,
   signedFetch,
 } from "./components/shared/apiUtils.js";
 import "./styles/accessibility.css";
 
-/**
- * Module-level cache for the lazy-loaded DAE pesticide database.
- *
- * The mapper module embeds 5,453 records inline (~5 MB unminified,
- * ~650 KB gzipped). By deferring its import until the MoA Registry
- * search is first opened, we keep the host app's initial bundle small
- * and let the database download in parallel with the rest of the page.
- *
- * Vite automatically code-splits this dynamic import into a separate
- * chunk (assets/pesticideMapper-[hash].js).
- */
-let _agrichemDatabasePromise = null;
-let _agrichemDatabaseCache = null;
-function loadAgrichemDatabase() {
-  if (_agrichemDatabaseCache) return Promise.resolve(_agrichemDatabaseCache);
-  if (!_agrichemDatabasePromise) {
-    _agrichemDatabasePromise = import("./agrichem/data/pesticideMapper")
-      .then((mod) => {
-        _agrichemDatabaseCache = mod.PESTICIDES_DATABASE_OFFICIAL;
-        return _agrichemDatabaseCache;
-      })
-      .catch((err) => {
-        _agrichemDatabasePromise = null; // allow retry on failure
-        throw err;
-      });
-  }
-  return _agrichemDatabasePromise;
-}
-
-const SymptomSpotter = React.lazy(() => import("./games/SymptomSpotter"));
-const CauseDetective = React.lazy(() => import("./games/CauseDetective"));
-const DiseaseTriangle = React.lazy(() => import("./games/DiseaseTriangle"));
-const FieldScout = React.lazy(() => import("./games/FieldScout"));
-const IPMCommander = React.lazy(() => import("./games/IPMCommander"));
-import useTTS from "./games/useTTS";
 import { initPerformanceMonitoring } from "./utils/performanceTelemetry";
 
 // ─── Global styles ────────────────────────────────────────────────────────────
@@ -465,20 +393,6 @@ if (typeof document !== "undefined" && !document.getElementById("ud-gs")) {
   s.id = "ud-gs";
   s.textContent = GLOBAL_STYLE;
   document.head.appendChild(s);
-}
-
-// ─── Design tokens ────────────────────────────────────────────────────────────
-// C_LIGHT is derived from the single-source token module (data/themes.js)
-// so the static references (SECTION_META etc.) can never drift from the
-// runtime theme again — previously both files declared their own copies of
-// the palette and they had diverged (#006A4E vs #046A1A). C is still dynamic:
-// set inside the main component based on darkMode state.
-const C_LIGHT = { ...lightThemeFull };
-// Dynamic theme bridge — main component updates C on every render
-// so renderTokens, SectionCard, InfoRow etc. automatically get the correct theme.
-let C = C_LIGHT;
-function setThemeTokens(c) {
-  C = c;
 }
 
 // ─── Data ─────────────────────────────────────────────────────────────────────
@@ -865,7 +779,7 @@ export default function UdbhidGoenda() {
   });
   // Auth error recovery state (UI/UX Enhancement Plan §9)
   const [authError, setAuthError] = useState(null);
-  const [authErrorLoading, setAuthErrorLoading] = useState(false);
+  const [authErrorLoading] = useState(false);
 
   useEffect(() => {
     initPerformanceMonitoring();
@@ -882,7 +796,6 @@ export default function UdbhidGoenda() {
     }
   });
   const C = darkMode ? darkThemeFull : lightThemeFull;
-  setThemeTokens(C); // sync module-level bridge for child functions
 
   // Phase 5 — structured intake wizard overlay (Diagnose tab)
   const [showWizard, setShowWizard] = useState(false);

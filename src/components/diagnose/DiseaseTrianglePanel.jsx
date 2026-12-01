@@ -1,7 +1,6 @@
 // DiseaseTrianglePanel — disease triangle evaluation display
 // Extracted from App.jsx (UI/UX Enhancement Plan refactor)
 
-import React from "react";
 import { lightThemeFull } from "../../data/themes.js";
 
 /**
