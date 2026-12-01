@@ -1,7 +1,6 @@
 // UrgencyBanner — urgency indicator for diagnosis results
 // Extracted from App.jsx (UI/UX Enhancement Plan refactor)
 
-
 const URGENCY_ACTION_BN = {
   immediate: "আজই ব্যবস্থা নিন — প্রথমে নিরাপদ (সবুজ তালিকা) ব্যবস্থা; প্রয়োজনে নিবন্ধিত পণ্য, নিরাপত্তা মেনে।",
   within_3_days: "৩ দিনের মধ্যে ব্যবস্থা নিন এবং কেস হিসেবে সংরক্ষণ করে প্রতিদিন পর্যবেক্ষণ করুন।",

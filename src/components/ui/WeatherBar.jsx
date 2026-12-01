@@ -13,7 +13,14 @@ import { assessWeatherRisks } from "../shared/helpers.jsx";
  * @param {() => void} props.onRefresh - Refresh callback
  * @param {Object} [props.C=lightThemeFull] - Theme tokens
  */
-export default function WeatherBar({ weather, weatherLoading, locationName, locationSource, onRefresh, C = lightThemeFull }) {
+export default function WeatherBar({
+  weather,
+  weatherLoading,
+  locationName,
+  locationSource,
+  onRefresh,
+  C = lightThemeFull,
+}) {
   const risks = assessWeatherRisks(weather);
   const top = risks[0];
   return (

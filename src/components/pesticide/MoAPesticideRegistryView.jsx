@@ -55,7 +55,9 @@ export default function MoAPesticideRegistryView({ C = lightThemeFull }) {
           setAgrichemDbLoading(false);
         }
       });
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const results = getRegisteredProducts({
@@ -70,23 +72,24 @@ export default function MoAPesticideRegistryView({ C = lightThemeFull }) {
 
   // ── Pesticide guide database (DAE-approved, full registry) integration ──
   const q = query.trim().toLowerCase();
-  const agrichemResults = q && agrichemDatabase
-    ? agrichemDatabase.filter((p) => {
-        const haystack = [
-          p.commonName,
-          p.tradeName,
-          p.registrationNo,
-          p.formulation,
-          p.type,
-          ...(p.crops || []),
-          ...(p.pests || []),
-        ]
-          .filter(Boolean)
-          .join(" ")
-          .toLowerCase();
-        return haystack.includes(q);
-      })
-    : [];
+  const agrichemResults =
+    q && agrichemDatabase
+      ? agrichemDatabase.filter((p) => {
+          const haystack = [
+            p.commonName,
+            p.tradeName,
+            p.registrationNo,
+            p.formulation,
+            p.type,
+            ...(p.crops || []),
+            ...(p.pests || []),
+          ]
+            .filter(Boolean)
+            .join(" ")
+            .toLowerCase();
+          return haystack.includes(q);
+        })
+      : [];
 
   return (
     <div
@@ -205,7 +208,8 @@ export default function MoAPesticideRegistryView({ C = lightThemeFull }) {
                   🧪 <strong>সক্রিয় উপাদান:</strong> {prod.activeIngredient}
                 </div>
                 <div style={{ fontSize: 11, color: C.textMuted, marginTop: 2 }}>
-                  🏢 <strong>কোম্পানি:</strong> {prod.company} · 🌾 <strong>ফসল:</strong> {prod.crops} · 🐛 <strong>লক্ষ্য:</strong> {prod.pest}
+                  🏢 <strong>কোম্পানি:</strong> {prod.company} · 🌾 <strong>ফসল:</strong> {prod.crops} · 🐛{" "}
+                  <strong>লক্ষ্য:</strong> {prod.pest}
                 </div>
                 <div style={{ fontSize: 11, color: "#006A4E", fontWeight: 700, marginTop: 4 }}>
                   📏 <strong>সুপারিশকৃত মাত্রা:</strong> {prod.dosage}
@@ -238,11 +242,7 @@ export default function MoAPesticideRegistryView({ C = lightThemeFull }) {
           <div style={{ marginTop: 14, borderTop: `1px dashed ${C.border}`, paddingTop: 12 }}>
             <div style={{ fontWeight: 800, fontSize: 13, color: "#047857", marginBottom: 2 }}>
               🌿 বালাইনাশক ডাটাবেস — মিল পাওয়া ফলাফল{" "}
-              {agrichemDbLoading
-                ? "(লোড হচ্ছে...)"
-                : agrichemDbError
-                ? "(লোড ব্যর্থ)"
-                : `(${agrichemResults.length})`}
+              {agrichemDbLoading ? "(লোড হচ্ছে...)" : agrichemDbError ? "(লোড ব্যর্থ)" : `(${agrichemResults.length})`}
             </div>
             {agrichemDbLoading ? (
               <div style={{ fontSize: 11, color: C.textMuted, padding: "8px 0" }}>
@@ -259,10 +259,28 @@ export default function MoAPesticideRegistryView({ C = lightThemeFull }) {
             ) : (
               <div style={{ display: "grid", gap: 8, maxHeight: 300, overflowY: "auto", paddingRight: 4 }}>
                 {agrichemResults.slice(0, 20).map((p) => (
-                  <div key={p.id} style={{ background: "#f0fdf4", border: "1px solid #bbf7d0", borderRadius: 10, padding: "9px 12px" }}>
+                  <div
+                    key={p.id}
+                    style={{
+                      background: "#f0fdf4",
+                      border: "1px solid #bbf7d0",
+                      borderRadius: 10,
+                      padding: "9px 12px",
+                    }}
+                  >
                     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 8 }}>
                       <div>
-                        <span style={{ fontSize: 9, fontWeight: 700, padding: "2px 6px", borderRadius: 4, background: p.type === "Fungicide" ? "#dcfce7" : "#feefc3", color: p.type === "Fungicide" ? "#166534" : "#92400e", marginRight: 6 }}>
+                        <span
+                          style={{
+                            fontSize: 9,
+                            fontWeight: 700,
+                            padding: "2px 6px",
+                            borderRadius: 4,
+                            background: p.type === "Fungicide" ? "#dcfce7" : "#feefc3",
+                            color: p.type === "Fungicide" ? "#166534" : "#92400e",
+                            marginRight: 6,
+                          }}
+                        >
                           {p.type}
                         </span>
                         <strong style={{ fontSize: 13, color: C.text }}>{p.tradeName}</strong>
@@ -272,18 +290,32 @@ export default function MoAPesticideRegistryView({ C = lightThemeFull }) {
                         </span>
                       </div>
                       {p.moaCode && (
-                        <span style={{ fontSize: 10, fontWeight: 700, padding: "2px 8px", borderRadius: 999, background: String(p.moaCode).startsWith("F") ? "#ede9fe" : "#fef3c7", color: String(p.moaCode).startsWith("F") ? "#6d28d9" : "#b45309" }}>
+                        <span
+                          style={{
+                            fontSize: 10,
+                            fontWeight: 700,
+                            padding: "2px 8px",
+                            borderRadius: 999,
+                            background: String(p.moaCode).startsWith("F") ? "#ede9fe" : "#fef3c7",
+                            color: String(p.moaCode).startsWith("F") ? "#6d28d9" : "#b45309",
+                          }}
+                        >
                           {p.moaCode}
                         </span>
                       )}
                     </div>
                     <div style={{ fontSize: 11, color: C.text, marginTop: 4 }}>
-                      🌾 <strong>ফসল:</strong> {(p.crops || []).join(", ") || "—"} · 🐛 <strong>লক্ষ্য:</strong> {(p.pests || []).join(", ") || "—"}
+                      🌾 <strong>ফসল:</strong> {(p.crops || []).join(", ") || "—"} · 🐛 <strong>লক্ষ্য:</strong>{" "}
+                      {(p.pests || []).join(", ") || "—"}
                     </div>
                     <div style={{ fontSize: 11, color: "#006A4E", fontWeight: 700, marginTop: 3 }}>
                       📏 <strong>মাত্রা:</strong> {p.dosageRate}
-                      {p.phiDays != null ? <span style={{ fontWeight: 400, color: C.textMuted }}> · PHI: {p.phiDays} দিন</span> : null}
-                      {p.toxicityClass ? <span style={{ fontWeight: 400, color: C.textMuted }}> · WHO: {p.toxicityClass}</span> : null}
+                      {p.phiDays != null ? (
+                        <span style={{ fontWeight: 400, color: C.textMuted }}> · PHI: {p.phiDays} দিন</span>
+                      ) : null}
+                      {p.toxicityClass ? (
+                        <span style={{ fontWeight: 400, color: C.textMuted }}> · WHO: {p.toxicityClass}</span>
+                      ) : null}
                     </div>
                   </div>
                 ))}

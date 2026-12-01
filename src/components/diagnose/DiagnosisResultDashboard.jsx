@@ -21,7 +21,13 @@ import FieldConfirmation from "./FieldConfirmation.jsx";
  * @param {Array} props.symptomMatches - Symptom matches
  * @param {Object} [props.C=lightThemeFull] - Theme tokens
  */
-export default function DiagnosisResultDashboard({ structuredResult, cropKey, weather, symptomMatches, C = lightThemeFull }) {
+export default function DiagnosisResultDashboard({
+  structuredResult,
+  cropKey,
+  weather,
+  symptomMatches,
+  C = lightThemeFull,
+}) {
   const [expanded, setExpanded] = useState(false);
   if (!structuredResult) return null;
   const month = new Date().getMonth() + 1;

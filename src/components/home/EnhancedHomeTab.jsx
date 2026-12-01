@@ -91,7 +91,11 @@ export default function EnhancedHomeTab({ setActiveTab, history, weather, locati
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 14, animation: "fadeIn .3s ease", paddingBottom: 8 }}>
       {/* ── Stakeholder Persona Hero Section (Farmers, Extension Providers, Input Sellers) ── */}
-      <HeroStakeholderSection setActiveTab={setActiveTab} C={C} tts={{ speak: () => {}, stop: () => {}, speaking: false, isSupported: false }} />
+      <HeroStakeholderSection
+        setActiveTab={setActiveTab}
+        C={C}
+        tts={{ speak: () => {}, stop: () => {}, speaking: false, isSupported: false }}
+      />
 
       {/* ── Local Conditions / Weather Card ──────────────────────── */}
       <div

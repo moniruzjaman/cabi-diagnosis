@@ -15,7 +15,15 @@ import { buildCaseContext } from "../../intelligence/copilotContext.js";
  * @param {Object} props.caseObj - Case object for context
  * @param {Object} [props.C=lightThemeFull] - Theme tokens
  */
-export default function AICopilotTab({ crop, district, weather, locationName: _locationName, signedFetch, caseObj, C = lightThemeFull }) {
+export default function AICopilotTab({
+  crop,
+  district,
+  weather,
+  locationName: _locationName,
+  signedFetch,
+  caseObj,
+  C = lightThemeFull,
+}) {
   const [query, setQuery] = useState("");
   const [conversation, setConversation] = useState([]);
   const [loading, setLoading] = useState(false);

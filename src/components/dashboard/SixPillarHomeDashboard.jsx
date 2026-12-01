@@ -66,25 +66,64 @@ export default function SixPillarHomeDashboard({
           <img
             src="/cabi-logo.png"
             alt="উদ্ভিদ গোয়েন্দা"
-            style={{ width: 46, height: 46, borderRadius: 12, objectFit: "cover", border: "2px solid rgba(255,255,255,0.35)" }}
+            style={{
+              width: 46,
+              height: 46,
+              borderRadius: 12,
+              objectFit: "cover",
+              border: "2px solid rgba(255,255,255,0.35)",
+            }}
           />
           <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{ fontSize: 16, fontWeight: 800, letterSpacing: -0.3 }}>{greeting} 👋</div>
-            <div style={{ fontSize: 11, opacity: 0.9, marginTop: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+            <div
+              style={{
+                fontSize: 11,
+                opacity: 0.9,
+                marginTop: 1,
+                overflow: "hidden",
+                textOverflow: "ellipsis",
+                whiteSpace: "nowrap",
+              }}
+            >
               উদ্ভিদ গোয়েন্দা · Crop Health Intelligence
             </div>
           </div>
         </div>
         <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 10 }}>
           {(form.crop || locationName || form.season) && (
-            <span style={{ fontSize: 10.5, background: "rgba(255,255,255,0.16)", borderRadius: 999, padding: "3px 10px", fontWeight: 600 }}>
+            <span
+              style={{
+                fontSize: 10.5,
+                background: "rgba(255,255,255,0.16)",
+                borderRadius: 999,
+                padding: "3px 10px",
+                fontWeight: 600,
+              }}
+            >
               🌾 {form.crop || "ফসল নির্বাচন করুন"}
             </span>
           )}
-          <span style={{ fontSize: 10.5, background: "rgba(255,255,255,0.16)", borderRadius: 999, padding: "3px 10px", fontWeight: 600 }}>
+          <span
+            style={{
+              fontSize: 10.5,
+              background: "rgba(255,255,255,0.16)",
+              borderRadius: 999,
+              padding: "3px 10px",
+              fontWeight: 600,
+            }}
+          >
             📍 {locationName || form.district || "অবস্থান অজানা"}
           </span>
-          <span style={{ fontSize: 10.5, background: "rgba(255,255,255,0.16)", borderRadius: 999, padding: "3px 10px", fontWeight: 600 }}>
+          <span
+            style={{
+              fontSize: 10.5,
+              background: "rgba(255,255,255,0.16)",
+              borderRadius: 999,
+              padding: "3px 10px",
+              fontWeight: 600,
+            }}
+          >
             🗓️ {form.season || "মৌসুম"}
           </span>
         </div>
@@ -151,7 +190,16 @@ export default function SixPillarHomeDashboard({
             <button
               key={i}
               onClick={() => onPillar({ id: "prevent" })}
-              style={{ display: "block", width: "100%", textAlign: "left", background: "none", border: "none", cursor: "pointer", padding: 0, marginBottom: 3 }}
+              style={{
+                display: "block",
+                width: "100%",
+                textAlign: "left",
+                background: "none",
+                border: "none",
+                cursor: "pointer",
+                padding: 0,
+                marginBottom: 3,
+              }}
             >
               <span style={{ fontSize: 12, color: C.text }}>
                 {a.icon} {a.crop}: {a.keyDiseases.join(", ")}
@@ -230,11 +278,19 @@ export default function SixPillarHomeDashboard({
         }}
       >
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 8 }}>
-          <div style={{ fontWeight: 800, fontSize: 13.5, color: C.primaryDark }}>
-            📋 চলমান ক্ষেতের কেস (MONITOR)
-          </div>
+          <div style={{ fontWeight: 800, fontSize: 13.5, color: C.primaryDark }}>📋 চলমান ক্ষেতের কেস (MONITOR)</div>
           {activeCases.length > 0 && (
-            <button onClick={() => onPillar({ id: "monitor" })} style={{ fontSize: 11, fontWeight: 700, color: C.primary, background: "none", border: "none", cursor: "pointer" }}>
+            <button
+              onClick={() => onPillar({ id: "monitor" })}
+              style={{
+                fontSize: 11,
+                fontWeight: 700,
+                color: C.primary,
+                background: "none",
+                border: "none",
+                cursor: "pointer",
+              }}
+            >
               সব দেখুন →
             </button>
           )}
@@ -298,7 +354,15 @@ export default function SixPillarHomeDashboard({
             🕘 সাম্প্রতিক নির্ণয় (DETECT)
           </div>
           {recentHistory.map((h, i) => (
-            <div key={i} style={{ fontSize: 11.5, color: C.text, padding: "6px 0", borderBottom: i < recentHistory.length - 1 ? `1px dashed ${C.border}` : "none" }}>
+            <div
+              key={i}
+              style={{
+                fontSize: 11.5,
+                color: C.text,
+                padding: "6px 0",
+                borderBottom: i < recentHistory.length - 1 ? `1px dashed ${C.border}` : "none",
+              }}
+            >
               <span style={{ fontWeight: 700 }}>{h.crop || "ফসল"}</span>{" "}
               <span style={{ color: C.textMuted }}>
                 · {h.date} · {(h.resultPreview || "").slice(0, 46)}
@@ -321,23 +385,44 @@ export default function SixPillarHomeDashboard({
       >
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 8 }}>
           <div style={{ fontWeight: 800, fontSize: 13.5, color: C.primaryDark }}>🎓 আপনার জন্য শেখা (LEARN)</div>
-          <button onClick={onOpenLearn} style={{ fontSize: 11, fontWeight: 700, color: C.primary, background: "none", border: "none", cursor: "pointer" }}>
+          <button
+            onClick={onOpenLearn}
+            style={{
+              fontSize: 11,
+              fontWeight: 700,
+              color: C.primary,
+              background: "none",
+              border: "none",
+              cursor: "pointer",
+            }}
+          >
             সব দেখুন →
           </button>
         </div>
         {insights.length > 0 ? (
           insights.map((ins) => (
-            <div key={ins.id} style={{ background: C.bgPurple, border: `1px solid ${C.borderPurple}`, borderRadius: 10, padding: "8px 10px", marginBottom: 6 }}>
+            <div
+              key={ins.id}
+              style={{
+                background: C.bgPurple,
+                border: `1px solid ${C.borderPurple}`,
+                borderRadius: 10,
+                padding: "8px 10px",
+                marginBottom: 6,
+              }}
+            >
               <div style={{ fontSize: 11.5, fontWeight: 700, color: C.textPurple, lineHeight: 1.5 }}>
                 🧑‍🌾 আপনার মাঠ-শিক্ষা: {ins.crop} — {ins.diseaseNameBn || ins.diseaseName}
               </div>
-              {ins.lesson && <div style={{ fontSize: 10.5, color: C.textMuted, marginTop: 2, lineHeight: 1.5 }}>{ins.lesson}</div>}
+              {ins.lesson && (
+                <div style={{ fontSize: 10.5, color: C.textMuted, marginTop: 2, lineHeight: 1.5 }}>{ins.lesson}</div>
+              )}
             </div>
           ))
         ) : (
           <div style={{ fontSize: 11.5, color: C.textMuted, lineHeight: 1.6 }}>
-            CABI ৫-ধাপ নির্ণয় প্রোটোকল, ভিজ্যুয়াল রোগ লাইব্রেরি ও ৫টি গেম — “শিখুন” স্তম্ভে। কেস সম্পন্ন হলে
-            আপনার নিজের মাঠ-শিক্ষাও এখানে যুক্ত হবে।
+            CABI ৫-ধাপ নির্ণয় প্রোটোকল, ভিজ্যুয়াল রোগ লাইব্রেরি ও ৫টি গেম — “শিখুন” স্তম্ভে। কেস সম্পন্ন হলে আপনার
+            নিজের মাঠ-শিক্ষাও এখানে যুক্ত হবে।
           </div>
         )}
       </div>

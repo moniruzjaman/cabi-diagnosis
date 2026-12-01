@@ -33,14 +33,10 @@ export default function SavedReportsView({ history, setHistory, C = lightThemeFu
       >
         History
       </div>
-      <div style={{ fontWeight: 800, fontSize: 15, color: C.primaryDark, marginBottom: 14 }}>
-        📋 নির্ণয়ের ইতিহাস
-      </div>
+      <div style={{ fontWeight: 800, fontSize: 15, color: C.primaryDark, marginBottom: 14 }}>📋 নির্ণয়ের ইতিহাস</div>
       {history.length === 0 ? (
         <div style={{ textAlign: "center", padding: "40px 0", color: C.textMuted }}>
-          <div style={{ fontSize: 48, marginBottom: 12, animation: "float 2s ease-in-out infinite" }}>
-            🌾
-          </div>
+          <div style={{ fontSize: 48, marginBottom: 12, animation: "float 2s ease-in-out infinite" }}>🌾</div>
           <div style={{ fontWeight: 700, fontSize: 15 }}>এখনো কোনো নির্ণয় নেই</div>
           <div style={{ fontSize: 12, marginTop: 4 }}>প্রথম নির্ণয় করুন!</div>
         </div>

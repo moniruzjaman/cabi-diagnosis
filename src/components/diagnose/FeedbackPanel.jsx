@@ -15,7 +15,15 @@ import { buildFeedbackMessage, postJson } from "../shared/apiUtils.js";
  * @param {string} props.visitorId - Visitor ID
  * @param {Object} [props.C=lightThemeFull] - Theme tokens
  */
-export default function FeedbackPanel({ context, summary, userEmail, onEmailChange, visitorStats, visitorId, C = lightThemeFull }) {
+export default function FeedbackPanel({
+  context,
+  summary,
+  userEmail,
+  onEmailChange,
+  visitorStats,
+  visitorId,
+  C = lightThemeFull,
+}) {
   const [open, setOpen] = useState(false);
   const [rating, setRating] = useState(0);
   const [feedback, setFeedback] = useState("");
@@ -27,7 +35,14 @@ export default function FeedbackPanel({ context, summary, userEmail, onEmailChan
     "এখানে বাগ আছে",
     "নতুন ফসল যোগ করুন",
   ];
-  const payload = buildFeedbackMessage({ context, rating, feedback, email: userEmail, summary, visits: visitorStats?.visits });
+  const payload = buildFeedbackMessage({
+    context,
+    rating,
+    feedback,
+    email: userEmail,
+    summary,
+    visits: visitorStats?.visits,
+  });
   const saveFeedback = async () => {
     try {
       const items = JSON.parse(localStorage.getItem("ud-feedback-log") || "[]");

@@ -12,7 +12,14 @@ import { lightThemeFull } from "../../data/themes.js";
  * @param {Function} props.onOpenCase - Open case callback
  * @param {Function} props.onPillar - Pillar navigation callback
  */
-export default function HomeUrgentStrip({ C = lightThemeFull, dueCount, activeCount, firstDueCaseId, onOpenCase, onPillar }) {
+export default function HomeUrgentStrip({
+  C = lightThemeFull,
+  dueCount,
+  activeCount,
+  firstDueCaseId,
+  onOpenCase,
+  onPillar,
+}) {
   const urgent = dueCount > 0;
   const bg = urgent ? C.bgDanger : C.bgWarning;
   const border = urgent ? C.borderDanger : C.borderWarning;
@@ -43,7 +50,9 @@ export default function HomeUrgentStrip({ C = lightThemeFull, dueCount, activeCo
         {urgent ? "🚨" : "👁️"}
       </span>
       <span style={{ flex: 1, fontSize: 12.5, fontWeight: 800, lineHeight: 1.5 }}>{label}</span>
-      <span aria-hidden="true" style={{ fontSize: 14 }}>→</span>
+      <span aria-hidden="true" style={{ fontSize: 14 }}>
+        →
+      </span>
     </button>
   );
 }

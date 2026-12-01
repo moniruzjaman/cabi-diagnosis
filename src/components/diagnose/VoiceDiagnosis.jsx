@@ -50,7 +50,9 @@ export default function VoiceDiagnosis({ onResult, activeCrop: _activeCrop, C = 
   }, []);
 
   return (
-    <div style={{ background: C.bgCard, border: `1px solid ${C.border}`, borderRadius: 14, padding: 14, marginTop: 10 }}>
+    <div
+      style={{ background: C.bgCard, border: `1px solid ${C.border}`, borderRadius: 14, padding: 14, marginTop: 10 }}
+    >
       <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 8 }}>
         <span style={{ fontSize: 18 }}>🎤</span>
         <div style={{ flex: 1 }}>
