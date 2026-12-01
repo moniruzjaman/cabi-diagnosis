@@ -176,6 +176,45 @@ export const RADII = { sm: 10, md: 14, lg: 18, xl: 24, pill: 999 };
 /** Minimum interactive touch target (plan §8: 44–48px touch targets). */
 export const TOUCH_TARGET = { minHeight: 44, minWidth: 44 };
 
+// ─── Font Scale System (Accessibility §8: Large Bengali text options) ─────────────
+// User-controlled font size multiplier persisted to localStorage.
+// Applied via CSS custom property --c-font-scale on :root.
+
+export const FONT_SCALE = {
+  steps: [0.85, 1.0, 1.15, 1.3, 1.5], // 85% → 150%
+  defaultIndex: 1,
+  storageKey: "cabi-font-scale-index",
+  cssVar: "--c-font-scale",
+};
+
+export function getFontScaleIndex() {
+  if (typeof window === "undefined") return FONT_SCALE.defaultIndex;
+  try {
+    const stored = localStorage.getItem(FONT_SCALE.storageKey);
+    const idx = stored ? parseInt(stored, 10) : FONT_SCALE.defaultIndex;
+    return Math.max(0, Math.min(FONT_SCALE.steps.length - 1, idx));
+  } catch {
+    return FONT_SCALE.defaultIndex;
+  }
+}
+
+export function setFontScaleIndex(idx) {
+  if (typeof window === "undefined") return;
+  const clamped = Math.max(0, Math.min(FONT_SCALE.steps.length - 1, idx));
+  try {
+    localStorage.setItem(FONT_SCALE.storageKey, String(clamped));
+  } catch {}
+  if (typeof document !== "undefined") {
+    document.documentElement.style.setProperty(FONT_SCALE.cssVar, String(FONT_SCALE.steps[clamped]));
+  }
+}
+
+export function applyFontScale() {
+  if (typeof window === "undefined") return;
+  const idx = getFontScaleIndex();
+  document.documentElement.style.setProperty(FONT_SCALE.cssVar, String(FONT_SCALE.steps[idx]));
+}
+
 // ─── Tone conventions (Phase 1) ────────────────────────────────────────────────
 // Status/severity are NEVER communicated by color alone (plan §8): every
 // tone resolves to an icon + label + color triple.
