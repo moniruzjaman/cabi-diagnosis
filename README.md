@@ -273,6 +273,11 @@ Tables are auto-created on first API call — no manual migrations needed.
 ### Backend data boundary
 
 Turso is the authoritative store for authenticated user identity/profile rows
+(`users` table) and all application data: diagnoses, analytics, market prices,
+outbreak reports, feedback, presence, and operational intelligence tables.
+The Google Sign-In flow verifies the Google ID token server-side, upserts the
+user profile to Turso, and issues a session JWT in an httpOnly cookie. Crop
+photos are transient inference inputs and are not stored in the database.
 and all application data. Google Identity Services verifies the browser sign-in,
 and the verified Google subject (`sub`) is stored as the stable account key in
 Turso. Crop photos are transient inference inputs and are not stored.

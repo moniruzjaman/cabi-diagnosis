@@ -2,6 +2,13 @@
  * User-profile store.
  *
  * Turso is the authoritative store for authenticated user identity/profile
+ * data. In-memory store is used as a fallback for local preview/CI only
+ * when Turso is not configured. Diagnosis images, reports, model weights,
+ * and shared analytics never leave Turso.
+ *
+ * Backends:
+ *   1. Turso SQLite — primary user/profile store
+ *   2. In-memory     — local preview/CI only when database is not configured
  * data and all application data. Diagnosis images, reports, model weights,
  * and shared analytics are never included in user-profile records.
  *
@@ -26,37 +33,6 @@ function publicUser(row) {
     last_login_at: row.last_login_at,
     login_count: Number(row.login_count) || 1,
   };
-}
-
-function upsertMemoryUser(profile) {
-  const existing = [...PREVIEW_USERS.values()].find((u) => u.google_sub === profile.google_sub);
-  const nowIso = profile.nowIso;
-  if (existing) {
-    const next = {
-      ...existing,
-      email: profile.email,
-      name: profile.name || existing.name,
-      picture_url: profile.picture_url || existing.picture_url,
-      locale: profile.locale || existing.locale,
-      last_login_at: nowIso,
-      login_count: (existing.login_count || 1) + 1,
-    };
-    PREVIEW_USERS.set(String(next.id), next);
-    return publicUser(next);
-  }
-  const created = {
-    id: `preview-${PREVIEW_USERS.size + 1}`,
-    google_sub: profile.google_sub,
-    email: profile.email,
-    name: profile.name,
-    picture_url: profile.picture_url,
-    locale: profile.locale,
-    created_at: nowIso,
-    last_login_at: nowIso,
-    login_count: 1,
-  };
-  PREVIEW_USERS.set(String(created.id), created);
-  return publicUser(created);
 }
 
 async function upsertTursoUser(profile) {
@@ -92,9 +68,41 @@ async function upsertTursoUser(profile) {
   return publicUser(result.rows[0]);
 }
 
+function upsertMemoryUser(profile) {
+  const existing = [...PREVIEW_USERS.values()].find((u) => u.google_sub === profile.google_sub);
+  const nowIso = profile.nowIso;
+  if (existing) {
+    const next = {
+      ...existing,
+      email: profile.email,
+      name: profile.name || existing.name,
+      picture_url: profile.picture_url || existing.picture_url,
+      locale: profile.locale || existing.locale,
+      last_login_at: nowIso,
+      login_count: (existing.login_count || 1) + 1,
+    };
+    PREVIEW_USERS.set(String(next.id), next);
+    return publicUser(next);
+  }
+  const created = {
+    id: `preview-${PREVIEW_USERS.size + 1}`,
+    google_sub: profile.google_sub,
+    email: profile.email,
+    name: profile.name,
+    picture_url: profile.picture_url,
+    locale: profile.locale,
+    created_at: nowIso,
+    last_login_at: nowIso,
+    login_count: 1,
+  };
+  PREVIEW_USERS.set(String(created.id), created);
+  return publicUser(created);
+}
+
 export async function upsertUserProfile(profile) {
   const payload = { ...profile, nowIso: profile.nowIso || new Date().toISOString() };
 
+  // Turso is the authoritative store. If unavailable, fall back to preview.
   const tursoUser = await upsertTursoUser(payload);
   if (tursoUser) return { user: tursoUser, backend: "turso" };
 

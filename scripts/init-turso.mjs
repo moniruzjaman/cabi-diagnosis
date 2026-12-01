@@ -86,7 +86,9 @@ async function main() {
     "presence_log",
     "diagnoses",
     "outbreak_reports",
-    "market_prices"
+    "market_prices",
+    "users",
+    "crop_health_cases"
   ];
 
   const tablesResult = await db.execute(
