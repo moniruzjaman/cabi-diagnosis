@@ -227,3 +227,55 @@ export function guessCropFromText(text, QUICK_CROPS = [], CROPS = {}) {
   }
   return "";
 }
+
+/** Extract key highlights from diagnosis result text */
+export function extractResultHighlights(text) {
+  const body = simplifyFarmerText(text || "");
+  const find = (patterns) => {
+    for (const pattern of patterns) {
+      const match = body.match(pattern);
+      if (match?.[1]) return match[1].trim();
+    }
+    return "";
+  };
+  return [
+    {
+      icon: "🧾",
+      label: "সমস্যা",
+      value: find([/\*\*প্রাথমিক সন্দেহ:\*\*\s*([^\n]+)/, /\*\*Primary suspect:\*\*\s*([^\n]+)/]),
+    },
+    {
+      icon: "📍",
+      label: "ধরন",
+      value: find([/\*\*অ্যাবায়োটিক নাকি বায়োটিক:\*\*\s*([^\n]+)/, /\*\*Abiotic vs Biotic:\*\*\s*([^\n]+)/]),
+    },
+    {
+      icon: "📊",
+      label: "নিশ্চয়তা",
+      value: find([/\*\*আস্থার মাত্রা:\*\*\s*([^\n]+)/, /\*\*Confidence level:\*\*\s*([^\n]+)/]),
+    },
+    {
+      icon: "⚠️",
+      label: "ক্ষতি",
+      value: find([/\*\*ক্ষয়ক্ষতির মাত্রা:\*\*\s*([^\n]+)/, /\*\*Damage level:\*\*\s*([^\n]+)/]),
+    },
+  ].filter((item) => item.value);
+}
+
+/** Parse diagnosis result text into sections */
+export function parseIntoSections(text) {
+  if (!text) return [];
+  const lines = text.split("\n"),
+    sections = [];
+  let current = null;
+  for (const line of lines) {
+    const h = line.match(/^#{1,2}\s+(.+)/);
+    if (h) {
+      if (current) sections.push(current);
+      current = { title: h[1].replace(/^\d+\.\s*/, ""), body: [] };
+    } else if (current) current.body.push(line);
+  }
+  if (current) sections.push(current);
+  if (sections.length === 0) return [{ title: null, body: text.split("\n") }];
+  return sections;
+}

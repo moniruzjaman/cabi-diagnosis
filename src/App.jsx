@@ -100,6 +100,8 @@ import {
   renderInline,
   getSectionMeta,
   getMeta,
+  extractResultHighlights,
+  parseIntoSections,
 } from "./components/shared/helpers.jsx";
 import {
   buildFeedbackMessage,
