@@ -105,3 +105,8 @@ prices, outbreak reports, feedback, presence, and shared crop-health intelligenc
 The Google Sign-In flow verifies the Google ID token server-side, upserts the
 user profile to Turso, and issues a session JWT in an httpOnly cookie. Crop
 photos remain transient inference inputs and are not persisted in the database.
+Turso is the authoritative store for authenticated user identity/profile rows and
+all application data. Google Identity Services verifies the browser sign-in, and
+the verified Google subject (`sub`) is stored as the stable account key in Turso.
+No separate Supabase project or preview branch is required for authentication.
+Crop photos remain transient inference inputs and are not persisted.

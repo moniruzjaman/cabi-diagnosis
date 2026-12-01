@@ -9,6 +9,12 @@
  * Backends:
  *   1. Turso SQLite — primary user/profile store
  *   2. In-memory     — local preview/CI only when database is not configured
+ * data and all application data. Diagnosis images, reports, model weights,
+ * and shared analytics are never included in user-profile records.
+ *
+ * Backends:
+ *   1. Turso SQLite  — user identity store + all application data
+ *   2. In-memory     — local preview/CI only when the database is not configured
  */
 
 import { getTursoClient, ensureSchema } from "./turso.js";
