@@ -230,54 +230,59 @@ const GLOBAL_STYLE = `
       background: var(--c-bg);
     }
 
-    /* Bottom nav becomes sidebar on desktop */
+    /* Bottom nav stays horizontal on desktop, centered */
     .bottom-nav {
       position: fixed;
-      left: 0;
-      top: 0;
       bottom: 0;
-      width: 260px;
-      height: 100vh;
-      border-radius: 0;
-      border-right: 1px solid var(--c-border);
-      flex-direction: column;
-      align-items: stretch;
-      padding: 20px 12px;
-      box-shadow: 4px 0 24px rgba(0,0,0,0.08);
+      left: 50%;
+      transform: translateX(-50%);
+      top: auto;
+      right: auto;
+      width: auto;
+      height: var(--c-nav-height);
+      max-width: 800px;
+      border-radius: 16px 16px 0 0;
+      border: 1px solid var(--c-border);
+      border-bottom: none;
+      flex-direction: row;
+      align-items: center;
+      justify-content: center;
+      padding: 0 16px;
+      box-shadow: 0 -4px 24px rgba(0,0,0,0.1);
       z-index: 200;
       background: var(--c-bg-header);
     }
     .bottom-nav-item {
-      flex-direction: row;
-      justify-content: flex-start;
-      padding: 12px 16px;
-      font-size: 13px;
+      flex-direction: column;
+      padding: 8px 12px;
+      font-size: 11px;
       border-radius: 10px;
-      gap: 12px;
+      gap: 4px;
     }
     .bottom-nav-item .nav-icon {
-      font-size: 20px;
-      flex-shrink: 0;
+      font-size: 22px;
     }
     .bottom-nav-item.active::before {
-      display: none;
-    }
-    .bottom-nav-item.active::after {
+      display: block;
       content: '';
       position: absolute;
-      right: -1px;
-      top: 50%;
-      transform: translateY(-50%);
-      width: 4px;
-      height: 32px;
+      top: -1px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 40px;
+      height: 3px;
       background: var(--c-primary);
-      border-radius: 0 4px 4px 0;
+      border-radius: 0 0 4px 4px;
+    }
+    .bottom-nav-item.active::after {
+      display: none;
     }
 
-    /* Main content offset for sidebar */
+    /* Main content - no sidebar offset needed */
     .main-content {
-      margin-left: 260px;
+      margin-left: 0;
       padding: 24px;
+      padding-bottom: calc(var(--c-nav-height) + 32px);
       min-height: 100vh;
     }
 
