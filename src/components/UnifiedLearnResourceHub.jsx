@@ -44,22 +44,30 @@ function ContextualRecommendations({ C, jumpToPillar }) {
 
   // Get recent diseases from history and insights
   const recentDiseases = [
-    ...new Set(
-      [
-        ...history.slice(0, 5).map((h) => h.resultPreview?.split("|")[0]?.trim()).filter(Boolean),
-        ...insights.slice(0, 5).map((i) => i.diseaseNameBn || i.diseaseName).filter(Boolean),
-      ]
-    ),
+    ...new Set([
+      ...history
+        .slice(0, 5)
+        .map((h) => h.resultPreview?.split("|")[0]?.trim())
+        .filter(Boolean),
+      ...insights
+        .slice(0, 5)
+        .map((i) => i.diseaseNameBn || i.diseaseName)
+        .filter(Boolean),
+    ]),
   ].slice(0, 3);
 
   // Get recent crops
   const recentCrops = [
-    ...new Set(
-      [
-        ...history.slice(0, 5).map((h) => h.crop).filter(Boolean),
-        ...insights.slice(0, 5).map((i) => i.crop).filter(Boolean),
-      ]
-    ),
+    ...new Set([
+      ...history
+        .slice(0, 5)
+        .map((h) => h.crop)
+        .filter(Boolean),
+      ...insights
+        .slice(0, 5)
+        .map((i) => i.crop)
+        .filter(Boolean),
+    ]),
   ].slice(0, 2);
 
   // Determine recommended content
@@ -89,7 +97,11 @@ function ContextualRecommendations({ C, jumpToPillar }) {
   }
 
   // If user has recent BPH, recommend ETL + IPM game
-  if (recentDiseases.some((d) => d.includes("বিপিএইচ") || d.toLowerCase().includes("bph") || d.includes("বrown planthopper"))) {
+  if (
+    recentDiseases.some(
+      (d) => d.includes("বিপিএইচ") || d.toLowerCase().includes("bph") || d.includes("বrown planthopper"),
+    )
+  ) {
     recommendations.push({
       id: "bph-etl",
       title: "বিপিএইচ ETL ও সিদ্ধান্ত গাইড",
@@ -178,7 +190,7 @@ function ContextualRecommendations({ C, jumpToPillar }) {
         pillar: "practice",
         subOption: "symptom-spotter",
         color: "#16a34a",
-      }
+      },
     );
   }
 
@@ -255,14 +267,19 @@ function ContextualRecommendations({ C, jumpToPillar }) {
               {rec.icon}
             </div>
             <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ fontWeight: 700, fontSize: 13, color: C.text }}>
-                {rec.title}
-              </div>
-              <div style={{ fontSize: 11, color: C.textMuted, marginTop: 2 }}>
-                {rec.subtitle}
-              </div>
+              <div style={{ fontWeight: 700, fontSize: 13, color: C.text }}>{rec.title}</div>
+              <div style={{ fontSize: 11, color: C.textMuted, marginTop: 2 }}>{rec.subtitle}</div>
             </div>
-            <span style={{ fontSize: 10, color: rec.color, fontWeight: 700, background: `${rec.color}15`, padding: "2px 8px", borderRadius: 999 }}>
+            <span
+              style={{
+                fontSize: 10,
+                color: rec.color,
+                fontWeight: 700,
+                background: `${rec.color}15`,
+                padding: "2px 8px",
+                borderRadius: 999,
+              }}
+            >
               খুলুন →
             </span>
           </button>
@@ -3035,12 +3052,24 @@ export default function UnifiedLearnResourceHub({
                 {resistanceSubTab === "phi" && (
                   <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
                     <div style={{ fontSize: 12, color: C.textMuted, lineHeight: 1.6 }}>
-                      <strong>PHI (Pre-Harvest Interval) =</strong> শেষ স্প্রে থেকে কাটাই পর্যন্ত ন্যূনতম দিন। এটি মানলেই ফসল में বিষাক্ত অবশিষ্ট থাকে না।
+                      <strong>PHI (Pre-Harvest Interval) =</strong> শেষ স্প্রে থেকে কাটাই পর্যন্ত ন্যূনতম দিন। এটি
+                      মানলেই ফসল में বিষাক্ত অবশিষ্ট থাকে না।
                     </div>
-                    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: 10 }}>
+                    <div
+                      style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: 10 }}
+                    >
                       {/* Common insecticides PHI */}
-                      <div style={{ background: C.bgMuted, padding: 12, borderRadius: 10, border: `1px solid ${C.border}` }}>
-                        <div style={{ fontSize: 12, fontWeight: 800, color: "#7c3aed", marginBottom: 8 }}>🪲 কীটনাশক PHI (দিন)</div>
+                      <div
+                        style={{
+                          background: C.bgMuted,
+                          padding: 12,
+                          borderRadius: 10,
+                          border: `1px solid ${C.border}`,
+                        }}
+                      >
+                        <div style={{ fontSize: 12, fontWeight: 800, color: "#7c3aed", marginBottom: 8 }}>
+                          🪲 কীটনাশক PHI (দিন)
+                        </div>
                         <div style={{ fontSize: 11, display: "flex", flexDirection: "column", gap: 4 }}>
                           {[
                             { ai: "Imidacloprid", crops: "ধান ১৪, বেগুন ৭, টমেটো ৩, মরিচ ৫" },
@@ -3054,7 +3083,10 @@ export default function UnifiedLearnResourceHub({
                             { ai: "Spinosad", crops: "কাপাস ২১, সবজি ৩" },
                             { ai: "Cartap hydrochloride", crops: "ধান ১৪" },
                           ].map((item, idx) => (
-                            <div key={idx} style={{ display: "flex", justifyContent: "space-between", padding: "2px 0" }}>
+                            <div
+                              key={idx}
+                              style={{ display: "flex", justifyContent: "space-between", padding: "2px 0" }}
+                            >
                               <span style={{ fontWeight: 600 }}>{item.ai}</span>
                               <span style={{ color: C.textMuted }}>{item.crops}</span>
                             </div>
@@ -3063,8 +3095,17 @@ export default function UnifiedLearnResourceHub({
                       </div>
 
                       {/* Common fungicides PHI */}
-                      <div style={{ background: C.bgMuted, padding: 12, borderRadius: 10, border: `1px solid ${C.border}` }}>
-                        <div style={{ fontSize: 12, fontWeight: 800, color: "#2563eb", marginBottom: 8 }}>🍄 ছত্রাকনাশক PHI (দিন)</div>
+                      <div
+                        style={{
+                          background: C.bgMuted,
+                          padding: 12,
+                          borderRadius: 10,
+                          border: `1px solid ${C.border}`,
+                        }}
+                      >
+                        <div style={{ fontSize: 12, fontWeight: 800, color: "#2563eb", marginBottom: 8 }}>
+                          🍄 ছত্রাকনাশক PHI (দিন)
+                        </div>
                         <div style={{ fontSize: 11, display: "flex", flexDirection: "column", gap: 4 }}>
                           {[
                             { ai: "Carbendazim", crops: "ধান ১৪, গম ২১, সবজি ৭" },
@@ -3080,7 +3121,10 @@ export default function UnifiedLearnResourceHub({
                             { ai: "Metalaxyl", crops: "আলু ৭, টমেটো ৩" },
                             { ai: "Copper oxychloride", crops: "ধান ৭, সবজি ৩" },
                           ].map((item, idx) => (
-                            <div key={idx} style={{ display: "flex", justifyContent: "space-between", padding: "2px 0" }}>
+                            <div
+                              key={idx}
+                              style={{ display: "flex", justifyContent: "space-between", padding: "2px 0" }}
+                            >
                               <span style={{ fontWeight: 600 }}>{item.ai}</span>
                               <span style={{ color: C.textMuted }}>{item.crops}</span>
                             </div>
@@ -3089,8 +3133,17 @@ export default function UnifiedLearnResourceHub({
                       </div>
 
                       {/* Herbicides PHI */}
-                      <div style={{ background: C.bgMuted, padding: 12, borderRadius: 10, border: `1px solid ${C.border}` }}>
-                        <div style={{ fontSize: 12, fontWeight: 800, color: "#d97706", marginBottom: 8 }}>🌿 এবাদি PHI (দিন)</div>
+                      <div
+                        style={{
+                          background: C.bgMuted,
+                          padding: 12,
+                          borderRadius: 10,
+                          border: `1px solid ${C.border}`,
+                        }}
+                      >
+                        <div style={{ fontSize: 12, fontWeight: 800, color: "#d97706", marginBottom: 8 }}>
+                          🌿 এবাদি PHI (দিন)
+                        </div>
                         <div style={{ fontSize: 11, display: "flex", flexDirection: "column", gap: 4 }}>
                           {[
                             { ai: "Butachlor", crops: "ধান ৬০" },
@@ -3102,7 +3155,10 @@ export default function UnifiedLearnResourceHub({
                             { ai: "Glyphosate", crops: "চা ৭, নন-ক্রপ ০" },
                             { ai: "Paraquat", crops: "চা ৭, নন-ক্রপ ০" },
                           ].map((item, idx) => (
-                            <div key={idx} style={{ display: "flex", justifyContent: "space-between", padding: "2px 0" }}>
+                            <div
+                              key={idx}
+                              style={{ display: "flex", justifyContent: "space-between", padding: "2px 0" }}
+                            >
                               <span style={{ fontWeight: 600 }}>{item.ai}</span>
                               <span style={{ color: C.textMuted }}>{item.crops}</span>
                             </div>
@@ -3111,8 +3167,18 @@ export default function UnifiedLearnResourceHub({
                       </div>
                     </div>
 
-                    <div style={{ padding: 10, background: C.bgInfo, borderRadius: 8, border: `1px solid ${C.borderInfo}`, fontSize: 11, color: C.textInfo }}>
-                      ⚠️ PHI পণ্যের লেবেল অনুযায়ী পরিবর্তন হতে পারে। সর্বদা লেবেল পড়ুন। জৈব বালাইনাশক (বסillus, Trichoderma, Neem) এর PHI সাধারণত ০-১ দিন।
+                    <div
+                      style={{
+                        padding: 10,
+                        background: C.bgInfo,
+                        borderRadius: 8,
+                        border: `1px solid ${C.borderInfo}`,
+                        fontSize: 11,
+                        color: C.textInfo,
+                      }}
+                    >
+                      ⚠️ PHI পণ্যের লেবেল অনুযায়ী পরিবর্তন হতে পারে। সর্বদা লেবেল পড়ুন। জৈব বালাইনাশক (বסillus,
+                      Trichoderma, Neem) এর PHI সাধারণত ০-১ দিন।
                     </div>
                   </div>
                 )}
@@ -3120,12 +3186,24 @@ export default function UnifiedLearnResourceHub({
                 {resistanceSubTab === "dosage" && (
                   <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
                     <div style={{ fontSize: 12, color: C.textMuted, lineHeight: 1.6 }}>
-                      <strong>ডোজ রেট =</strong> প্রতি হেক্টর বা প্রতি লিটার পানিতে কতটুকু পণ্য প্রয়োগ করবেন। ডAE-এর রেজিস্টার্ড ডোজ ছাড়া দিলে ফসল ক্ষতিগ্রস্ত হতে পারে বা প্রতিরোধ ক্ষমতা বাড়তে পারে।
+                      <strong>ডোজ রেট =</strong> প্রতি হেক্টর বা প্রতি লিটার পানিতে কতটুকু পণ্য প্রয়োগ করবেন। ডAE-এর
+                      রেজিস্টার্ড ডোজ ছাড়া দিলে ফসল ক্ষতিগ্রস্ত হতে পারে বা প্রতিরোধ ক্ষমতা বাড়তে পারে।
                     </div>
-                    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))", gap: 10 }}>
+                    <div
+                      style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))", gap: 10 }}
+                    >
                       {/* Common insecticides dosage */}
-                      <div style={{ background: C.bgMuted, padding: 12, borderRadius: 10, border: `1px solid ${C.border}` }}>
-                        <div style={{ fontSize: 12, fontWeight: 800, color: "#7c3aed", marginBottom: 8 }}>🪲 কীটনাশক ডোজ (প্রতি হেক্টর/লিটার)</div>
+                      <div
+                        style={{
+                          background: C.bgMuted,
+                          padding: 12,
+                          borderRadius: 10,
+                          border: `1px solid ${C.border}`,
+                        }}
+                      >
+                        <div style={{ fontSize: 12, fontWeight: 800, color: "#7c3aed", marginBottom: 8 }}>
+                          🪲 কীটনাশক ডোজ (প্রতি হেক্টর/লিটার)
+                        </div>
                         <div style={{ fontSize: 11, display: "flex", flexDirection: "column", gap: 4 }}>
                           {[
                             { ai: "Imidacloprid 17.8% SL", dose: "১২৫-২৫০ মিলি/হেক্টর (০.৫-১ মিলি/লিটার)" },
@@ -3141,7 +3219,15 @@ export default function UnifiedLearnResourceHub({
                             { ai: "Pymetrozine 50% WG", dose: "৩০০ গ্রাম/হেক্টর" },
                             { ai: "Buprofezin 25% SC", dose: "১.২৫-১.৫ লিটার/হেক্টর" },
                           ].map((item, idx) => (
-                            <div key={idx} style={{ display: "flex", justifyContent: "space-between", padding: "3px 0", borderBottom: `1px solid ${C.border}` }}>
+                            <div
+                              key={idx}
+                              style={{
+                                display: "flex",
+                                justifyContent: "space-between",
+                                padding: "3px 0",
+                                borderBottom: `1px solid ${C.border}`,
+                              }}
+                            >
                               <span style={{ fontWeight: 600 }}>{item.ai}</span>
                               <span style={{ color: C.textMuted }}>{item.dose}</span>
                             </div>
@@ -3150,8 +3236,17 @@ export default function UnifiedLearnResourceHub({
                       </div>
 
                       {/* Common fungicides dosage */}
-                      <div style={{ background: C.bgMuted, padding: 12, borderRadius: 10, border: `1px solid ${C.border}` }}>
-                        <div style={{ fontSize: 12, fontWeight: 800, color: "#2563eb", marginBottom: 8 }}>🍄 ছত্রাকনাশক ডোজ (প্রতি হেক্টর/লিটার)</div>
+                      <div
+                        style={{
+                          background: C.bgMuted,
+                          padding: 12,
+                          borderRadius: 10,
+                          border: `1px solid ${C.border}`,
+                        }}
+                      >
+                        <div style={{ fontSize: 12, fontWeight: 800, color: "#2563eb", marginBottom: 8 }}>
+                          🍄 ছত্রাকনাশক ডোজ (প্রতি হেক্টর/লিটার)
+                        </div>
                         <div style={{ fontSize: 11, display: "flex", flexDirection: "column", gap: 4 }}>
                           {[
                             { ai: "Carbendazim 50% WP", dose: "৫০০ গ্রাম/হেক্টর (১ গ্রাম/লিটার)" },
@@ -3167,7 +3262,15 @@ export default function UnifiedLearnResourceHub({
                             { ai: "Kasugamycin 3% SL", dose: "১.৫-২ লিটার/হেক্টর" },
                             { ai: "Metalaxyl 8% + Mancozeb 64% WP", dose: "২.৫ কেজি/হেক্টর" },
                           ].map((item, idx) => (
-                            <div key={idx} style={{ display: "flex", justifyContent: "space-between", padding: "3px 0", borderBottom: `1px solid ${C.border}` }}>
+                            <div
+                              key={idx}
+                              style={{
+                                display: "flex",
+                                justifyContent: "space-between",
+                                padding: "3px 0",
+                                borderBottom: `1px solid ${C.border}`,
+                              }}
+                            >
                               <span style={{ fontWeight: 600 }}>{item.ai}</span>
                               <span style={{ color: C.textMuted }}>{item.dose}</span>
                             </div>
@@ -3176,8 +3279,17 @@ export default function UnifiedLearnResourceHub({
                       </div>
 
                       {/* Herbicides dosage */}
-                      <div style={{ background: C.bgMuted, padding: 12, borderRadius: 10, border: `1px solid ${C.border}` }}>
-                        <div style={{ fontSize: 12, fontWeight: 800, color: "#d97706", marginBottom: 8 }}>🌿 এবাদি ডোজ (প্রতি হেক্টর)</div>
+                      <div
+                        style={{
+                          background: C.bgMuted,
+                          padding: 12,
+                          borderRadius: 10,
+                          border: `1px solid ${C.border}`,
+                        }}
+                      >
+                        <div style={{ fontSize: 12, fontWeight: 800, color: "#d97706", marginBottom: 8 }}>
+                          🌿 এবাদি ডোজ (প্রতি হেক্টর)
+                        </div>
                         <div style={{ fontSize: 11, display: "flex", flexDirection: "column", gap: 4 }}>
                           {[
                             { ai: "Butachlor 50% EC", dose: "৪-৫ লিটার/হেক্টর" },
@@ -3189,7 +3301,15 @@ export default function UnifiedLearnResourceHub({
                             { ai: "Glyphosate 41% SL", dose: "২-৩ লিটার/হেক্টর (নন-ক্রপ)" },
                             { ai: "Paraquat 24% SL", dose: "২-৩ লিটার/হেক্টর (নন-ক্রপ)" },
                           ].map((item, idx) => (
-                            <div key={idx} style={{ display: "flex", justifyContent: "space-between", padding: "3px 0", borderBottom: `1px solid ${C.border}` }}>
+                            <div
+                              key={idx}
+                              style={{
+                                display: "flex",
+                                justifyContent: "space-between",
+                                padding: "3px 0",
+                                borderBottom: `1px solid ${C.border}`,
+                              }}
+                            >
                               <span style={{ fontWeight: 600 }}>{item.ai}</span>
                               <span style={{ color: C.textMuted }}>{item.dose}</span>
                             </div>
@@ -3198,8 +3318,18 @@ export default function UnifiedLearnResourceHub({
                       </div>
                     </div>
 
-                    <div style={{ padding: 10, background: C.bgWarning, borderRadius: 8, border: `1px solid ${C.borderWarning}`, fontSize: 11, color: C.textWarning }}>
-                      ⚠️ ডোজ পণ্যের ফর্মুলেশন (EC, WP, SC, WG, SL) অনুযায়ী পরিবর্তিত হয়। সর্বদা পণ্যের লেবেল অনুযায়ী ডোজ মাপুন। পানি খুব বেশি/কম দিলে কাজ করবে না।
+                    <div
+                      style={{
+                        padding: 10,
+                        background: C.bgWarning,
+                        borderRadius: 8,
+                        border: `1px solid ${C.borderWarning}`,
+                        fontSize: 11,
+                        color: C.textWarning,
+                      }}
+                    >
+                      ⚠️ ডোজ পণ্যের ফর্মুলেশন (EC, WP, SC, WG, SL) অনুযায়ী পরিবর্তিত হয়। সর্বদা পণ্যের লেবেল অনুযায়ী
+                      ডোজ মাপুন। পানি খুব বেশি/কম দিলে কাজ করবে না।
                     </div>
                   </div>
                 )}
@@ -3207,19 +3337,76 @@ export default function UnifiedLearnResourceHub({
                 {resistanceSubTab === "ppe" && (
                   <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
                     <div style={{ fontSize: 12, color: C.textMuted, lineHeight: 1.6 }}>
-                      <strong>PPE (Personal Protective Equipment) =</strong> বালাইনাশক স্প্রে করার সময় বিশিষ্ট পরিধান। WHO বিষাক্ততা শ্রেণি (Class Ia, Ib, II, III, U) অনুযায়ী পíesি ভিন্ন।
+                      <strong>PPE (Personal Protective Equipment) =</strong> বালাইনাশক স্প্রে করার সময় বিশিষ্ট পরিধান।
+                      WHO বিষাক্ততা শ্রেণি (Class Ia, Ib, II, III, U) অনুযায়ী পíesি ভিন্ন।
                     </div>
 
                     {/* PPE by toxicity class */}
                     <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
                       {[
-                        { class: "Ia", data: { label: "অতি বিপজ্জনক (রেড ব্যান্ড)", color: "#dc2626", required: ["বাতাস-শুদ্ধকারী মাস্ক (Respirator)", "রাসায়ন-প্রতিরোধী দস্তানা (Nitrile/Neoprene)", "পুরো বাঁহের কভারঅল/এপ্রন", "চোখের সুরক্ষা (Goggles/Face shield)", "রাবার বুট", "টুপি"] } },
-                        { class: "Ib", data: { label: "অত্যন্ত বিপজ্জনক (রেড ব্যান্ড)", color: "#dc2626", required: ["বাতাস-শুদ্ধকারী মাস্ক", "রাসায়ন-প্রতিরোধী দস্তানা", "পুরো বাঁহের কভারঅল/এপ্রন", "চোখের সুরক্ষা", "রাবার বুট"] } },
-                        { class: "II", data: { label: "মাঝারি বিপজ্জনক (য়েলো ব্যান্ড)", color: "#d97706", required: ["N95 মাস্ক", "Nitrile দস্তানা", "পুরো বাঁহের পোশাক", "Goggles", "বুট"] } },
-                        { class: "III", data: { label: "সামান্য বিপজ্জনক (ব্লু ব্যান্ড)", color: "#2563eb", required: ["সার্জিক্যাল/N95 মাস্ক", "দস্তানা", "পুরো বাঁহের পোশাক", "চোখের সুরক্ষা"] } },
-                        { class: "U", data: { label: "কম বিপজ্জনক/জৈব (গ্রিন ব্যান্ড)", color: "#16a34a", required: ["দস্তানা", "পুরো বাঁহের পোশাক"] } },
+                        {
+                          class: "Ia",
+                          data: {
+                            label: "অতি বিপজ্জনক (রেড ব্যান্ড)",
+                            color: "#dc2626",
+                            required: [
+                              "বাতাস-শুদ্ধকারী মাস্ক (Respirator)",
+                              "রাসায়ন-প্রতিরোধী দস্তানা (Nitrile/Neoprene)",
+                              "পুরো বাঁহের কভারঅল/এপ্রন",
+                              "চোখের সুরক্ষা (Goggles/Face shield)",
+                              "রাবার বুট",
+                              "টুপি",
+                            ],
+                          },
+                        },
+                        {
+                          class: "Ib",
+                          data: {
+                            label: "অত্যন্ত বিপজ্জনক (রেড ব্যান্ড)",
+                            color: "#dc2626",
+                            required: [
+                              "বাতাস-শুদ্ধকারী মাস্ক",
+                              "রাসায়ন-প্রতিরোধী দস্তানা",
+                              "পুরো বাঁহের কভারঅল/এপ্রন",
+                              "চোখের সুরক্ষা",
+                              "রাবার বুট",
+                            ],
+                          },
+                        },
+                        {
+                          class: "II",
+                          data: {
+                            label: "মাঝারি বিপজ্জনক (য়েলো ব্যান্ড)",
+                            color: "#d97706",
+                            required: ["N95 মাস্ক", "Nitrile দস্তানা", "পুরো বাঁহের পোশাক", "Goggles", "বুট"],
+                          },
+                        },
+                        {
+                          class: "III",
+                          data: {
+                            label: "সামান্য বিপজ্জনক (ব্লু ব্যান্ড)",
+                            color: "#2563eb",
+                            required: ["সার্জিক্যাল/N95 মাস্ক", "দস্তানা", "পুরো বাঁহের পোশাক", "চোখের সুরক্ষা"],
+                          },
+                        },
+                        {
+                          class: "U",
+                          data: {
+                            label: "কম বিপজ্জনক/জৈব (গ্রিন ব্যান্ড)",
+                            color: "#16a34a",
+                            required: ["দস্তানা", "পুরো বাঁহের পোশাক"],
+                          },
+                        },
                       ].map((item, idx) => (
-                        <div key={idx} style={{ background: C.bgMuted, padding: 12, borderRadius: 10, border: `1px solid ${C.border}` }}>
+                        <div
+                          key={idx}
+                          style={{
+                            background: C.bgMuted,
+                            padding: 12,
+                            borderRadius: 10,
+                            border: `1px solid ${C.border}`,
+                          }}
+                        >
                           <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 8 }}>
                             <span
                               style={{
@@ -3251,9 +3438,24 @@ export default function UnifiedLearnResourceHub({
                       ))}
 
                       {/* Common active ingredients toxicity class lookup */}
-                      <div style={{ background: C.bgMuted, padding: 12, borderRadius: 10, border: `1px solid ${C.border}` }}>
-                        <div style={{ fontSize: 12, fontWeight: 800, color: C.primaryDark, marginBottom: 8 }}>🔍 সাধারণ উপাদানগুলির বিষাক্ততা শ্রেণি</div>
-                        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 6 }}>
+                      <div
+                        style={{
+                          background: C.bgMuted,
+                          padding: 12,
+                          borderRadius: 10,
+                          border: `1px solid ${C.border}`,
+                        }}
+                      >
+                        <div style={{ fontSize: 12, fontWeight: 800, color: C.primaryDark, marginBottom: 8 }}>
+                          🔍 সাধারণ উপাদানগুলির বিষাক্ততা শ্রেণি
+                        </div>
+                        <div
+                          style={{
+                            display: "grid",
+                            gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
+                            gap: 6,
+                          }}
+                        >
                           {[
                             { ai: "Monocrotophos", cls: "Ia" },
                             { ai: "Carbofuran", cls: "Ia" },
@@ -3284,7 +3486,18 @@ export default function UnifiedLearnResourceHub({
                               Bio: { color: "#16a34a", label: "Bio" },
                             }[item.cls] || { color: "#d97706", label: "II" };
                             return (
-                              <div key={idx} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", fontSize: 11, padding: "4px 8", background: C.bgCard, borderRadius: 8 }}>
+                              <div
+                                key={idx}
+                                style={{
+                                  display: "flex",
+                                  alignItems: "center",
+                                  justifyContent: "space-between",
+                                  fontSize: 11,
+                                  padding: "4px 8",
+                                  background: C.bgCard,
+                                  borderRadius: 8,
+                                }}
+                              >
                                 <span style={{ fontWeight: 600 }}>{item.ai}</span>
                                 <span
                                   style={{
@@ -3305,8 +3518,18 @@ export default function UnifiedLearnResourceHub({
                       </div>
                     </div>
 
-                    <div style={{ padding: 10, background: C.bgSuccess, borderRadius: 8, border: `1px solid ${C.borderSuccess}`, fontSize: 11, color: C.textSuccess }}>
-                      ✅ স্প্রে করার আগে: পোশাক পরিন 소리가, পানীয় খাবার দূরে রাখুন, বাতাসের ব pontoon côtés সিদ্ধান্ত নিন। স্প্রে শেষে: হাত-মুখ ভালো করে ধুয়ুন, কাপড় বদলান।
+                    <div
+                      style={{
+                        padding: 10,
+                        background: C.bgSuccess,
+                        borderRadius: 8,
+                        border: `1px solid ${C.borderSuccess}`,
+                        fontSize: 11,
+                        color: C.textSuccess,
+                      }}
+                    >
+                      ✅ স্প্রে করার আগে: পোশাক পরিন 소리가, পানীয় খাবার দূরে রাখুন, বাতাসের ব pontoon côtés সিদ্ধান্ত
+                      নিন। স্প্রে শেষে: হাত-মুখ ভালো করে ধুয়ুন, কাপড় বদলান।
                     </div>
                   </div>
                 )}

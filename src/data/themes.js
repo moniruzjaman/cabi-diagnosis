@@ -181,7 +181,7 @@ export const TOUCH_TARGET = { minHeight: 44, minWidth: 44 };
 // Applied via CSS custom property --c-font-scale on :root.
 
 export const FONT_SCALE = {
-  steps: [0.85, 1.0, 1.15, 1.3, 1.5],  // 85% → 150%
+  steps: [0.85, 1.0, 1.15, 1.3, 1.5], // 85% → 150%
   defaultIndex: 1,
   storageKey: "cabi-font-scale-index",
   cssVar: "--c-font-scale",

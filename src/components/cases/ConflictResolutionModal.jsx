@@ -14,12 +14,7 @@ import { Badge } from "../ui/index.js";
  * @param {(choice: 'local'|'server'|'merge', mergedData?: Object) => void} props.onResolve
  * @param {() => void} props.onDismiss
  */
-export default function ConflictResolutionModal({
-  C = lightThemeFull,
-  conflict,
-  onResolve,
-  onDismiss,
-}) {
+export default function ConflictResolutionModal({ C = lightThemeFull, conflict, onResolve, onDismiss }) {
   if (!conflict) return null;
 
   const { local, server, field } = conflict;
@@ -132,9 +127,7 @@ export default function ConflictResolutionModal({
                     লোকাল
                   </Badge>
                 </div>
-                <div style={{ fontSize: 13, fontWeight: 700, color: C.text }}>
-                  {local[field] || "—"}
-                </div>
+                <div style={{ fontSize: 13, fontWeight: 700, color: C.text }}>{local[field] || "—"}</div>
                 <div style={{ fontSize: 10, color: C.textMuted, marginTop: 4 }}>
                   আপডেট: {local.updatedAt ? new Date(local.updatedAt).toLocaleString("bn-BD") : "—"}
                 </div>
@@ -149,14 +142,12 @@ export default function ConflictResolutionModal({
                   background: C.bgCard,
                 }}
               >
-                <div style={{ display: "flex", alignItems: center, gap: 6, marginBottom: 8 }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 8 }}>
                   <Badge C={C} tone="info" icon="☁️" size="sm">
                     সার্ভার
                   </Badge>
                 </div>
-                <div style={{ fontSize: 13, fontWeight: 700, color: C.text }}>
-                  {server[field] || "—"}
-                </div>
+                <div style={{ fontSize: 13, fontWeight: 700, color: C.text }}>{server[field] || "—"}</div>
                 <div style={{ fontSize: 10, color: C.textMuted, marginTop: 4 }}>
                   আপডেট: {server.updatedAt ? new Date(server.updatedAt).toLocaleString("bn-BD") : "—"}
                 </div>
@@ -171,32 +162,36 @@ export default function ConflictResolutionModal({
                   background: `${C.bgSuccess || "#f0fdf4"}`,
                 }}
               >
-                <div style={{ display: "flex", alignItems: center, gap: 6, marginBottom: 8 }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 8 }}>
                   <Badge C={C} tone="success" icon="✨" size="sm">
                     প্রস্তাবিত
                   </Badge>
                 </div>
-                <div style={{ fontSize: 13, fontWeight: 700, color: C.success }}>
-                  {merged[field] || "—"}
-                </div>
-                <div style={{ fontSize: 10, color: C.textMuted, marginTop: 4 }}>
-                  স্মার্ট মার্জ
-                </div>
+                <div style={{ fontSize: 13, fontWeight: 700, color: C.success }}>{merged[field] || "—"}</div>
+                <div style={{ fontSize: 10, color: C.textMuted, marginTop: 4 }}>স্মার্ট মার্জ</div>
               </div>
             </div>
           </div>
 
           {/* Full case context */}
           <details style={{ marginBottom: 16 }}>
-            <summary style={{ fontSize: 11, color: C.textMuted, cursor: "pointer" }}>
-              পুরো কেসের বিবরণ দেখুন
-            </summary>
+            <summary style={{ fontSize: 11, color: C.textMuted, cursor: "pointer" }}>পুরো কেসের বিবরণ দেখুন</summary>
             <div style={{ marginTop: 8, fontSize: 11, color: C.text, lineHeight: 1.8 }}>
-              <div><strong>ফসল:</strong> {local.crop || server.crop || "—"}</div>
-              <div><strong>জেলা:</strong> {local.district || server.district || "—"}</div>
-              <div><strong>স্ট্যাটাস:</strong> {local.status || server.status || "—"}</div>
-              <div><strong>জোর:</strong> {local.severity || server.severity || "—"}</div>
-              <div><strong>লক্ষণ:</strong> {local.symptomSummary || server.symptomSummary || "—"}</div>
+              <div>
+                <strong>ফসল:</strong> {local.crop || server.crop || "—"}
+              </div>
+              <div>
+                <strong>জেলা:</strong> {local.district || server.district || "—"}
+              </div>
+              <div>
+                <strong>স্ট্যাটাস:</strong> {local.status || server.status || "—"}
+              </div>
+              <div>
+                <strong>জোর:</strong> {local.severity || server.severity || "—"}
+              </div>
+              <div>
+                <strong>লক্ষণ:</strong> {local.symptomSummary || server.symptomSummary || "—"}
+              </div>
             </div>
           </details>
 

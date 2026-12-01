@@ -5,6 +5,7 @@
 // Persists to localStorage; applies via --c-font-scale CSS var.
 // ============================================================
 
+import React from "react";
 import { lightThemeFull } from "../../data/themes.js";
 import { FONT_SCALE, getFontScaleIndex, setFontScaleIndex } from "../../data/themes.js";
 
@@ -32,9 +33,7 @@ export default function FontScaleControl({ C = lightThemeFull }) {
         borderBottom: `1px solid ${C.border}`,
       }}
     >
-      <div style={{ fontSize: 13, fontWeight: 700, color: C.text, marginBottom: 10 }}>
-        লেখার আকার · Font Size
-      </div>
+      <div style={{ fontSize: 13, fontWeight: 700, color: C.text, marginBottom: 10 }}>লেখার আকার · Font Size</div>
       <div style={{ fontSize: 11, color: C.textMuted, marginBottom: 12 }}>
         বাংলা পাঠ সুবিধাজনক পড়ার জন্য আকার বাড়ান
       </div>
@@ -137,9 +136,7 @@ export default function FontScaleControl({ C = lightThemeFull }) {
           border: `1px solid ${C.border}`,
         }}
       >
-        <div style={{ fontSize: 13.5, fontWeight: 600, color: C.text, marginBottom: 4 }}>
-          উদাহরণ পাঠ · Preview
-        </div>
+        <div style={{ fontSize: 13.5, fontWeight: 600, color: C.text, marginBottom: 4 }}>উদাহরণ পাঠ · Preview</div>
         <div style={{ fontSize: 13.5, color: C.text, lineHeight: 1.6, fontFamily: "var(--c-font-sans)" }}>
           ধান পাতায় করদুশ بيضاء রোগ দেখা গেছে। তৎক্ষণে ক কি করবেন?
         </div>

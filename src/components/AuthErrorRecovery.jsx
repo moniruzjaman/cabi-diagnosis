@@ -3,7 +3,7 @@
 // Dedicated auth failure recovery screen with retry, re-login, offline options.
 // ============================================================
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { lightThemeFull } from "../data/themes.js";
 import { Button } from "./ui/index.js";
 
@@ -25,18 +25,10 @@ export default function AuthErrorRecovery({
   isLoading = false,
 }) {
   const [attempts, setAttempts] = useState(0);
-  const [lastError, setLastError] = useState(error);
 
-  useEffect(() => {
-    if (error !== lastError) {
-      setLastError(error);
-      setAttempts(0);
-    }
-  }, [error, lastError]);
-
-  const isNetworkError = lastError?.includes?.("network") || lastError?.includes?.("fetch") || lastError?.includes?.("offline");
-  const isTokenError = lastError?.includes?.("token") || lastError?.includes?.("unauthorized") || lastError?.includes?.("401");
-  const isServerError = lastError?.includes?.("500") || lastError?.includes?.("server");
+  const isNetworkError = error?.includes?.("network") || error?.includes?.("fetch") || error?.includes?.("offline");
+  const isTokenError = error?.includes?.("token") || error?.includes?.("unauthorized") || error?.includes?.("401");
+  const isServerError = error?.includes?.("500") || error?.includes?.("server");
 
   const getErrorInfo = () => {
     if (isNetworkError) {
@@ -69,7 +61,7 @@ export default function AuthErrorRecovery({
     return {
       icon: "⚠️",
       title: "প্রমাণীকরণ ব্যর্থ",
-      description: lastError || "অজানা একটি ত্রুটি ঘটেছে।",
+      description: error || "অজানা একটি ত্রুটি ঘটেছে।",
       primaryAction: { label: "আবার চেষ্টা করুন", onClick: onRetry, icon: "🔄" },
       secondaryAction: { label: "আবার সাইন ইন করুন", onClick: onReLogin, icon: "🔑" },
     };
@@ -152,9 +144,7 @@ export default function AuthErrorRecovery({
 
           {/* Error details (collapsible) */}
           <details style={{ marginBottom: 16 }}>
-            <summary style={{ fontSize: 11, color: C.textLight, cursor: "pointer" }}>
-              ত্রুটি বিবরণ দেখুন
-            </summary>
+            <summary style={{ fontSize: 11, color: C.textLight, cursor: "pointer" }}>ত্রুটি বিবরণ দেখুন</summary>
             <pre
               style={{
                 marginTop: 8,
@@ -168,7 +158,7 @@ export default function AuthErrorRecovery({
                 maxHeight: 120,
               }}
             >
-              {lastError || "কোনো ত্রুটি বার্তা নেই"}
+              {error || "কোনো ত্রুটি বার্তা নেই"}
             </pre>
           </details>
 
@@ -185,25 +175,13 @@ export default function AuthErrorRecovery({
           </Button>
 
           {/* Secondary action */}
-          <Button
-            C={C}
-            variant="secondary"
-            block
-            onClick={handleSecondary}
-            style={{ marginBottom: 10 }}
-          >
+          <Button C={C} variant="secondary" block onClick={handleSecondary} style={{ marginBottom: 10 }}>
             {info.secondaryAction.icon} {info.secondaryAction.label}
           </Button>
 
           {/* Tertiary: Re-login if not already the primary */}
           {info.primaryAction.label !== "আবার সাইন ইন করুন" && (
-            <Button
-              C={C}
-              variant="secondary"
-              block
-              onClick={onReLogin}
-              style={{ marginBottom: 10 }}
-            >
+            <Button C={C} variant="secondary" block onClick={onReLogin} style={{ marginBottom: 10 }}>
               🔑 আবার সাইন ইন করুন
             </Button>
           )}
