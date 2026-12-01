@@ -21,6 +21,7 @@ import FieldLocationPicker from "./FieldLocationPicker";
 import SyncStatusChip from "./SyncStatusChip";
 import VerificationPanel from "./VerificationPanel";
 import CaseExportImport from "./CaseExportImport";
+import ConflictResolutionModal from "./ConflictResolutionModal.jsx";
 // Atomic UI kit (UI/UX Enhancement Plan Phase 2).
 import { Badge, StatusBadge, SeverityBadge, EmptyState } from "../ui/index.js";
 
@@ -206,6 +207,13 @@ function CaseList({ C, cases, onOpen, onCreate, insightsCount, onRefresh }) {
       {cases.map((c) => {
         const sev = latestSeverity(c);
         const ev = c.evaluation;
+        // Severity trend for case list (worsening case visualization)
+        const obs = c.observations || [];
+        const sevValues = obs.map((o) => o.severityPct).filter((v) => v != null);
+        const trend = sevValues.length >= 2 ? sevValues[sevValues.length - 1] - sevValues[0] : 0;
+        const trendIcon = trend > 5 ? "▲" : trend < -5 ? "▼" : "≈";
+        const trendColor = trend > 5 ? C.danger : trend < -5 ? C.success : C.textMuted;
+        const trendLabel = trend > 5 ? "বাড়ছে" : trend < -5 ? "কমছে" : "স্থিতিশীল";
         return (
           <button
             key={c.id}
@@ -265,6 +273,24 @@ function CaseList({ C, cases, onOpen, onCreate, insightsCount, onRefresh }) {
               </div>
               <div style={{ display: "flex", gap: 6, marginTop: 6, flexWrap: "wrap", alignItems: "center" }}>
                 <SeverityBadge C={C} severity={sev.label} pct={sev.pct} />
+                {sevValues.length >= 2 && (
+                  <span
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: 4,
+                      fontSize: 10,
+                      fontWeight: 700,
+                      color: trendColor,
+                      background: trendColor + "15",
+                      padding: "2px 8px",
+                      borderRadius: 999,
+                    }}
+                    title={`তীব্রতা ${trend > 0 ? "+" : ""}${trend}% পরিবর্তন`}
+                  >
+                    {trendIcon} {trendLabel} {Math.abs(trend)}%
+                  </span>
+                )}
                 {ev && (
                   <Pill
                     bg={
@@ -474,7 +500,26 @@ function CaseDetail({ C, caseId, onBack, onInsightAdded }) {
   const [remForm, setRemForm] = useState({ days: 7, note: "" });
   const [evForm, setEvForm] = useState({ outcome: "improved", note: "", lessons: "", cost: "", verified: false });
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [syncConflict, setSyncConflict] = useState(null); // { local, server, field }
   const obsFileRef = useRef(null);
+
+  // Check for sync conflicts after case updates (simulated - in real app would compare with server)
+  useEffect(() => {
+    if (!c) return;
+    const queue = JSON.parse(localStorage.getItem("udh-sync-queue-v1") || "[]");
+    const caseSyncRecords = queue.filter((r) => r.caseId === c.id && r.syncStatus === "failed");
+    if (caseSyncRecords.length > 0) {
+      // Simulate server version being different
+      const latest = caseSyncRecords[caseSyncRecords.length - 1];
+      if (latest.payload && (latest.payload.severity !== c.severity || latest.payload.status !== c.status)) {
+        setSyncConflict({
+          local: c,
+          server: { ...c, ...latest.payload },
+          field: latest.payload.severity !== c.severity ? "severity" : "status",
+        });
+      }
+    }
+  }, [c, tick]);
 
   const refresh = () => setTick((t) => t + 1);
 
@@ -565,9 +610,35 @@ function CaseDetail({ C, caseId, onBack, onInsightAdded }) {
   const progression = sevFirst != null && sevLast != null ? sevFirst - sevLast : null;
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-      {/* Header */}
-      <Card C={C} icon="📋" title={`${c.crop || "ফসল"} কেস`} accent={C.borderFocus}>
+    <>
+      {/* Sync Conflict Resolution Modal */}
+      {syncConflict && (
+        <ConflictResolutionModal
+          C={C}
+          conflict={syncConflict}
+          onResolve={(choice, mergedData) => {
+            if (choice === "local") {
+              // Keep local - just refresh, conflict clears
+              setSyncConflict(null);
+            } else if (choice === "server") {
+              // Take server version
+              updateCase(c.id, mergedData);
+              setSyncConflict(null);
+              refresh();
+            } else if (choice === "merge") {
+              // Smart merge
+              updateCase(c.id, mergedData);
+              setSyncConflict(null);
+              refresh();
+            }
+          }}
+          onDismiss={() => setSyncConflict(null)}
+        />
+      )}
+
+      <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+        {/* Header */}
+        <Card C={C} icon="📋" title={`${c.crop || "ফসল"} কেস`} accent={C.borderFocus}>
         <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap", marginBottom: 8 }}>
           <Pill bg={st.bg} fg={st.fg}>
             {st.icon} {STATUS_LABELS_BN[c.status]}
@@ -650,6 +721,59 @@ function CaseDetail({ C, caseId, onBack, onInsightAdded }) {
             </button>
           ))}
         </div>
+
+        {/* Severity trend sparkline (worsening case visualization) */}
+        {sevValues.length >= 2 && (
+          <div style={{ marginTop: 10, padding: 10, background: C.bgMuted, borderRadius: 10, border: `1px solid ${C.border}` }}>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 6 }}>
+              <span style={{ fontSize: 11, fontWeight: 700, color: C.text }}>তীব্রতা প্রবণতা · Trend</span>
+              <span
+                style={{
+                  fontSize: 11,
+                  fontWeight: 700,
+                  color: trendColor,
+                  display: "flex",
+                  alignItems: "center",
+                  gap: 4,
+                }}
+              >
+                {trendIcon} {trendLabel} {Math.abs(trend)}%
+              </span>
+            </div>
+            {/* SVG Sparkline */}
+            <svg
+              width="100%"
+              height="40"
+              viewBox={`0 0 ${sevValues.length * 20} 40`}
+              preserveAspectRatio="none"
+              style={{ overflow: "visible" }}
+            >
+              <polyline
+                fill="none"
+                stroke={trendColor}
+                strokeWidth="2"
+                points={sevValues
+                  .map((v, i) => `${i * 20},${40 - (v / 100) * 36}`)
+                  .join(" ")}
+              />
+              {sevValues.map((v, i) => (
+                <circle
+                  key={i}
+                  cx={i * 20}
+                  cy={40 - (v / 100) * 36}
+                  r={3}
+                  fill={trendColor}
+                  stroke={C.bgCard}
+                  strokeWidth={2}
+                />
+              ))}
+            </svg>
+            <div style={{ display: "flex", justifyContent: "space-between", marginTop: 4, fontSize: 9, color: C.textLight }}>
+              <span>{obs[0] ? fmtDate(obs[0].date) : ""}</span>
+              <span>{obs[obs.length - 1] ? fmtDate(obs[obs.length - 1].date) : ""}</span>
+            </div>
+          </div>
+        )}
       </Card>
 
       {/* Disease Risk Radar (MONITOR pillar — weather-driven, scouting-first) */}
@@ -1349,16 +1473,33 @@ export default function CaseManager({ C, seedCase, openCaseId, onCaseCreated, on
   }
   if (view === "detail" && openId) {
     return (
-      <CaseDetail
-        C={C}
-        caseId={openId}
-        onBack={() => {
-          setView("list");
-          setOpenId(null);
-          refresh();
-        }}
-        onInsightAdded={onInsightAdded}
-      />
+      <div className="case-manager-layout">
+        <div className="case-list">
+          <CaseList
+            C={C}
+            cases={cases}
+            insightsCount={insights.length}
+            onRefresh={refresh}
+            onCreate={() => setView("new")}
+            onOpen={(id) => {
+              setOpenId(id);
+              setView("detail");
+            }}
+          />
+        </div>
+        <div className="case-detail">
+          <CaseDetail
+            C={C}
+            caseId={openId}
+            onBack={() => {
+              setView("list");
+              setOpenId(null);
+              refresh();
+            }}
+            onInsightAdded={onInsightAdded}
+          />
+        </div>
+      </div>
     );
   }
   return (

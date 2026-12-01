@@ -28,13 +28,15 @@ import SixPillarGrid from "./components/dashboard/SixPillarGrid.jsx";
 import JourneyProgress from "./components/JourneyProgress.jsx";
 // Atomic UI kit (UI/UX Enhancement Plan Phase 2) — aliased to avoid any
 // collision with this file's own SeverityBadge helper.
-import { ActionBlock as NextActionBlock, Badge as TokenBadge, OfflineBanner } from "./components/ui/index.js";
+import { ActionBlock as NextActionBlock, Badge as TokenBadge, OfflineBanner, FontScaleControl } from "./components/ui/index.js";
 import CaseManager from "./components/cases/CaseManager.jsx";
 import IdentificationWorkspace from "./components/IdentificationWorkspace.jsx";
 import PreventionPlan from "./components/cases/PreventionPlan.jsx";
 import RiskRadarWidget from "./components/cases/RiskRadarWidget.jsx";
 import RiskProfileWorkspace from "./components/cases/RiskProfileWorkspace.jsx";
+import SyncStatusChip from "./components/cases/SyncStatusChip.jsx";
 import AboutPanel from "./components/AboutPanel.jsx";
+import AuthErrorRecovery from "./components/AuthErrorRecovery.jsx";
 import {
   getCaseStats,
   getActiveCases,
@@ -123,10 +125,11 @@ const GLOBAL_STYLE = `
     --c-glow-color: rgba(26,138,94,0.3);
     --c-glow-color-strong: rgba(26,138,94,0.6);
     --c-nav-height: 60px;
+    --c-font-scale: 1;
   }
   *{box-sizing:border-box;margin:0;padding:0}
   html{scroll-behavior:smooth}
-  body{font-family:var(--c-font-sans);background:var(--c-bg);color:var(--c-text);overflow-x:hidden;-webkit-tap-highlight-color:transparent;padding-bottom:calc(var(--c-nav-height) + 8px)}
+  body{font-family:var(--c-font-sans);background:var(--c-bg);color:var(--c-text);overflow-x:hidden;-webkit-tap-highlight-color:transparent;padding-bottom:calc(var(--c-nav-height) + 8px);font-size:calc(16px * var(--c-font-scale))}
   @keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
   @keyframes spin{from{transform:rotate(0)}to{transform:rotate(360deg)}}
   @keyframes fadeIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
@@ -150,6 +153,247 @@ const GLOBAL_STYLE = `
   .bottom-nav-item.active .nav-icon{transform:scale(1.1)}
   .bottom-nav-item.active::before{content:'';position:absolute;top:-1px;left:50%;transform:translateX(-50%);width:32px;height:3px;background:var(--c-primary);border-radius:0 0 4px 4px}
   .hero-leaf{position:absolute;font-size:80px;opacity:.07;animation:leafFloat 6s ease-in-out infinite}
+
+  /* Reduced motion support (Accessibility §8) */
+  @media (prefers-reduced-motion: reduce) {
+    *,*::before,*::after{
+      animation-duration:0.01ms !important;
+      animation-iteration-count:1 !important;
+      transition-duration:0.01ms !important;
+      scroll-behavior:auto !important;
+    }
+  }
+
+  /* ============================================================
+     RESPONSIVE BREAKPOINTS (UI/UX Enhancement Plan)
+     Mobile-first: base styles are for < 640px
+     Tablet: 640px - 1099px
+     Desktop: 1100px+
+     ============================================================ */
+
+  /* Tablet (≥640px) */
+  @media (min-width: 640px) {
+    :root {
+      --c-nav-height: 70px;
+    }
+    .bottom-nav {
+      height: var(--c-nav-height);
+      max-width: 720px;
+      margin: 0 auto;
+      border-radius: 16px 16px 0 0;
+      box-shadow: 0 -4px 20px rgba(0,0,0,0.1);
+    }
+    .bottom-nav-item {
+      font-size: 11px;
+      padding: 8px 6px;
+    }
+    .bottom-nav-item .nav-icon {
+      font-size: 24px;
+    }
+
+    /* Two-column layout for diagnosis workspace */
+    .diagnosis-workspace {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      align-items: start;
+    }
+    .diagnosis-workspace .form-panel {
+      position: sticky;
+      top: 80px;
+    }
+    .diagnosis-workspace .preview-panel {
+      position: sticky;
+      top: 80px;
+    }
+
+    /* Dashboard grid */
+    .dashboard-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 16px;
+    }
+    .dashboard-grid .full-width {
+      grid-column: span 2;
+    }
+
+    /* Card grid */
+    .card-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+    }
+  }
+
+  /* Desktop (≥1100px) */
+  @media (min-width: 1100px) {
+    :root {
+      --c-nav-height: 70px;
+    }
+
+    /* Centered container with max width */
+    .app-container {
+      max-width: 1280px;
+      margin: 0 auto;
+      box-shadow: 0 0 40px rgba(0,0,0,0.08);
+      min-height: 100vh;
+      background: var(--c-bg);
+    }
+
+    /* Bottom nav becomes sidebar on desktop */
+    .bottom-nav {
+      position: fixed;
+      left: 0;
+      top: 0;
+      bottom: 0;
+      width: 260px;
+      height: 100vh;
+      border-radius: 0;
+      border-right: 1px solid var(--c-border);
+      flex-direction: column;
+      align-items: stretch;
+      padding: 20px 12px;
+      box-shadow: 4px 0 24px rgba(0,0,0,0.08);
+      z-index: 200;
+      background: var(--c-bg-header);
+    }
+    .bottom-nav-item {
+      flex-direction: row;
+      justify-content: flex-start;
+      padding: 12px 16px;
+      font-size: 13px;
+      border-radius: 10px;
+      gap: 12px;
+    }
+    .bottom-nav-item .nav-icon {
+      font-size: 20px;
+      flex-shrink: 0;
+    }
+    .bottom-nav-item.active::before {
+      display: none;
+    }
+    .bottom-nav-item.active::after {
+      content: '';
+      position: absolute;
+      right: -1px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 4px;
+      height: 32px;
+      background: var(--c-primary);
+      border-radius: 0 4px 4px 0;
+    }
+
+    /* Main content offset for sidebar */
+    .main-content {
+      margin-left: 260px;
+      padding: 24px;
+      min-height: 100vh;
+    }
+
+    /* Three-column dashboard */
+    .dashboard-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 20px;
+    }
+    .dashboard-grid .full-width {
+      grid-column: span 3;
+    }
+    .dashboard-grid .two-thirds {
+      grid-column: span 2;
+    }
+
+    /* Three-column card grid */
+    .card-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+    }
+
+    /* Two-column diagnosis workspace */
+    .diagnosis-workspace {
+      display: grid;
+      grid-template-columns: 420px 1fr;
+      gap: 24px;
+      align-items: start;
+    }
+    .diagnosis-workspace .form-panel {
+      position: sticky;
+      top: 100px;
+      max-height: calc(100vh - 140px);
+      overflow-y: auto;
+    }
+    .diagnosis-workspace .preview-panel {
+      position: sticky;
+      top: 100px;
+    }
+
+    /* Result dashboard two-column */
+    .result-dashboard {
+      display: grid;
+      grid-template-columns: 1fr 380px;
+      gap: 24px;
+    }
+    .result-dashboard .main-content {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .result-dashboard .sidebar-content {
+      position: sticky;
+      top: 100px;
+      max-height: calc(100vh - 140px);
+      overflow-y: auto;
+    }
+
+    /* Case manager two-column */
+    .case-manager-layout {
+      display: grid;
+      grid-template-columns: 380px 1fr;
+      gap: 24px;
+    }
+    .case-manager-layout .case-list {
+      position: sticky;
+      top: 100px;
+      max-height: calc(100vh - 140px);
+      overflow-y: auto;
+    }
+    .case-manager-layout .case-detail {
+      max-height: calc(100vh - 140px);
+      overflow-y: auto;
+    }
+
+    /* Learn hub three-column */
+    .learn-hub-layout {
+      display: grid;
+      grid-template-columns: 280px 1fr;
+      gap: 24px;
+    }
+    .learn-hub-layout .pillar-nav {
+      position: sticky;
+      top: 100px;
+      max-height: calc(100vh - 140px);
+      overflow-y: auto;
+    }
+    .learn-hub-layout .pillar-content {
+      max-height: calc(100vh - 140px);
+      overflow-y: auto;
+    }
+
+    /* Modal adjustments */
+    .modal-fullscreen {
+      max-width: 600px;
+      margin: auto;
+    }
+  }
+
+  /* Print styles */
+  @media print {
+    .bottom-nav, .skip-to-content, button, .modal-overlay { display: none !important; }
+    body { padding-bottom: 0; font-size: 12pt; }
+    .card-grid, .dashboard-grid { display: block; }
+  }
 `;
 /* Reduced header/footer heights for better game visibility */
 const _REDUCED_HEADER_HEIGHT = `60px`;
@@ -7348,6 +7592,9 @@ export default function UdbhidGoenda() {
       return "";
     }
   });
+  // Auth error recovery state (UI/UX Enhancement Plan §9)
+  const [authError, setAuthError] = useState(null);
+  const [authErrorLoading, setAuthErrorLoading] = useState(false);
 
   useEffect(() => {
     initPerformanceMonitoring();
@@ -7456,6 +7703,19 @@ export default function UdbhidGoenda() {
       r.setProperty("--c-text-orange", theme.textOrange || "#9a3412");
     }
   }, [darkMode]);
+
+  // Initialize font scale from localStorage on mount (Accessibility §8)
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      try {
+        const stored = localStorage.getItem("cabi-font-scale-index");
+        const idx = stored ? parseInt(stored, 10) : 1;
+        const steps = [0.85, 1.0, 1.15, 1.3, 1.5];
+        const scale = steps[Math.max(0, Math.min(steps.length - 1, idx))] || 1;
+        document.documentElement.style.setProperty("--c-font-scale", String(scale));
+      } catch {}
+    }
+  }, []);
 
   // Persist form data (crop, district, season, duration, affectedArea) to localStorage
   useEffect(() => {
@@ -8440,6 +8700,7 @@ ${offlineResult.ipmRecommendations.prevention.map((item, idx) => `${idx + 1}. ${
     { id: "pesticide", label: "নিরাপদ বালাইনাশক", icon: "💊", desc: "নিবন্ধিত পণ্য ও নিরাপত্তা", group: "শনাক্তকরণ ও নিরাপদ প্রয়োগ" },
     { id: "identification", label: "চিত্র ও মাঠ শনাক্তকরণ", icon: "🧭", desc: "ছবি দেখে শিখুন, OSM মানচিত্রে ক্ষেত চিহ্নিত করুন", group: "শনাক্তকরণ ও নিরাপদ প্রয়োগ" },
     { id: "history", label: "পুরনো রিপোর্ট", icon: "🕘", desc: "আগের নির্ণয় ও শেখা", group: "ইতিহাস ও শেখা" },
+    { id: "settings", label: "সেটিংস", icon: "⚙️", desc: "লেখার আকার, থিম ও অ্যাপ সেটিংস", group: "সেটিংস" },
   ];
   const toolGroups = secondaryTabs.reduce((acc, t) => {
     let g = acc.find((x) => x.label === t.group);
@@ -8599,6 +8860,8 @@ ${offlineResult.ipmRecommendations.prevention.map((item, idx) => `${idx + 1}. ${
               >
                 {darkMode ? "☀️" : "🌙"}
               </button>
+              {/* Global sync status indicator (Accessibility §8: sync pending indicator) */}
+              <SyncStatusChip C={C} />
               {/* System information (About) */}
               <button
                 onClick={() => setAboutOpen(true)}
@@ -8671,6 +8934,7 @@ ${offlineResult.ipmRecommendations.prevention.map((item, idx) => `${idx + 1}. ${
           <div
             id="main-content"
             role="tabpanel"
+            className="main-content"
             style={{
               flex: 1,
               padding: activeTab === "game" ? "10px 12px" : "14px",
@@ -8678,7 +8942,7 @@ ${offlineResult.ipmRecommendations.prevention.map((item, idx) => `${idx + 1}. ${
               overflowX: "hidden",
             }}
           >
-            <div style={{ maxWidth: isDesktop ? 1280 : 1040, margin: "0 auto", width: "100%" }}>
+            <div className="app-container" style={{ maxWidth: isDesktop ? 1280 : 1040, margin: "0 auto", width: "100%" }}>
               {/* Global offline state (plan §4 obj. 6 / §9) — shown on every tab */}
               <OfflineBanner C={C} />
               {activeTab !== "home" && activeTab !== "today" && (
@@ -10945,6 +11209,153 @@ ${offlineResult.ipmRecommendations.prevention.map((item, idx) => `${idx + 1}. ${
                 </>
               )}
 
+              {/* ── SETTINGS ──────────────────────────────────────────────── */}
+              {activeTab === "settings" && (
+                <div style={{ padding: "16px", maxWidth: 480, margin: "0 auto" }}>
+                  <div style={{ fontSize: 18, fontWeight: 800, color: C.text, marginBottom: 4 }}>
+                    সেটিংস · Settings
+                  </div>
+                  <div style={{ fontSize: 12, color: C.textMuted, marginBottom: 20 }}>
+                    অ্যাপের görün ও আচরণ কাস্টমাইজ করুন
+                  </div>
+
+                  <div
+                    style={{
+                      background: C.bgCard,
+                      border: `1px solid ${C.border}`,
+                      borderRadius: 16,
+                      padding: 16,
+                    }}
+                  >
+                    <FontScaleControl C={C} />
+                  </div>
+
+                  <div
+                    style={{
+                      marginTop: 16,
+                      background: C.bgCard,
+                      border: `1px solid ${C.border}`,
+                      borderRadius: 16,
+                      padding: 16,
+                    }}
+                  >
+                    <div style={{ fontSize: 13, fontWeight: 700, color: C.text, marginBottom: 12 }}>
+                      থিম · Theme
+                    </div>
+                    <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
+                      <button
+                        type="button"
+                        onClick={() => setDarkMode(false)}
+                        style={{
+                          flex: 1,
+                          minWidth: 140,
+                          padding: "12px 16px",
+                          borderRadius: 12,
+                          border: `1.5px solid ${!darkMode ? C.primary : C.border}`,
+                          background: !darkMode ? C.bgCard : C.bgMuted,
+                          color: C.text,
+                          fontWeight: 700,
+                          fontSize: 13,
+                          cursor: "pointer",
+                        }}
+                      >
+                        ☀️ লাইট
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setDarkMode(true)}
+                        style={{
+                          flex: 1,
+                          minWidth: 140,
+                          padding: "12px 16px",
+                          borderRadius: 12,
+                          border: `1.5px solid ${darkMode ? C.primary : C.border}`,
+                          background: darkMode ? C.bgCard : C.bgMuted,
+                          color: C.text,
+                          fontWeight: 700,
+                          fontSize: 13,
+                          cursor: "pointer",
+                        }}
+                      >
+                        🌙 ডার্ক
+                      </button>
+                    </div>
+                    <div style={{ marginTop: 8, fontSize: 11, color: C.textMuted }}>
+                      সিস্টেম সেটিংস অনুসরণ করতে ব্রাউজার রিফ্রেশ করুন
+                    </div>
+                  </div>
+
+                  <div
+                    style={{
+                      marginTop: 16,
+                      background: C.bgCard,
+                      border: `1px solid ${C.border}`,
+                      borderRadius: 16,
+                      padding: 16,
+                    }}
+                  >
+                    <div style={{ fontSize: 13, fontWeight: 700, color: C.text, marginBottom: 12 }}>
+                      ডেটা ও গোপনীয়তা · Data & Privacy
+                    </div>
+                    <div style={{ fontSize: 12, color: C.textMuted, lineHeight: 1.6, marginBottom: 12 }}>
+                      • সব ফসলের ছবি ও কেস ডেটা শুধু আপনার এই ডিভাইসে থাকে<br />
+                      • সিঙ্ক করার সময়ই ডেটা সার্ভারে যায় (সাপোর্ট ইনেেবল থাকলে)<br />
+                      • কোনো ব্যক্তিগত তথ্য তৃতীয় পক্ষের সাথে শেয়ার করা হয় না
+                    </div>
+                    <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                      <button
+                        type="button"
+                        style={{
+                          flex: 1,
+                          minWidth: 140,
+                          padding: "10px 14px",
+                          borderRadius: 10,
+                          border: `1px solid ${C.border}`,
+                          background: C.bgMuted,
+                          color: C.text,
+                          fontWeight: 600,
+                          fontSize: 12,
+                          cursor: "pointer",
+                        }}
+                      >
+                        🗑️ লোকাল ডেটা মুছুন
+                      </button>
+                      <button
+                        type="button"
+                        style={{
+                          flex: 1,
+                          minWidth: 140,
+                          padding: "10px 14px",
+                          borderRadius: 10,
+                          border: `1px solid ${C.border}`,
+                          background: C.bgMuted,
+                          color: C.text,
+                          fontWeight: 600,
+                          fontSize: 12,
+                          cursor: "pointer",
+                        }}
+                      >
+                        📤 ডেটা এক্সপোর্ট
+                      </button>
+                    </div>
+                  </div>
+
+                  <div
+                    style={{
+                      marginTop: 16,
+                      padding: "12px",
+                      borderRadius: 12,
+                      background: C.bgInfo,
+                      border: `1px solid ${C.borderInfo}`,
+                    }}
+                  >
+                    <div style={{ fontSize: 12, color: C.textInfo, fontWeight: 600 }}>
+                      💡 টিপ: বড় লেখা মোড আউটডোরে সূর্যের আলোতে পড়তে সাহায্য করে
+                    </div>
+                  </div>
+                </div>
+              )}
+
               {/* ── HISTORY ──────────────────────────────────────────────── */}
 
             </div>
@@ -11215,6 +11626,17 @@ ${offlineResult.ipmRecommendations.prevention.map((item, idx) => `${idx + 1}. ${
           )}
           {/* System information modal */}
           <AboutPanel open={aboutOpen} onClose={() => setAboutOpen(false)} C={C} darkMode={darkMode} />
+          {/* Auth error recovery modal (UI/UX Enhancement Plan §9) */}
+          {authError && (
+            <AuthErrorRecovery
+              C={C}
+              error={authError}
+              onRetry={() => setAuthError(null)}
+              onReLogin={() => setAuthError(null)}
+              onContinueOffline={() => setAuthError(null)}
+              isLoading={authErrorLoading}
+            />
+          )}
         </>
       )}
     </div>
