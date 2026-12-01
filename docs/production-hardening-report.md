@@ -161,7 +161,7 @@ Verified in-browser (light + dark): dialog opens from the header, shows correct 
 | SW offline behavior | ✅ network-first strategy unchanged; auto-reload verified end-to-end (new SW → activation → exactly one reload, no loop, new cache active) |
 | Privacy commitments | ✅ reiterated in the About panel; no new data collection |
 | API signing/security | ✅ untouched (HMAC signing, CORS, rate limits) |
-| Turso/Supabase integrations | ✅ untouched |
+| Turso integration | ✅ untouched — Supabase removed, Turso is now the sole database |
 
 ## 6. Task 5 — Tests & verification results
 
