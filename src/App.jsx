@@ -2124,7 +2124,7 @@ ${offlineResult.ipmRecommendations.prevention.map((item, idx) => `${idx + 1}. ${
                       marginBottom: 10,
                     }}
                   >
-                    🧩 ৫ ধাপে নির্ণয় করুন →
+                    🧩 ৬ ধাপে নির্ণয় করুন →
                   </button>
                   {showWizard && (
                     <div
