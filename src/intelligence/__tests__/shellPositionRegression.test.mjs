@@ -94,6 +94,10 @@ assert(/resolveShellPosition\s*\(/.test(appSource), "the shell resolves its posi
 
 const positionWrites = callArguments(appSource, "setCoords");
 assert(positionWrites.length > 0, "the shell still writes its position state");
+assert(
+  positionWrites.length === 3,
+  "the shell writes its position exactly three times (GPS, IP, no-position) — a fourth write could smuggle one in",
+);
 for (const arg of positionWrites) {
   const trimmed = arg.trim();
   assert(!/\d/.test(trimmed), "a position write carries no numeric literal: " + trimmed);
