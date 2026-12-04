@@ -3,7 +3,7 @@
 > AI-powered CABI diagnostic process trainer for Bangladesh farmers — learn crop problem identification through guided steps, interactive games, and hands-on diagnosis.
 
 ![Smart Agri EcoSystem](https://img.shields.io/badge/Bangladesh-Extension%20Tool-green)
-![Version](https://img.shields.io/badge/version-4.0.0-brightgreen)
+![Version](https://img.shields.io/badge/version-5.0.0-brightgreen)
 ![React](https://img.shields.io/badge/React-18-blue)
 ![Vite](https://img.shields.io/badge/Vite-5-purple)
 ![PWA](https://img.shields.io/badge/PWA-Installable-9cf)
@@ -32,6 +32,8 @@ The app is production-hardened with zero-trust API security, HMAC request signin
 
 ### Smart Diagnosis
 - **AI-Powered Identification** — Multi-provider AI waterfall (Gemini 2.5 Flash → OpenRouter Qwen-VL → Groq Llama4 Scout → Gemini text → Emergency fallback) for crop problem diagnosis
+- **Crop-Doctor Diagnostic Engine (v4.1)** — Offline rule-based engine upgraded with doctoral advice ported from `crop-doctor`: language normalization + canonical synonym resolution, IDF-weighted cross-language symptom matching (EN/BN parity), normalized abiotic/biotic exclusion gates, token-set Jaccard vision fusion, and additive evidence-based confidence scoring
+- **On-Device Vision Models** — MobileNetV3 (PlantVillage) + ViT ensemble running fully in-browser via ONNX Runtime Web; models sourced from [`moniruzjaman/kaggle-dataset`](https://github.com/moniruzjaman/kaggle-dataset) with provenance recorded in `public/models/manifest.json`
 - **Image Analysis** — Upload up to 3 photos for AI visual diagnosis with proper preview rendering
 - **278 Symptom Images** — Visual reference gallery for pest, disease, and deficiency identification (all stored locally, no external storage dependency)
 - **Bangladesh Context** — DAE, BRRI, BARI recommendations; local pesticide brands and dosage
@@ -56,11 +58,17 @@ The app is production-hardened with zero-trust API security, HMAC request signin
 - **External Apps Hub** — Quick links to Krishi AI, GAP Brinjal, CIRDAP GreenLoop
 - **Diagnosis History** — Saved past reports with crop, district, and date tracking
 
+### PesticideNext (বালাইনাশক tab)
+- The CABI **নিরাপদ বালাইনাশক** destination opens the standalone [PesticideNext application](https://pesticide.krishiai.live/) inside a responsive portal.
+- A persistent **"CABI Diagnosis-এ ফিরুন"** control returns users to the CABI home screen; an **"নতুন ট্যাবে খুলুন"** fallback is available if the external host disallows iframe embedding.
+- PesticideNext remains the source of truth for its product catalogue, MoA rotation, dosage, safety and regulatory workflows. CABI keeps its own diagnosis/IPM recommendations and does not duplicate the external app's database.
+
 ### Engagement Features
 - **Award Crests** — Achievement badges for completing each diagnostic game
 - **Social Sharing** — Share diagnoses via Facebook, LinkedIn, and more
 - **Visitor Analytics** — Usage tracking for improvement insights
 - **Feedback System** — User feedback collection with email notification via MailChannels
+- **Offline-First Case Sync** — crop-health case metadata syncs to the Turso `crop_health_cases` table when online; photos and precise GPS coordinates never leave the device (client + server whitelists)
 
 ---
 
@@ -217,6 +225,10 @@ npm run lint:fix
 
 Open [http://localhost:5173](http://localhost:5173)
 
+### Vision orchestration and privacy
+
+The cloud diagnosis path is free-tier-first and sequential, with conservative request/image caps, provider fallbacks, bounded timeouts, and redacted telemetry. Uploaded crop images are transient inference input only; diagnosis results and minimized metadata are stored, never the images themselves. See [`docs/vision-orchestration.md`](docs/vision-orchestration.md) for provider integration, limits, privacy boundaries, and troubleshooting.
+
 ---
 
 ## Environment Variables
@@ -258,6 +270,18 @@ turso db tokens create cabi-diagnosis
 
 Tables are auto-created on first API call — no manual migrations needed.
 
+### Backend data boundary
+
+Turso is the authoritative store for authenticated user identity/profile rows
+(`users` table) and all application data: diagnoses, analytics, market prices,
+outbreak reports, feedback, presence, and operational intelligence tables.
+The Google Sign-In flow verifies the Google ID token server-side, upserts the
+user profile to Turso, and issues a session JWT in an httpOnly cookie. Crop
+photos are transient inference inputs and are not stored in the database.
+and all application data. Google Identity Services verifies the browser sign-in,
+and the verified Google subject (`sub`) is stored as the stable account key in
+Turso. Crop photos are transient inference inputs and are not stored.
+
 ---
 
 ## Install as App
@@ -297,6 +321,22 @@ bash setup-vercel-env.sh
 
 ## Changelog
 
+### v5.0.0 — Production Hardening: centralized build metadata, cache fix, About panel
+- **Centralized version/build metadata** — `scripts/generate-build-meta.mjs` is the single source of truth (package.json version + git SHA + build timestamp), generating `src/buildMeta.js` (frontend) and `api/_lib/buildInfo.js` (API). The `/api/health` version, the About panel, the HTML shell `<meta name="app-version">` stamps and the PWA manifest version can no longer drift apart.
+- **Root-cause cache fix** — the SPA shell at `/` was served with Vercel's default `public, max-age=0` because `vercel.json` header rules match the *request path* (the `/` request is rewritten to `/index.html` only after matching). Added an explicit `/` rule with the same no-store policy as `/index.html`; hashed `/assets/*` remain `immutable` for a year.
+- **PWA auto-update** — the service-worker registration now reloads the page once when a *new* worker takes control (fresh installs skip their own first claim, so no reload loop). Verified end-to-end: new SW → activation → single reload, no loop.
+- **About/System Information panel** — ℹ️ button in the app header shows app version, commit, build time (bn-BD locale), online status, PWA/browser mode, service-worker state, an update check button and the privacy note. Not on the Home dashboard.
+- **Version stamps in the deployed shell** — `dist/index.html` carries `app-version`/`build-commit`/`build-time` meta tags; `dist/manifest.json` carries `version`/`version_name`. `scripts/verify-cache-headers.mjs` asserts the intended Cache-Control for every critical path.
+
+### v4.1.0 — Doctoral-Advice Diagnosis Upgrade (crop-doctor port) & On-Device Model Verification
+- **Language normalization layer** (`src/data/bengaliKeywords.js`) — `normalizeSymptomText()` / `tokenizeSymptomText()` lowercase, strip punctuation, and apply word-boundary-safe canonical synonym resolution via the `SYMPTOM_SYNONYMS` doctoral-advice dictionary ported from `crop-doctor`; Bengali input now translates with multi-match symmetry so EN and BN queries produce identical rankings
+- **IDF-weighted cross-language matcher** (`src/data/cropDiseases.js`) — symptom matching is now coverage-aware (precision/recall → F1 style `matchRatio`) with inverse-document-frequency weighting so generic terms can't dominate; deterministic tie-breaking replaces first-wins ambiguity
+- **Normalized exclusion gates** (`src/offline/diagnosticEngine.js`) — biotic-weighted abiotic/biotic assessment; all four exclusion gates (insect/virus/bacterial/fungal signs) use the shared `hasSign()` normalized helper instead of raw substring checks
+- **Evidence-based confidence** — replaced the suspect-count heuristic with an additive `evidenceScore` (0–100): top-match quality (×55), discriminative margin (×20), resolved abiotic/biotic call (+8), gates eliminated (+4 each), environmental data (+5), ≥3 symptoms (+6), vision corroboration (+6); bands: high ≥62 with matchRatio ≥0.4, medium ≥38, else low
+- **Hardened vision fusion** — model labels are matched to diseases via token-set Jaccard similarity (max over EN/BN token sets) so a generic label can't hijack a specific disease; vision-only evidence is capped at the "medium" band and fusion is deterministic
+- **MobileNet / PlantVillage / Kaggle models verified functional** — all ONNX assets present under `public/models/` (`plantvillage/mobilenetv3-light`, `plantvillage/trained-128`, `crop_leaf_diseases_vit.onnx`), manifest v2.0.0 points to the source-of-truth repo [`moniruzjaman/kaggle-dataset`](https://github.com/moniruzjaman/kaggle-dataset); inference, routing (`visionRouter.js`), and ensemble (`leafEnsemble.js`) paths tested — no rollback needed
+- **Regression suite green** — `node src/offline/test.js` passes (exit 0), including EN/BN parity and tie-break assertions
+
 ### v4.0.0 — Production Hardening & Turso Migration
 - Replaced Supabase with Turso SQLite — no more quota limits, no more project pausing, generous free tier (9GB storage, 1B reads/month)
 - Completely removed all Supabase dependencies, configs, and references — zero Supabase in codebase
@@ -334,9 +374,13 @@ bash setup-vercel-env.sh
 
 ## Credits
 
-**Supported by:** CABI Plantwise · DAE Bangladesh · BRRI · BARI
+**Supported by:** CABI Plantwise · BNP Media Cell · DAE Bangladesh · BRRI · BARI
 **Built with:** React · Vite · Turso SQLite · Gemini AI · Google Fonts
-**YouTube:** [@AgriWisdomBd](https://youtube.com/@AgriWisdomBd)
+
+**Social media:**
+- YouTube: [@AgriWisdomBd](https://youtube.com/@AgriWisdomBd) — agricultural learning videos
+- Facebook (BNP Media Cell): [@bnpbd78](https://www.facebook.com/bnpbd78)
+- X / Twitter (BNP Media Cell): [@BNPBdMediaCell](https://x.com/BNPBdMediaCell)
 
 ---
 

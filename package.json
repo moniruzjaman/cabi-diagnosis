@@ -1,6 +1,6 @@
 {
   "name": "cabi-diagnosis",
-  "version": "4.0.0",
+  "version": "5.0.0",
   "description": "উদ্ভিদ গোয়েন্দা (Plant Detective) — AI-powered CABI diagnostic process trainer for Bangladesh farmers, with interactive games, TTS accessibility, and modern mobile-first UI",
   "license": "MIT",
   "keywords": [
@@ -31,27 +31,54 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build && node scripts/strip-crossorigin.js",
+    "build": "node scripts/generate-build-meta.mjs && vite build && node scripts/strip-crossorigin.js",
     "preview": "vite preview",
     "lint": "eslint src/ api/ --ext .js,.jsx --no-warn-ignored",
     "lint:fix": "eslint src/ api/ --ext .js,.jsx --fix --no-warn-ignored",
     "format": "prettier --write \"src/**/*.{js,jsx,css}\" \"api/**/*.js\"",
     "format:check": "prettier --check \"src/**/*.{js,jsx,css}\" \"api/**/*.js\"",
-    "check": "npm run lint && npm run format:check"
+    "check": "npm run lint && npm run format:check",
+    "db:init": "node scripts/init-turso.mjs",
+    "sync:agrichem": "node scripts/sync_agrichem.mjs",
+    "check:agrichem": "node scripts/sync_agrichem.mjs --check",
+    "sync:models": "node scripts/sync_kaggle_models.mjs",
+    "check:models": "node scripts/sync_kaggle_models.mjs --check",
+    "test:offline": "node src/offline/test-ensemble.mjs",
+    "test:intelligence": "node scripts/run-tests.mjs",
+    "test": "node scripts/run-tests.mjs",
+    "validate:registry": "node scripts/validate_registry.mjs",
+    "validate:registry:check": "node scripts/validate_registry.mjs --check",
+    "extract:alerts": "node scripts/extract_regulatory_alerts.mjs"
   },
   "dependencies": {
     "@libsql/client": "^0.17.3",
+    "cheerio": "^1.2.0",
+    "dotenv": "^17.4.2",
+    "jspdf": "^4.2.1",
+    "jspdf-autotable": "^5.0.8",
+    "localforage": "^1.10.0",
+    "lucide-react": "^1.43.0",
+    "motion": "^13.2.0",
+    "node-fetch": "^3.3.2",
+    "onnxruntime-web": "^1.29.0",
     "react": "^18.3.1",
-    "react-dom": "^18.3.1"
+    "react-dom": "^18.3.1",
+    "zod": "^4.6.5"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@tailwindcss/vite": "^4.3.3",
     "@vitejs/plugin-react": "^4.3.1",
     "eslint": "^10.4.0",
     "eslint-plugin-react-hooks": "^7.1.1",
     "eslint-plugin-react-refresh": "^0.5.2",
     "globals": "^17.6.0",
     "prettier": "^3.8.3",
+    "tailwindcss": "^4.3.3",
     "vite": "^5.4.2"
+  },
+  "allowScripts": {
+    "protobufjs@7.6.6": true,
+    "esbuild@0.21.5": true
   }
 }

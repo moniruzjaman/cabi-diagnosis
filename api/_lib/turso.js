@@ -58,6 +58,38 @@ export async function ensureSchema() {
       )
     `);
 
+    // Defensive migration: older deployments may have created analytics_state
+    // before visitors/sections existed in the CREATE TABLE above. No-op on any
+    // database that already has them (checked via PRAGMA, not just try/catch,
+    // so this never spams "duplicate column" warnings on every cold start).
+    try {
+      const colInfo = await db.execute("PRAGMA table_info(analytics_state)");
+      const existingCols = new Set(colInfo.rows.map((r) => r.name));
+      if (!existingCols.has("visitors")) {
+        await db.execute("ALTER TABLE analytics_state ADD COLUMN visitors TEXT DEFAULT '{}'");
+      }
+      if (!existingCols.has("sections")) {
+        await db.execute("ALTER TABLE analytics_state ADD COLUMN sections TEXT DEFAULT '{}'");
+      }
+    } catch (migErr) {
+      console.warn("Turso analytics_state migration warning:", migErr.message);
+    }
+
+    // Market Prices (dam.gov.bd)
+    await db.execute(`
+      CREATE TABLE IF NOT EXISTS market_prices (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        commodity TEXT,
+        market TEXT,
+        retail_price_min REAL,
+        retail_price_max REAL,
+        wholesale_price_min REAL,
+        wholesale_price_max REAL,
+        date TEXT,
+        updated_at TEXT DEFAULT CURRENT_TIMESTAMP
+      )
+    `);
+
     // Feedback entries
     await db.execute(`
       CREATE TABLE IF NOT EXISTS feedback_entries (
@@ -115,9 +147,16 @@ export async function ensureSchema() {
         weather_snapshot TEXT,
         district TEXT,
         image_count INTEGER DEFAULT 0,
+        vit_prediction TEXT,
         created_at TEXT DEFAULT (datetime('now'))
       )
     `);
+    // Migration: add vit_prediction to existing deployments (no-op if already present)
+    try {
+      await db.execute(`ALTER TABLE diagnoses ADD COLUMN vit_prediction TEXT`);
+    } catch {
+      /* column already exists */
+    }
     await db.execute(`
       CREATE INDEX IF NOT EXISTS idx_diagnoses_crop ON diagnoses(crop)
     `);
@@ -145,6 +184,61 @@ export async function ensureSchema() {
     `);
     await db.execute(`
       CREATE INDEX IF NOT EXISTS idx_outbreaks_crop ON outbreak_reports(crop)
+    `);
+
+    // ─── Users table — Google Sign-In auto-fetched email + last login ───
+    // Stores user profile auto-fetched from Google's verified JWT.
+    // `google_sub` is the primary unique key (stable across email changes),
+    // `email` is indexed for lookup but may change if the user updates their
+    // Gmail address. `last_login_at` is updated on every sign-in via UPSERT;
+    // `created_at` is set once on first registration and never changed.
+    await db.execute(`
+      CREATE TABLE IF NOT EXISTS users (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        google_sub TEXT UNIQUE NOT NULL,
+        email TEXT NOT NULL,
+        email_verified INTEGER DEFAULT 0,
+        name TEXT,
+        picture_url TEXT,
+        locale TEXT,
+        created_at TEXT DEFAULT (datetime('now')),
+        last_login_at TEXT DEFAULT (datetime('now')),
+        login_count INTEGER DEFAULT 1
+      )
+    `);
+    await db.execute(`
+      CREATE INDEX IF NOT EXISTS idx_users_email ON users(email)
+    `);
+    await db.execute(`
+      CREATE INDEX IF NOT EXISTS idx_users_google_sub ON users(google_sub)
+    `);
+
+    // ─── Crop health case metadata sync ─────────────────────────────
+    // Local-first cases (src/data/cropHealthCases.js) flush metadata-only
+    // sync records here via POST /api/community?resource=cases. Photos,
+    // thumbnails and precise GPS coordinates are NEVER sent — the client
+    // whitelist (syncQueue.sanitizePayload) and the server whitelist
+    // (validation.validateCaseSyncRecord) both enforce that. Idempotent by
+    // client_record_id so offline retries never create duplicates.
+    await db.execute(`
+      CREATE TABLE IF NOT EXISTS crop_health_cases (
+        client_record_id TEXT PRIMARY KEY,
+        case_id TEXT NOT NULL,
+        type TEXT NOT NULL,
+        crop TEXT DEFAULT '',
+        district TEXT DEFAULT '',
+        status TEXT DEFAULT '',
+        payload TEXT DEFAULT '{}',
+        visitor_hash TEXT DEFAULT '',
+        client_created_at TEXT,
+        synced_at TEXT DEFAULT (datetime('now'))
+      )
+    `);
+    await db.execute(`
+      CREATE INDEX IF NOT EXISTS idx_chc_case_id ON crop_health_cases(case_id)
+    `);
+    await db.execute(`
+      CREATE INDEX IF NOT EXISTS idx_chc_type ON crop_health_cases(type)
     `);
 
     // Ensure analytics row exists
@@ -189,8 +283,8 @@ export async function readStore() {
           ...DEFAULT_DATA,
           totalVisits: Number(row.total_visits) || 0,
           uniqueVisitors: Number(row.unique_visitors) || 0,
-          visitors: typeof row.visitors === "string" ? JSON.parse(row.visitors) : (row.visitors || {}),
-          sections: typeof row.sections === "string" ? JSON.parse(row.sections) : (row.sections || {}),
+          visitors: typeof row.visitors === "string" ? JSON.parse(row.visitors) : row.visitors || {},
+          sections: typeof row.sections === "string" ? JSON.parse(row.sections) : row.sections || {},
           updatedAt: row.updated_at || null,
         };
       }
@@ -298,14 +392,31 @@ export async function upsertPresence(visitorId, section, userAgent, ipHash, coun
                 section = ?, user_agent = ?, ip_hash = ?, country = ?,
                 is_pwa = ?, last_heartbeat = ?
               WHERE id = ?`,
-        args: [section || "home", (userAgent || "").slice(0, 500), ipHash, (country || "").slice(0, 100), isPwa ? 1 : 0, now, existing.rows[0].id],
+        args: [
+          section || "home",
+          (userAgent || "").slice(0, 500),
+          ipHash,
+          (country || "").slice(0, 100),
+          isPwa ? 1 : 0,
+          now,
+          existing.rows[0].id,
+        ],
       });
     } else {
       // Insert new
       await db.execute({
         sql: `INSERT INTO presence_log (visitor_id, section, user_agent, ip_hash, country, is_pwa, last_heartbeat, created_at)
               VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-        args: [visitorId, section || "home", (userAgent || "").slice(0, 500), ipHash, (country || "").slice(0, 100), isPwa ? 1 : 0, now, now],
+        args: [
+          visitorId,
+          section || "home",
+          (userAgent || "").slice(0, 500),
+          ipHash,
+          (country || "").slice(0, 100),
+          isPwa ? 1 : 0,
+          now,
+          now,
+        ],
       });
     }
   } catch (err) {
@@ -437,8 +548,8 @@ export async function saveDiagnosis(entry) {
   try {
     await ensureSchema();
     const result = await db.execute({
-      sql: `INSERT INTO diagnoses (session_id, crop, disease_name, disease_name_bn, confidence, severity, biotic_abiotic, provider, symptoms, recommendations, weather_snapshot, district, image_count)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      sql: `INSERT INTO diagnoses (session_id, crop, disease_name, disease_name_bn, confidence, severity, biotic_abiotic, provider, symptoms, recommendations, weather_snapshot, district, image_count, vit_prediction)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       args: [
         entry.session_id || "",
         entry.crop || "unknown",
@@ -453,6 +564,7 @@ export async function saveDiagnosis(entry) {
         entry.weather_snapshot || null,
         entry.district || null,
         entry.image_count || 0,
+        entry.vit_prediction || null,
       ],
     });
     return result.lastInsertRowid;
@@ -512,6 +624,7 @@ export async function getDiagnoses(filters = {}) {
       weatherSnapshot: row.weather_snapshot,
       district: row.district,
       imageCount: row.image_count,
+      vitPrediction: row.vit_prediction || null,
       createdAt: row.created_at,
     }));
   } catch (err) {
@@ -593,9 +706,61 @@ export async function getOutbreaks(filters = {}) {
   }
 }
 
-// ─── Disease statistics ─────────────────────────────────────────
+// ─── Crop health case metadata sync ─────────────────────────────
+
+/**
+ * Store one metadata-only crop-health case sync record.
+ * Idempotent: re-posting the same client_record_id is a no-op (duplicate),
+ * so the client's offline retry queue can never create duplicate rows.
+ * @param {{recordId: string, caseId: string, type: string, crop?: string,
+ *          district?: string, status?: string, payload?: object,
+ *          visitorHash?: string, createdAt?: string|null}} entry
+ * @returns {Promise<{saved: boolean, duplicate: boolean, reason?: string}>}
+ */
+export async function saveCaseRecord(entry) {
+  const db = getTursoClient();
+  if (!db) return { saved: false, duplicate: false, reason: "no-database" };
+
+  try {
+    await ensureSchema();
+    // Extracted query columns are derived from the (server-whitelisted)
+    // payload so hot queries never need to JSON-parse the payload column.
+    const payload = entry.payload || {};
+    const result = await db.execute({
+      sql: `INSERT INTO crop_health_cases
+              (client_record_id, case_id, type, crop, district, status, payload, visitor_hash, client_created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(client_record_id) DO NOTHING`,
+      args: [
+        entry.recordId,
+        entry.caseId,
+        entry.type,
+        typeof payload.crop === "string" ? payload.crop : "",
+        typeof payload.district === "string" ? payload.district : "",
+        typeof payload.status === "string" ? payload.status : "",
+        JSON.stringify(payload),
+        entry.visitorHash || "",
+        entry.createdAt || null,
+      ],
+    });
+    const saved = Number(result.rowsAffected) > 0;
+    return { saved, duplicate: !saved };
+  } catch (err) {
+    console.error("Turso saveCaseRecord error:", err.message);
+    return { saved: false, duplicate: false, reason: "database-error" };
+  }
+}
+
+const _diseaseStatsCache = new Map();
+const CACHE_TTL_MS = 60000; // 60s cache
 
 export async function getDiseaseStats(days = 30) {
+  const cacheKey = `stats_${days}`;
+  const cached = _diseaseStatsCache.get(cacheKey);
+  if (cached && Date.now() - cached.timestamp < CACHE_TTL_MS) {
+    return cached.data;
+  }
+
   const db = getTursoClient();
   if (!db) return { topCrops: [], topDiseases: [], byDistrict: [], byBioticAbiotic: {}, trend: [] };
 
@@ -633,7 +798,7 @@ export async function getDiseaseStats(days = 30) {
       args: [since],
     });
 
-    return {
+    const result = {
       topCrops: cropsResult.rows.map((r) => ({ crop: r.crop, count: Number(r.count) })),
       topDiseases: diseasesResult.rows.map((r) => ({ diseaseName: r.disease_name, count: Number(r.count) })),
       byDistrict: districtResult.rows.map((r) => ({ district: r.district, count: Number(r.count) })),
@@ -641,6 +806,8 @@ export async function getDiseaseStats(days = 30) {
       trend: trendResult.rows.map((r) => ({ date: r.day, count: Number(r.count) })),
       days,
     };
+    _diseaseStatsCache.set(cacheKey, { timestamp: Date.now(), data: result });
+    return result;
   } catch (err) {
     console.error("Turso getDiseaseStats error:", err.message);
     return { topCrops: [], topDiseases: [], byDistrict: [], byBioticAbiotic: {}, trend: [], days };
