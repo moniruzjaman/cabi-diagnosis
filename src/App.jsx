@@ -230,33 +230,40 @@ const GLOBAL_STYLE = `
       background: var(--c-bg);
     }
 
-    /* Bottom nav becomes sidebar on desktop */
+    /* Keep primary navigation horizontal on desktop as well as mobile. */
     .bottom-nav {
       position: fixed;
-      left: 0;
-      top: 0;
-      bottom: 0;
-      width: 260px;
-      height: 100vh;
-      border-radius: 0;
-      border-right: 1px solid var(--c-border);
-      flex-direction: column;
+      left: 50%;
+      right: auto;
+      bottom: 16px;
+      top: auto;
+      width: min(calc(100vw - 32px), 760px);
+      max-width: 760px;
+      height: var(--c-nav-height);
+      transform: translateX(-50%);
+      margin: 0;
+      border: 1px solid var(--c-border);
+      border-radius: 18px;
+      flex-direction: row;
       align-items: stretch;
-      padding: 20px 12px;
-      box-shadow: 4px 0 24px rgba(0,0,0,0.08);
+      padding: 6px;
+      gap: 4px;
+      box-shadow: 0 8px 28px rgba(0,0,0,0.14);
       z-index: 200;
       background: var(--c-bg-header);
     }
     .bottom-nav-item {
+      flex: 1;
       flex-direction: row;
-      justify-content: flex-start;
-      padding: 12px 16px;
-      font-size: 13px;
-      border-radius: 10px;
-      gap: 12px;
+      justify-content: center;
+      min-width: 0;
+      padding: 10px 12px;
+      font-size: 12px;
+      border-radius: 12px;
+      gap: 8px;
     }
     .bottom-nav-item .nav-icon {
-      font-size: 20px;
+      font-size: 19px;
       flex-shrink: 0;
     }
     .bottom-nav-item.active::before {
@@ -265,20 +272,29 @@ const GLOBAL_STYLE = `
     .bottom-nav-item.active::after {
       content: '';
       position: absolute;
-      right: -1px;
-      top: 50%;
-      transform: translateY(-50%);
-      width: 4px;
-      height: 32px;
+      left: 50%;
+      bottom: 2px;
+      transform: translateX(-50%);
+      width: 34px;
+      height: 3px;
       background: var(--c-primary);
-      border-radius: 0 4px 4px 0;
+      border-radius: 4px;
     }
 
-    /* Main content offset for sidebar */
+    /* Main content uses the full desktop width; reserve space for the floating bar. */
     .main-content {
-      margin-left: 260px;
+      margin-left: 0;
       padding: 24px;
+      padding-bottom: 104px;
       min-height: 100vh;
+    }
+
+    .more-tools-panel {
+      left: 50% !important;
+      right: auto !important;
+      bottom: 94px !important;
+      width: min(calc(100vw - 32px), 760px);
+      transform: translateX(-50%);
     }
 
     /* Three-column dashboard */
@@ -4465,6 +4481,7 @@ ${offlineResult.ipmRecommendations.prevention.map((item, idx) => `${idx + 1}. ${
               />
               <section
                 aria-label="আরও টুল"
+                className="more-tools-panel"
                 style={{
                   position: "fixed",
                   left: 10,
