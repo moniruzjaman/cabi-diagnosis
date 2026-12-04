@@ -23,10 +23,14 @@ diagnosis (stage 5) predates both.
 
 | File | What it is |
 | --- | --- |
-| `docs/diagnosis-context/diagnosis-pipeline.html` | The page itself. One file, ~736 KB, all CSS/JS/fonts inlined. |
+| `docs/diagnosis-context/diagnosis-pipeline.html` | The page itself. One file, ~383 KB, all CSS/JS/fonts inlined. |
 | `docs/diagnosis-context/diagnosis-pipeline.md` | This note. |
-| `docs/diagnosis-context/diagnosis-pipeline-desktop.png` | Full-page screenshot at 1280 px wide. |
-| `docs/diagnosis-context/diagnosis-pipeline-mobile.png` | Full-page screenshot at 390 px wide. |
+The two full-page screenshots (1280 px and 390 px) are capture artifacts. They are attached
+to the pull request instead of being committed: the branch transport available for this
+change carries text only and would corrupt binary files.
+The two full-page screenshots (1280 px and 390 px) are capture artifacts. They are attached
+to the pull request instead of being committed: the branch transport available for this
+change carries text only and would corrupt binary files.
 
 ## How to open it
 
@@ -130,6 +134,15 @@ contradicts itself.
 - The scroll-reveal is progressive enhancement: with JS disabled (or in print) every section
   is visible.
 
+### Embedded fonts
+
+The page inlines four Noto variable fonts (two families, two scripts each) as base64 woff2.
+Each font was range-limited to the weights the page actually uses (sans 400-700, serif 700) and
+subset to the codepoints the page can render, which keeps the file self-contained without
+shipping a whole typeface. `recalc_bounds` was left off and the original glyph ids retained, so
+the rendered layout matches the unsliced fonts: the page height is unchanged and one element out
+of 809 differs, by 6 px.
+
 ## Verification performed
 
 Rendered in headless Chromium (Playwright) with **every http(s) request aborted**:
@@ -144,13 +157,12 @@ Rendered in headless Chromium (Playwright) with **every http(s) request aborted*
 | Fact audit — 80 assertions against the source modules | **80 / 80 pass** |
 | GPS degradation boxes present (rejected reading + no position) | **2 / 2** |
 | The old "a rejected reading makes up no district" claim on the page | **gone** (0 occurrences) |
-| Page size | ~736 KB, single file |
+| Page size | ~383 KB, single file |
 
 Screenshots were taken after scrolling the full page so that every scroll-reveal section was
-triggered before capture:
-
-- `docs/diagnosis-context/diagnosis-pipeline-desktop.png` (1280 px)
-- `docs/diagnosis-context/diagnosis-pipeline-mobile.png` (390 px)
+triggered before capture, at 1280 px and 390 px. They are attached to the pull request
+rather than committed — the branch transport used for this change is text-only and would
+corrupt binary files.
 
 Every number that appears in the rendered page text was listed and reconciled:
 `0–25, 26–50, 51–75, 76–100, 0–100, 0.2, 0.3, 0.5, 1–5, 01–05, 2, 4, 6, 7, 11, 13, 14, 19,
