@@ -1,11 +1,17 @@
 // ============================================================
 // Plant Detective — Location position helpers
 //
-// Two PURE helpers that own the ONE rule about where a diagnosis
+// PURE helpers that own the ONE rule about where a diagnosis
 // position comes from:
 //
 //   resolveIpPosition(ipData)          → the coordinates an IP-geolocation
 //                                        payload actually carries, or null.
+//   resolveShellPosition(ipData)        → the decision the app shell makes
+//                                        from an IP payload: the position
+//                                        the diagnosis may be attributed
+//                                        to (or null), its source, and
+//                                        whether the home-screen widget
+//                                        needs its own fallback.
 //   toDiagnosisPosition(coords, source) → the position object the context
 //                                        engine consumes, or null.
 //
@@ -90,6 +96,33 @@ export function resolveIpPosition(ipData) {
   if (lat === null || lon === null) return null;
   if (!inRange(lat, lon)) return null;
   return { lat, lon, accuracy: null };
+}
+
+/**
+ * The decision the APP SHELL makes after an IP-geolocation attempt.
+ *
+ * This is the one rule behind the shell's no-coordinate branch:
+ *
+ *   - "position"           — the reading the diagnosis may be attributed
+ *                            to, or null when the payload carried no
+ *                            coordinates;
+ *   - "source"             — the origin of that reading ("ip"), or null
+ *                            when there is no reading at all;
+ *   - "needsWidgetFallback" — true when the home-screen weather widget
+ *                            has to fall back to its own coordinate. That
+ *                            coordinate is a SEPARATE concern and must
+ *                            never reach "coords".
+ *
+ * @param {Object|null|undefined} ipData — the parsed ip-api payload.
+ * @returns {{position: {lat:number, lon:number, accuracy:null}|null,
+ *            source: string|null, needsWidgetFallback: boolean}}
+ */
+export function resolveShellPosition(ipData) {
+  const position = resolveIpPosition(ipData);
+  if (position) {
+    return { position, source: "ip", needsWidgetFallback: false };
+  }
+  return { position: null, source: null, needsWidgetFallback: true };
 }
 
 /**
