@@ -8,7 +8,7 @@
 // the nearest district — so the diagnosis displayed "ঢাকা" as if it had
 // been measured, together with Dhaka's weather risk.
 //
-// These tests pin the fix at the wiring layer:
+// These tests pin the RULE at the helper/engine layer. The WIRING that
 //   - an IP payload WITHOUT coordinates yields NO position (nothing is
 //     invented);
 //   - an IP payload WITH coordinates yields exactly those coordinates;
