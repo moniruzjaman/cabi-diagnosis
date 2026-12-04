@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from "react";
 import useTTS from "../games/useTTS";
 import VisualDiagnosisLibrary from "./VisualDiagnosisLibrary";
 import { getLearningInsights } from "../data/cropHealthCases.js";
+import { DIAGNOSTIC_FIELD_GUIDE } from "../data/ebookLinks.js";
 import {
   CABI_PROTOCOL_STEPS,
   ETL_DATABASE,
@@ -3844,6 +3845,51 @@ export default function UnifiedLearnResourceHub({
           {/* Sub-View: Reading Docs */}
           {mediaSection === "read" && (
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))", gap: 14 }}>
+              {/* Live e-book — the Bangla Plantwise Diagnostic Field Guide PWA.
+                  Read offline, listen with TTS, and open the field tools. */}
+              <a
+                href={DIAGNOSTIC_FIELD_GUIDE.url}
+                target="_blank"
+                rel="noreferrer"
+                style={{
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: 10,
+                  background: `linear-gradient(135deg,${C.primaryXDark},${C.primary})`,
+                  borderRadius: 18,
+                  padding: 16,
+                  color: "#fff",
+                  textDecoration: "none",
+                  boxShadow: C.shadow,
+                }}
+              >
+                <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                  <span style={{ fontSize: 24 }}>{DIAGNOSTIC_FIELD_GUIDE.icon}</span>
+                  <div style={{ fontWeight: 800, fontSize: 14 }}>{DIAGNOSTIC_FIELD_GUIDE.titleBn}</div>
+                </div>
+                <div style={{ fontSize: 11.5, opacity: 0.88, lineHeight: 1.5 }}>
+                  {DIAGNOSTIC_FIELD_GUIDE.subtitleBn}
+                </div>
+                <div style={{ fontSize: 10.5, opacity: 0.75, lineHeight: 1.5 }}>
+                  {DIAGNOSTIC_FIELD_GUIDE.stats}
+                  <br />
+                  অফলাইনে পড়া ও শোনা যায় · {DIAGNOSTIC_FIELD_GUIDE.license}
+                </div>
+                <div
+                  style={{
+                    marginTop: "auto",
+                    padding: "8px 14px",
+                    borderRadius: 10,
+                    background: "rgba(255,255,255,0.18)",
+                    border: "1px solid rgba(255,255,255,0.3)",
+                    fontSize: 12,
+                    fontWeight: 700,
+                    textAlign: "center",
+                  }}
+                >
+                  ↗ ই-বুক খুলুন
+                </div>
+              </a>
               {LIBRARY_MEDIA_DATA.readings.map((item) => (
                 <div key={item.id} style={{ display: "flex", flexDirection: "column", gap: 10 }}>
                   <MediaFrame title={item.title} src={toDrivePreviewUrl(item.id)} height={480} C={C} />

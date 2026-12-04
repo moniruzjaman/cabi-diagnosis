@@ -9,6 +9,13 @@
 
 import { getDiseasesByCrop } from "../../intelligence/diseaseEngine.js";
 import { mergeDiagnoses } from "../../intelligence/diagnosisMerger.js";
+import {
+  buildTriageObservation,
+  triageCauses,
+  applyTriagePrior,
+  groupSpeciesCoverage,
+} from "../../intelligence/causeTriageEngine.js";
+import { TRIAGE_DISTRIBUTIONS, TRIAGE_ENVIRONMENTS, TRIAGE_ONSETS } from "../../data/fieldGuideCauseGroups.js";
 
 // Crops offered in Step 1. ids match diseaseEngine.js cropIds.
 export const CROPS = [
@@ -63,15 +70,16 @@ export const PART_KEYS = {
   whole: ["গাছ", "পুরো"],
 };
 
-export const STEPS = ["ফসল", "অংশ", "লক্ষণ", "ছবি", "ফলাফল"];
-export const STEP_ICONS = ["🌾", "🍃", "🔎", "📷", "✅"];
-// Which steps block "পরবর্তী" until a selection is made. Photo (index 3)
-// is optional → false.
-export const STEP_REQUIRED = [true, true, true, false, false];
+export const STEPS = ["ফসল", "অংশ", "লক্ষণ", "মাঠ", "ছবি", "ফলাফল"];
+export const STEP_ICONS = ["🌾", "🍃", "🔎", "📍", "📷", "✅"];
+// Which steps block "পরবর্তী" until a selection is made. The field
+// observation (index 3) and the photo (index 4) are both optional → false.
+export const STEP_REQUIRED = [true, true, true, false, false, false];
 export const STEP_HELP = [
   "কোন ফসলে সমস্যা হচ্ছে?",
   "গাছের কোন অংশে আগে লক্ষ করেছেন?",
   "সবচেয়ে কাছাকাছি লক্ষণটি বেছে নিন।",
+  "মাঠে কীভাবে ছড়িয়েছে ও পরিবেশ কেমন — কারণ আলাদা করতে সবচেয়ে বেশি কাজে লাগে।",
   "ছবি দিলে মিলিয়ে দেখা আরও সহজ হবে।",
   "সম্ভাব্য কারণ ও পরের পদক্ষেপ দেখুন।",
 ];
@@ -80,8 +88,23 @@ export const STEP_WHY = [
   "ফসল জানা থাকলে শুধু সেই ফসলের রোগের তালিকা মিলানো হয় — ভুল ধরার সম্ভাবনা কমে।",
   "একই রোগ পাতা ও শিকড়ে ভিন্নভাবে দেখা যায়; অংশ জানলে মিল বেশি নির্ভুল হয়।",
   "লক্ষণের ধরনই নির্ণয়ের মূল সূত্র — এটি সঠিক হলে ফলাফল বেশি আস্থার যোগ্য হয়।",
+  "কারণগোষ্ঠী (পোকা/ছত্রাক/ব্যাকটেরিয়া/ভাইরাস/পুষ্টি) আলাদা করতে বিস্তার, পরিবেশ ও সময়ের লক্ষণ সবচেয়ে বেশি কাজে লাগে।",
   "ছবি বাধ্যতামূলক নয়; দিলে মাঠ যাচাইয়ে তুলনা সহজ হয়। ছবি ব্রাউজারেই থাকে।",
   "এটি প্রাথমিক পরামর্শ — মাঠে মিলিয়ে নিশ্চিত করে তবেই ব্যবস্থা নিন।",
+];
+
+// Step 4 — field observation. Vocabularies are the field guide's own
+// (diagnostic-field-guide), reused verbatim so the two apps speak the
+// same diagnostic language.
+export const OBSERVATION_DISTRIBUTIONS = TRIAGE_DISTRIBUTIONS;
+export const OBSERVATION_ENVIRONMENTS = TRIAGE_ENVIRONMENTS;
+export const OBSERVATION_ONSETS = TRIAGE_ONSETS;
+// The wizard's step-2 part taxonomy cannot express leaf AGE, which is one
+// of the highest-yield triage signals (young+mosaic → viral, old+yellow →
+// nutrition). It is asked here instead.
+export const OBSERVATION_LEAF_AGES = [
+  { id: "young", bn: "কচি / নতুন পাতা", icon: "🌱" },
+  { id: "old", bn: "পুরোনো পাতা", icon: "🍂" },
 ];
 // Inline validation messages (plan §7.2).
 export const STEP_ERROR_BN = {
@@ -99,7 +122,8 @@ export function canAdvance(step, sel = {}) {
   if (step === 1) return !!sel.cropId;
   if (step === 2) return !!sel.partId;
   if (step === 3) return !!sel.symptomTypeId;
-  if (step === 4) return true; // photo optional
+  if (step === 4) return true; // field observation optional
+  if (step === 5) return true; // photo optional
   return false;
 }
 
@@ -115,8 +139,8 @@ export function canAdvance(step, sel = {}) {
  */
 export function nextNav(state) {
   const step = state.step;
-  if (step >= 5) return state;
-  if (step === 4) return { ...state, pendingAnalysis: true, showError: false };
+  if (step >= 6) return state;
+  if (step === 5) return { ...state, pendingAnalysis: true, showError: false };
   if (!canAdvance(step, state)) return { ...state, showError: true };
   return { ...state, step: step + 1, showError: false };
 }
@@ -129,7 +153,7 @@ export function backNav(state) {
 
 /** Transition applied after the async analysis resolves. */
 export function completeAnalysis(state) {
-  return { ...state, step: 5, pendingAnalysis: false, showError: false };
+  return { ...state, step: 6, pendingAnalysis: false, showError: false };
 }
 
 /**
@@ -160,18 +184,47 @@ export function scoreDisease(disease, symptomTypeId, partId) {
  * the Phase 5 diagnosisMerger (single symptom_wizard source → the merger
  * still dedups + assigns agreement + modelLimitations).
  */
-export function diagnose({ cropId, partId, symptomTypeId }) {
+export function diagnose({ cropId, partId, symptomTypeId, observation }) {
+  // ── Layer 1: cause-group triage (the field guide's upstream screen) ──
+  // Answers "what KIND of cause is this?" before the app commits to a
+  // disease name. The triage also carries the field-verification checks.
+  const triageObservation = buildTriageObservation({
+    cropId,
+    partId,
+    symptomTypeId,
+    ...(observation || {}),
+  });
+  const triage = triageCauses(triageObservation);
+
+  // ── Layer 2: species candidates (diseaseEngine) ───────────────────────
   const candidates = getDiseasesByCrop(cropId);
+  const coverage = groupSpeciesCoverage(triage, candidates);
+  // When the top cause group has NO species-level entry in this crop (e.g.
+  // nutrition, water, weather), the disease name cannot be the answer — so
+  // the species layer is deliberately less confident and the group plus its
+  // field checks stay the primary output.
+  const groupPenalty = coverage.hasSpecies ? 0 : 8;
+
   const matches = candidates
     .map((d) => {
-      const confidence = scoreDisease(d, symptomTypeId, partId);
+      const base = scoreDisease(d, symptomTypeId, partId);
+      const prior = applyTriagePrior(d, triage, base, { boost: 6 });
+      const confidence = Math.max(40, Math.min(92, prior.confidence - groupPenalty));
+      const evidence = [
+        `${d.nameBn} — ${SYMPTOM_TYPES.find((s) => s.id === symptomTypeId)?.bn || "লক্ষণ"}`,
+        `ক্ষতিগ্রস্ত অংশ: ${PARTS.find((p) => p.id === partId)?.bn || ""}`,
+      ];
+      if (triage.top) {
+        evidence.push(`কারণগোষ্ঠী স্ক্রিনিং: ${triage.top.nameBn} (${triage.top.score}টি মিলের সূত্র)`);
+      }
       return {
         diseaseId: d.id,
-        confidence,
-        evidence: [
-          `${d.nameBn} — ${SYMPTOM_TYPES.find((s) => s.id === symptomTypeId)?.bn || "লক্ষণ"}`,
-          `ক্ষতিগ্রস্ত অংশ: ${PARTS.find((p) => p.id === partId)?.bn || ""}`,
-        ],
+        // The merger takes source confidences as a 0..1 FRACTION and returns
+        // a 0..100 merged value. Passing the 0..100 form here used to clamp
+        // every candidate at 1.0, so the wizard always displayed "100%" and
+        // the triage prior had no visible effect.
+        confidence: confidence / 100,
+        evidence,
       };
     })
     .sort((a, b) => b.confidence - a.confidence);
@@ -184,7 +237,14 @@ export function diagnose({ cropId, partId, symptomTypeId }) {
     .map((a) => byId.get(a.diseaseId))
     .filter(Boolean)
     .slice(0, 2);
-  return { merged, top, alternatives, candidatesCount: candidates.length };
+  return {
+    merged,
+    top,
+    alternatives,
+    candidatesCount: candidates.length,
+    triage,
+    triageCoverage: coverage,
+  };
 }
 
 /** Bengali display label for a crop id (falls back to the id). */

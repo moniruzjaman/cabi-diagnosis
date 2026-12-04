@@ -8,6 +8,7 @@ export { default as FeedbackPanel } from "./FeedbackPanel.jsx";
 export { default as VoiceDiagnosis } from "./VoiceDiagnosis.jsx";
 export { default as UrgencyBanner } from "./UrgencyBanner.jsx";
 export { default as DifferentialCandidates } from "./DifferentialCandidates.jsx";
+export { default as CauseGroupTriagePanel } from "./CauseGroupTriagePanel.jsx";
 export { default as ExclusionGatesPanel } from "./ExclusionGatesPanel.jsx";
 export { default as DiseaseTrianglePanel } from "./DiseaseTrianglePanel.jsx";
 export { default as IPMRecommendations } from "./IPMRecommendations.jsx";

@@ -50,7 +50,8 @@ assert(STEP_ERROR_BN[3] && STEP_ERROR_BN[3].includes("লক্ষণ"), "step 3
 // canAdvance mirrors the gating.
 assert(canAdvance(1, {}) === false, "canAdvance step1 false without crop");
 assert(canAdvance(1, { cropId: "rice" }) === true, "canAdvance step1 true with crop");
-assert(canAdvance(4, {}) === true, "photo step is always optional (canAdvance true)");
+assert(canAdvance(4, {}) === true, "field-observation step is always optional (canAdvance true)");
+assert(canAdvance(5, {}) === true, "photo step is always optional (canAdvance true)");
 
 // ── A6.1: forward navigation advances and preserves earlier selections. ───
 s = { step: 1, cropId: null, partId: null, symptomTypeId: null, showError: false };
@@ -64,12 +65,16 @@ assert(
   "step 3→4 keeps all selections",
 );
 
-// Step 4 (photo optional) → transitions to pendingAnalysis (no required input).
-assert(STEP_REQUIRED[3] === false, "photo step is not required");
+// Step 4 (field observation, optional) → step 5 (photo, optional).
+assert(STEP_REQUIRED[3] === false, "field-observation step is not required");
+assert(STEP_REQUIRED[4] === false, "photo step is not required");
 n = nextNav(s);
-assert(n.pendingAnalysis === true && n.step === 4, "step 4 next → pendingAnalysis (photo optional)");
+assert(n.step === 5 && !n.pendingAnalysis, "step 4 next → step 5 (observation is optional)");
+// Step 5 (photo optional) → transitions to pendingAnalysis (no required input).
+n = nextNav(n);
+assert(n.pendingAnalysis === true && n.step === 5, "step 5 next → pendingAnalysis (photo optional)");
 n = completeAnalysis(n);
-assert(n.step === 5 && n.pendingAnalysis === false, "completeAnalysis → step 5 result");
+assert(n.step === 6 && n.pendingAnalysis === false, "completeAnalysis → step 6 result");
 
 // ── A6.1: back navigation preserves selections and clears errors. ─────────
 let back = backNav({ step: 4, cropId: "rice", partId: "leaf", symptomTypeId: "spots", showError: true });
@@ -103,6 +108,50 @@ assert(Array.isArray(topEvidence) && topEvidence.length > 0, "top disease carrie
 // not_sure symptom still yields a (low-confidence) candidate, never empty.
 const unsure = diagnose({ cropId: "tomato", partId: "leaf", symptomTypeId: "not_sure" });
 assert(!!unsure.top, "not_sure symptom still produces a top candidate");
+
+// ── Cause-group triage runs upstream of the species layer ─────────────────
+// The field-guide triage answers "what KIND of cause?" before the app
+// commits to a disease name, and it must reach the result payload.
+const triaged = diagnose({
+  cropId: "rice",
+  partId: "leaf",
+  symptomTypeId: "deform",
+  observation: { leafAge: "young" },
+});
+assert(!!triaged.triage, "diagnose() returns the cause-group triage result");
+assert(!!triaged.triageCoverage, "diagnose() reports the group's species coverage");
+assert(triaged.triage.groups.length === 7, "all seven cause groups are returned");
+assert(triaged.triage.top && triaged.triage.top.id === "viral", "mosaic on young leaves screens the viral group");
+assert(
+  triaged.merged.topDisease.evidence.some((e) => e.includes("কারণগোষ্ঠী")),
+  "the triage result reaches the merged evidence lines",
+);
+
+// ── The merged confidence must be a real number, not saturated at 100% ────
+// Source confidences are fractions (0..1); the merger returns 0..100.
+// Passing the 0..100 form used to clamp every candidate at 1.0.
+const fungalObs = diagnose({
+  cropId: "rice",
+  partId: "leaf",
+  symptomTypeId: "spots",
+  observation: { environment: "wet" },
+});
+assert(
+  fungalObs.merged.confidence > 0 && fungalObs.merged.confidence < 100,
+  `merged confidence is meaningful, not saturated at 100 (got ${fungalObs.merged.confidence})`,
+);
+assert(fungalObs.triage.top.id === "fungal", "leaf spots in wet weather screen the fungal group");
+assert(fungalObs.triageCoverage.hasSpecies === true, "rice has fungal species entries");
+
+// An observation pointing at a group with no species entry (pest) must make
+// the species layer LESS confident — the disease name cannot be the answer.
+const pestObs = diagnose({ cropId: "rice", partId: "leaf", symptomTypeId: "pest_damage" });
+assert(pestObs.triage.top.id === "pest", "holes point at the pest group");
+assert(pestObs.triageCoverage.hasSpecies === false, "the rice disease set has no pest-species entry");
+assert(
+  pestObs.merged.confidence < fungalObs.merged.confidence,
+  `a pest-side observation lowers the species confidence (${pestObs.merged.confidence} < ${fungalObs.merged.confidence})`,
+);
 
 // Every structured crop id is a real crop offered in Step 1.
 const cropIds = new Set(CROPS.map((c) => c.id));

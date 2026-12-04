@@ -4,6 +4,7 @@
 import { useState, useEffect } from "react";
 import { lightThemeFull } from "../../data/themes.js";
 import { CABI_GUIDE } from "../../data/cabiGuide.js";
+import { DIAGNOSTIC_FIELD_GUIDE } from "../../data/ebookLinks.js";
 import useTTS from "../../games/useTTS.js";
 import MoAPesticideRegistryView from "../pesticide/MoAPesticideRegistryView.jsx";
 
@@ -144,6 +145,51 @@ export default function CABIGuideTab({ C = lightThemeFull }) {
 
   return (
     <div>
+      {/* Live companion e-book — the Bangla Plantwise Diagnostic Field Guide.
+          This tab's protocol and exclusion method come from that book, so the
+          full text (offline, illustrated, with TTS) lives one tap away. */}
+      <a
+        href={DIAGNOSTIC_FIELD_GUIDE.url}
+        target="_blank"
+        rel="noreferrer"
+        style={{
+          display: "flex",
+          alignItems: "center",
+          gap: 12,
+          background: `linear-gradient(135deg,${C.primaryXDark},${C.primary})`,
+          borderRadius: 18,
+          padding: 16,
+          marginBottom: 16,
+          color: "#fff",
+          textDecoration: "none",
+          boxShadow: C.shadow,
+          flexWrap: "wrap",
+        }}
+      >
+        <span style={{ fontSize: 30 }}>{DIAGNOSTIC_FIELD_GUIDE.icon}</span>
+        <span style={{ flex: 1, minWidth: 210 }}>
+          <span style={{ display: "block", fontWeight: 800, fontSize: 15 }}>{DIAGNOSTIC_FIELD_GUIDE.titleBn}</span>
+          <span style={{ display: "block", fontSize: 11.5, opacity: 0.85, marginTop: 2 }}>
+            {DIAGNOSTIC_FIELD_GUIDE.subtitleBn}
+          </span>
+          <span style={{ display: "block", fontSize: 10.5, opacity: 0.75, marginTop: 3 }}>
+            {DIAGNOSTIC_FIELD_GUIDE.stats} · অফলাইনে পড়া ও শোনা যায় · {DIAGNOSTIC_FIELD_GUIDE.license}
+          </span>
+        </span>
+        <span
+          style={{
+            background: "rgba(255,255,255,0.18)",
+            border: "1px solid rgba(255,255,255,0.3)",
+            borderRadius: 10,
+            padding: "8px 14px",
+            fontSize: 12,
+            fontWeight: 700,
+            whiteSpace: "nowrap",
+          }}
+        >
+          ↗ ই-বুক খুলুন
+        </span>
+      </a>
       <div
         style={{
           display: "flex",

@@ -12,6 +12,8 @@
 //    measure of classifier correlation.
 //  - confidence is a weighted average of per-source confidences
 //    clamped to [0,100]; it is not a calibrated probability.
+//  - SOURCE confidences are fractions (0..1); the merged output is 0..100.
+//    Mixing the scales silently clamps every candidate at 1.0.
 // ============================================================
 
 /**
@@ -34,7 +36,9 @@ export const SOURCE_WEIGHTS = {
 /**
  * @typedef {Object} DiagnosisMatch
  * @property {string} diseaseId
- * @property {number} confidence — 0..100
+ * @property {number} confidence — 0..1 FRACTION of confidence. The merged
+ *   output below is the 0..100 form; do not mix the two scales (a 0..100
+ *   input silently clamps at 1.0 and every candidate reads as 100%).
  * @property {string[]} [evidence] — human-readable evidence lines FOR the disease
  * @property {string[]} [contradicts] — human-readable evidence AGAINST the disease
  */
