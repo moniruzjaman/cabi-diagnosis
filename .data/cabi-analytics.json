@@ -1,0 +1,27 @@
+{
+  "totalVisits": 0,
+  "uniqueVisitors": 0,
+  "visitors": {},
+  "sections": {},
+  "feedback": [
+    {
+      "context": "test",
+      "rating": 5,
+      "feedback": "Test feedback",
+      "email": "test@example.com",
+      "summary": "",
+      "visitorId": "test-visitor",
+      "createdAt": "2026-12-01T05:57:29.083Z"
+    },
+    {
+      "context": "test",
+      "rating": 5,
+      "feedback": "Test feedback",
+      "email": "test@example.com",
+      "summary": "",
+      "visitorId": "test-visitor",
+      "createdAt": "2026-12-01T06:00:07.088Z"
+    }
+  ],
+  "updatedAt": "2026-12-01T06:00:07.089Z"
+}

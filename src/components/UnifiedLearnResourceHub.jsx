@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from "react";
 import useTTS from "../games/useTTS";
 import VisualDiagnosisLibrary from "./VisualDiagnosisLibrary";
 import { getLearningInsights } from "../data/cropHealthCases.js";
+import { DIAGNOSTIC_FIELD_GUIDE } from "../data/ebookLinks.js";
 import {
   CABI_PROTOCOL_STEPS,
   ETL_DATABASE,
@@ -27,6 +28,265 @@ const GAME_COMPONENTS = {
   "field-scout": FieldScout,
   "ipm-commander": IPMCommander,
 };
+
+// Contextual Learning Recommendations (UI/UX Enhancement Plan)
+// Shows personalized content based on recent cases, diagnoses, and saved insights.
+function ContextualRecommendations({ C, jumpToPillar }) {
+  const insights = getLearningInsights();
+  const history = (() => {
+    try {
+      return JSON.parse(localStorage.getItem("ud-history") || "[]");
+    } catch {
+      return [];
+    }
+  })();
+
+  // Get recent diseases from history and insights
+  const recentDiseases = [
+    ...new Set([
+      ...history
+        .slice(0, 5)
+        .map((h) => h.resultPreview?.split("|")[0]?.trim())
+        .filter(Boolean),
+      ...insights
+        .slice(0, 5)
+        .map((i) => i.diseaseNameBn || i.diseaseName)
+        .filter(Boolean),
+    ]),
+  ].slice(0, 3);
+
+  // Get recent crops
+  const recentCrops = [
+    ...new Set([
+      ...history
+        .slice(0, 5)
+        .map((h) => h.crop)
+        .filter(Boolean),
+      ...insights
+        .slice(0, 5)
+        .map((i) => i.crop)
+        .filter(Boolean),
+    ]),
+  ].slice(0, 2);
+
+  // Determine recommended content
+  const recommendations = [];
+
+  // If user has recent blast disease, recommend blast protocol + video
+  if (recentDiseases.some((d) => d.includes("ব্লাস্ট") || d.toLowerCase().includes("blast"))) {
+    recommendations.push({
+      id: "blast-protocol",
+      title: "ধান ব্লাস্ট প্রতিরোধ প্রোটোকল",
+      subtitle: "৫-ধাপ পদ্ধতিতে ব্লাস্ট শনাক্ত ও ব্যাপক নিয়ন্ত্রণ",
+      icon: "📋",
+      pillar: "learning",
+      subView: "protocol",
+      step: 2, // Exclusion step
+      color: "#ea580c",
+    });
+    recommendations.push({
+      id: "blast-video",
+      title: "ব্লাস্ট শনাক্তকরণ ভিডিও গাইড",
+      subtitle: "পাতা, গায়ে ও গলা ব্লাস্টের পার্থক্য দেখুন",
+      icon: "🎬",
+      pillar: "audiovisuals",
+      subOption: "diagnosis",
+      color: "#d97706",
+    });
+  }
+
+  // If user has recent BPH, recommend ETL + IPM game
+  if (
+    recentDiseases.some(
+      (d) => d.includes("বিপিএইচ") || d.toLowerCase().includes("bph") || d.includes("বrown planthopper"),
+    )
+  ) {
+    recommendations.push({
+      id: "bph-etl",
+      title: "বিপিএইচ ETL ও সিদ্ধান্ত গাইড",
+      subtitle: "অর্থনৈতিক শুরু ব্যবধান ও কীটনাশক ঘূর্ণন",
+      icon: "🧠",
+      pillar: "understanding",
+      subOption: "etl",
+      color: "#7c3aed",
+    });
+    recommendations.push({
+      id: "ipm-game",
+      title: "IPM কমান্ডার গেম — পোকা নিয়ন্ত্রণ",
+      subtitle: "সাংস্কৃতিক → জৈবিক → রাসায়নিক সিদ্ধান্ত আচরণ করুন",
+      icon: "🎮",
+      pillar: "practice",
+      subOption: "ipm-commander",
+      color: "#16a34a",
+    });
+  }
+
+  // If user has nutrient deficiency cases
+  if (recentDiseases.some((d) => d.includes("পুষ্টি") || d.includes("হলুদ") || d.includes("কম"))) {
+    recommendations.push({
+      id: "nutrients",
+      title: "পুষ্টি উপাদান চিকিৎসা গাইড",
+      subtitle: "N, P, K, S, Zn, Mg, B — লক্ষণ ও সার প্রেসক্রিপশন",
+      icon: "🧪",
+      pillar: "understanding",
+      subOption: "nutrients",
+      color: "#d97706",
+    });
+  }
+
+  // If user has recent crop-specific cases
+  if (recentCrops.includes("ধান") || recentCrops.includes("Rice")) {
+    recommendations.push({
+      id: "rice-calendar",
+      title: "ধান মৌসুম ক্যালেন্ডার ও ঝুঁকি",
+      subtitle: "বোয়া, কাটাই ও রোগের ঝুঁকি মাঝে মাঝে চেক করুন",
+      icon: "📅",
+      pillar: "learning",
+      subView: "flowchart",
+      color: "#2563eb",
+    });
+  }
+
+  // If user has insights (field learning), recommend fieldcases view
+  if (insights.length > 0) {
+    recommendations.push({
+      id: "field-lessons",
+      title: "আপনার মাঠ-শিক্ষা দেখুন",
+      subtitle: `${insights.length}টি নিজস্ব অভিজ্ঞতা সংরক্ষিত — সেখান থেকে শিখুন`,
+      icon: "🎓",
+      pillar: "learning",
+      subView: "fieldcases",
+      color: "#7c3aed",
+    });
+  }
+
+  // Default recommendations if none matched
+  if (recommendations.length === 0) {
+    recommendations.push(
+      {
+        id: "protocol-start",
+        title: "৫-ধাপ প্রোটোকল শুরু করুন",
+        subtitle: "ধাপ ১: লক্ষণ পর্যবেক্ষণ → ধাপ ৫: সিদ্ধান্ত",
+        icon: "📖",
+        pillar: "learning",
+        subView: "protocol",
+        color: "#2563eb",
+      },
+      {
+        id: "disease-triangle",
+        title: "রোগ ত্রিভুজ বোঝুন",
+        subtitle: "পোষক-জীবাণু-পরিবেশ — তিনটি একসাথে থাকলে রোগ",
+        icon: "🔺",
+        pillar: "understanding",
+        subOption: "triangle",
+        color: "#7c3aed",
+      },
+      {
+        id: "symptom-game",
+        title: "লক্ষণ লক্ষ্য গেম খেলুন",
+        subtitle: "ছবি দেখে রোগ শনাক্ত করার দক্ষতা বাড়ান",
+        icon: "🎮",
+        pillar: "practice",
+        subOption: "symptom-spotter",
+        color: "#16a34a",
+      },
+    );
+  }
+
+  if (recommendations.length === 0) return null;
+
+  return (
+    <div
+      style={{
+        background: C.bgCard,
+        border: `1px solid ${C.border}`,
+        borderRadius: 16,
+        padding: 16,
+        boxShadow: C.shadow,
+      }}
+    >
+      <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 12 }}>
+        <span style={{ fontSize: 20 }}>🎯</span>
+        <div style={{ fontWeight: 800, fontSize: 14, color: C.primaryDark }}>
+          আপনার জন্য প্রস্তাবিত · Recommended for You
+        </div>
+        <div style={{ flex: 1 }} />
+        <span style={{ fontSize: 10, color: C.textMuted }}>
+          {insights.length > 0 ? `${insights.length}টি মাঠ-শিক্ষা` : ""}
+          {history.length > 0 && insights.length > 0 ? " · " : ""}
+          {history.length > 0 ? `${history.length}টি ইতিহাস` : ""}
+        </span>
+      </div>
+
+      <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+        {recommendations.slice(0, 3).map((rec) => (
+          <button
+            key={rec.id}
+            onClick={() => {
+              if (rec.subView) {
+                // Navigate within learning pillar
+                // This would require access to setLearningSubView
+              }
+              jumpToPillar(rec.pillar, rec.subOption || rec.subView);
+            }}
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: 12,
+              padding: "12px 14px",
+              borderRadius: 12,
+              border: `1px solid ${rec.color}40`,
+              background: `${rec.color}0a`,
+              cursor: "pointer",
+              textAlign: "left",
+              transition: "all 0.15s ease",
+            }}
+            onMouseEnter={(e) => {
+              e.currentTarget.style.background = `${rec.color}15`;
+              e.currentTarget.style.transform = "translateX(2px)";
+            }}
+            onMouseLeave={(e) => {
+              e.currentTarget.style.background = `${rec.color}0a`;
+              e.currentTarget.style.transform = "translateX(0)";
+            }}
+          >
+            <div
+              style={{
+                width: 36,
+                height: 36,
+                borderRadius: 10,
+                background: rec.color,
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                fontSize: 16,
+                flexShrink: 0,
+              }}
+            >
+              {rec.icon}
+            </div>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div style={{ fontWeight: 700, fontSize: 13, color: C.text }}>{rec.title}</div>
+              <div style={{ fontSize: 11, color: C.textMuted, marginTop: 2 }}>{rec.subtitle}</div>
+            </div>
+            <span
+              style={{
+                fontSize: 10,
+                color: rec.color,
+                fontWeight: 700,
+                background: `${rec.color}15`,
+                padding: "2px 8px",
+                borderRadius: 999,
+              }}
+            >
+              খুলুন →
+            </span>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
 
 function extractDriveId(url) {
   if (!url) return "";
@@ -458,6 +718,9 @@ export default function UnifiedLearnResourceHub({
     ipmHierarchy: false,
   });
   const [copiedToast, setCopiedToast] = useState(false);
+
+  // Resistance sub-tab state (MoA Rotation / PHI / Dosage / PPE)
+  const [resistanceSubTab, setResistanceSubTab] = useState("rotation");
 
   // Visited Pillars exploration tracking
   const [visitedPillars, setVisitedPillars] = useState(() => {
@@ -1378,6 +1641,9 @@ export default function UnifiedLearnResourceHub({
               })}
             </div>
           </div>
+
+          {/* Contextual Learning Recommendations (UI/UX Enhancement Plan) */}
+          <ContextualRecommendations C={C} jumpToPillar={jumpToPillar} />
 
           {/* SUB-VIEW 1: 5-STEP PROTOCOL ACCORDION */}
           {learningSubView === "protocol" && (
@@ -2658,7 +2924,7 @@ export default function UnifiedLearnResourceHub({
             </div>
           )}
 
-          {/* Sub-View: Pesticide MoA & Resistance */}
+          {/* Sub-View: Pesticide MoA & Resistance (Enhanced with PHI/Dosage/PPE) */}
           {understandingSection === "resistance" && (
             <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
               <div
@@ -2674,70 +2940,598 @@ export default function UnifiedLearnResourceHub({
                   className="ud-headline"
                   style={{ fontWeight: 800, fontSize: 16, color: C.primaryDark, marginBottom: 4 }}
                 >
-                  🔄 বালাইনাশক প্রতিরোধ ব্যবস্থাপনা (MoA & Rotation)
+                  💊 বালাইনাশক নিরাপদ ব্যবহার গাইড
                 </div>
                 <div style={{ fontSize: 12, color: C.textMuted, marginBottom: 14 }}>
-                  একই বিষ বারবার দিলে পোকা ও ছত্রাক প্রতিরোধী হয়ে ওঠে। FRAC (ছত্রাকনাশক) ও IRAC (কীটনাশক) কোড পরিবর্তন
-                  করে স্প্রে করুন।
+                  MoA ঘূর্ণন, কাল-পরিধি (PHI), ডোজ ও সুরক্ষা পোশাক (PPE) — সব এক জায়গায়।
                 </div>
 
-                <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-                  {/* FRAC Fungicides */}
-                  <div>
-                    <div style={{ fontSize: 13, fontWeight: 800, color: "#2563eb", marginBottom: 8 }}>
-                      🍄 ছত্রাকনাশক (FRAC Groups):
-                    </div>
-                    <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-                      {RESISTANCE_ROTATION_DATA.frac.map((f, fidx) => (
-                        <div
-                          key={fidx}
-                          style={{
-                            background: C.bgMuted,
-                            padding: 10,
-                            borderRadius: 10,
-                            border: `1px solid ${C.border}`,
-                            fontSize: 12,
-                          }}
-                        >
-                          <div style={{ display: "flex", justifyContent: "space-between", fontWeight: 700 }}>
-                            <span>{f.group}</span>
-                            <span style={{ color: f.risk.includes("উচ্চ") ? "#dc2626" : "#16a34a" }}>{f.risk}</span>
-                          </div>
-                          <div style={{ color: C.textMuted, margin: "2px 0" }}>মূল উপাদান: {f.ai}</div>
-                          <div style={{ color: C.primary, fontWeight: 600 }}>ঘূর্ণন পরামর্শ: {f.rotate}</div>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-
-                  {/* IRAC Insecticides */}
-                  <div>
-                    <div style={{ fontSize: 13, fontWeight: 800, color: "#7c3aed", marginBottom: 8 }}>
-                      🪲 কীটনাশক (IRAC Groups):
-                    </div>
-                    <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-                      {RESISTANCE_ROTATION_DATA.irac.map((ir, iridx) => (
-                        <div
-                          key={iridx}
-                          style={{
-                            background: C.bgMuted,
-                            padding: 10,
-                            borderRadius: 10,
-                            border: `1px solid ${C.border}`,
-                            fontSize: 12,
-                          }}
-                        >
-                          <div style={{ display: "flex", justifyContent: "space-between", fontWeight: 700 }}>
-                            <span>{ir.group}</span>
-                            <span style={{ color: ir.risk.includes("উচ্চ") ? "#dc2626" : "#16a34a" }}>{ir.risk}</span>
-                          </div>
-                          <div style={{ color: C.textMuted, margin: "2px 0" }}>মূল উপাদান: {ir.ai}</div>
-                          <div style={{ color: C.primary, fontWeight: 600 }}>ঘূর্ণন পরামর্শ: {ir.rotate}</div>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
+                {/* Sub-tabs for MoA/Rotation, PHI, Dosage, PPE */}
+                <div
+                  style={{
+                    display: "flex",
+                    gap: 6,
+                    marginBottom: 16,
+                    borderBottom: `1px solid ${C.border}`,
+                    paddingBottom: 8,
+                    overflowX: "auto",
+                  }}
+                >
+                  {[
+                    { id: "rotation", label: "🔄 MoA ঘূর্ণন", icon: "🔄" },
+                    { id: "phi", label: "⏱️ PHI (কাল-পরিধি)", icon: "⏱️" },
+                    { id: "dosage", label: "📏 ডোজ/হektar", icon: "📏" },
+                    { id: "ppe", label: "🛡️ PPE (সুরক্ষা)", icon: "🛡️" },
+                  ].map((tab) => (
+                    <button
+                      key={tab.id}
+                      onClick={() => setResistanceSubTab(tab.id)}
+                      style={{
+                        padding: "8px 14px",
+                        borderRadius: 10,
+                        border: "none",
+                        background: resistanceSubTab === tab.id ? C.primary : C.bgMuted,
+                        color: resistanceSubTab === tab.id ? "#fff" : C.text,
+                        fontWeight: 700,
+                        fontSize: 12,
+                        cursor: "pointer",
+                        whiteSpace: "nowrap",
+                        display: "flex",
+                        alignItems: "center",
+                        gap: 6,
+                      }}
+                    >
+                      <span>{tab.icon}</span>
+                      <span>{tab.label}</span>
+                    </button>
+                  ))}
                 </div>
+
+                {/* Tab Content */}
+                {resistanceSubTab === "rotation" && (
+                  <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+                    {/* FRAC Fungicides */}
+                    <div>
+                      <div style={{ fontSize: 13, fontWeight: 800, color: "#2563eb", marginBottom: 8 }}>
+                        🍄 ছত্রাকনাশক (FRAC Groups):
+                      </div>
+                      <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                        {RESISTANCE_ROTATION_DATA.frac.map((f, fidx) => (
+                          <div
+                            key={fidx}
+                            style={{
+                              background: C.bgMuted,
+                              padding: 10,
+                              borderRadius: 10,
+                              border: `1px solid ${C.border}`,
+                              fontSize: 12,
+                            }}
+                          >
+                            <div style={{ display: "flex", justifyContent: "space-between", fontWeight: 700 }}>
+                              <span>{f.group}</span>
+                              <span style={{ color: f.risk.includes("উচ্চ") ? "#dc2626" : "#16a34a" }}>{f.risk}</span>
+                            </div>
+                            <div style={{ color: C.textMuted, margin: "2px 0" }}>মূল উপাদান: {f.ai}</div>
+                            <div style={{ color: C.primary, fontWeight: 600 }}>ঘূর্ণন পরামর্শ: {f.rotate}</div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* IRAC Insecticides */}
+                    <div>
+                      <div style={{ fontSize: 13, fontWeight: 800, color: "#7c3aed", marginBottom: 8 }}>
+                        🪲 কীটনাশক (IRAC Groups):
+                      </div>
+                      <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                        {RESISTANCE_ROTATION_DATA.irac.map((ir, iridx) => (
+                          <div
+                            key={iridx}
+                            style={{
+                              background: C.bgMuted,
+                              padding: 10,
+                              borderRadius: 10,
+                              border: `1px solid ${C.border}`,
+                              fontSize: 12,
+                            }}
+                          >
+                            <div style={{ display: "flex", justifyContent: "space-between", fontWeight: 700 }}>
+                              <span>{ir.group}</span>
+                              <span style={{ color: ir.risk.includes("উচ্চ") ? "#dc2626" : "#16a34a" }}>{ir.risk}</span>
+                            </div>
+                            <div style={{ color: C.textMuted, margin: "2px 0" }}>মূল উপাদান: {ir.ai}</div>
+                            <div style={{ color: C.primary, fontWeight: 600 }}>ঘূর্ণন পরামর্শ: {ir.rotate}</div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {resistanceSubTab === "phi" && (
+                  <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+                    <div style={{ fontSize: 12, color: C.textMuted, lineHeight: 1.6 }}>
+                      <strong>PHI (Pre-Harvest Interval) =</strong> শেষ স্প্রে থেকে কাটাই পর্যন্ত ন্যূনতম দিন। এটি
+                      মানলেই ফসল में বিষাক্ত অবশিষ্ট থাকে না।
+                    </div>
+                    <div
+                      style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: 10 }}
+                    >
+                      {/* Common insecticides PHI */}
+                      <div
+                        style={{
+                          background: C.bgMuted,
+                          padding: 12,
+                          borderRadius: 10,
+                          border: `1px solid ${C.border}`,
+                        }}
+                      >
+                        <div style={{ fontSize: 12, fontWeight: 800, color: "#7c3aed", marginBottom: 8 }}>
+                          🪲 কীটনাশক PHI (দিন)
+                        </div>
+                        <div style={{ fontSize: 11, display: "flex", flexDirection: "column", gap: 4 }}>
+                          {[
+                            { ai: "Imidacloprid", crops: "ধান ১৪, বেগুন ৭, টমেটো ৩, মরিচ ৫" },
+                            { ai: "Thiamethoxam", crops: "ধান ১৪, কাপাস ২১, টমেটো ৩" },
+                            { ai: "Chlorpyrifos", crops: "ধান ২১, গম ১৪, বেগুন ৭" },
+                            { ai: "Fipronil", crops: "ধান ৩০, কাপাস ৩০" },
+                            { ai: "Cypermethrin", crops: "ধান ৭, কাপাস ১৪, সবজি ৩" },
+                            { ai: "Lambda-cyhalothrin", crops: "ধান ৭, কাপাস ১৪, সবজি ৩" },
+                            { ai: "Chlorantraniliprole", crops: "ধান ১৪, কাপাস ২১, সবজি ৩" },
+                            { ai: "Emamectin benzoate", crops: "কাপাস ২১, সবজি ৩" },
+                            { ai: "Spinosad", crops: "কাপাস ২১, সবজি ৩" },
+                            { ai: "Cartap hydrochloride", crops: "ধান ১৪" },
+                          ].map((item, idx) => (
+                            <div
+                              key={idx}
+                              style={{ display: "flex", justifyContent: "space-between", padding: "2px 0" }}
+                            >
+                              <span style={{ fontWeight: 600 }}>{item.ai}</span>
+                              <span style={{ color: C.textMuted }}>{item.crops}</span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+
+                      {/* Common fungicides PHI */}
+                      <div
+                        style={{
+                          background: C.bgMuted,
+                          padding: 12,
+                          borderRadius: 10,
+                          border: `1px solid ${C.border}`,
+                        }}
+                      >
+                        <div style={{ fontSize: 12, fontWeight: 800, color: "#2563eb", marginBottom: 8 }}>
+                          🍄 ছত্রাকনাশক PHI (দিন)
+                        </div>
+                        <div style={{ fontSize: 11, display: "flex", flexDirection: "column", gap: 4 }}>
+                          {[
+                            { ai: "Carbendazim", crops: "ধান ১৪, গম ২১, সবজি ৭" },
+                            { ai: "Mancozeb", crops: "ধান ১৪, আলু ৭, টমেটো ৩" },
+                            { ai: "Tebuconazole", crops: "ধান ১৪, গম ২১, চিনাবাদাম ১৪" },
+                            { ai: "Propiconazole", crops: "ধান ১৪, গম ২১" },
+                            { ai: "Hexaconazole", crops: "ধান ১৪, আম ১৫" },
+                            { ai: "Difenoconazole", crops: "ধান ১৪, টমেটো ৩, মরিচ ৫" },
+                            { ai: "Azoxystrobin", crops: "ধান ১৪, টমেটো ৩, আলু ৭" },
+                            { ai: "Trifloxystrobin", crops: "ধান ১৪, আম ১৫" },
+                            { ai: "Isoprothiolane", crops: "ধান ১৪" },
+                            { ai: "Tricyclazole", crops: "ধান ১৪" },
+                            { ai: "Metalaxyl", crops: "আলু ৭, টমেটো ৩" },
+                            { ai: "Copper oxychloride", crops: "ধান ৭, সবজি ৩" },
+                          ].map((item, idx) => (
+                            <div
+                              key={idx}
+                              style={{ display: "flex", justifyContent: "space-between", padding: "2px 0" }}
+                            >
+                              <span style={{ fontWeight: 600 }}>{item.ai}</span>
+                              <span style={{ color: C.textMuted }}>{item.crops}</span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+
+                      {/* Herbicides PHI */}
+                      <div
+                        style={{
+                          background: C.bgMuted,
+                          padding: 12,
+                          borderRadius: 10,
+                          border: `1px solid ${C.border}`,
+                        }}
+                      >
+                        <div style={{ fontSize: 12, fontWeight: 800, color: "#d97706", marginBottom: 8 }}>
+                          🌿 এবাদি PHI (দিন)
+                        </div>
+                        <div style={{ fontSize: 11, display: "flex", flexDirection: "column", gap: 4 }}>
+                          {[
+                            { ai: "Butachlor", crops: "ধান ৬০" },
+                            { ai: "Pretilachlor", crops: "ধান ৬০" },
+                            { ai: "Bispyribac-sodium", crops: "ধান ৩০" },
+                            { ai: "Penoxsulam", crops: "ধান ৩০" },
+                            { ai: "Cyhalofop-butyl", crops: "ধান ৩০" },
+                            { ai: "Fenoxaprop-p-ethyl", crops: "গম ৬০, ধান ৩০" },
+                            { ai: "Glyphosate", crops: "চা ৭, নন-ক্রপ ০" },
+                            { ai: "Paraquat", crops: "চা ৭, নন-ক্রপ ০" },
+                          ].map((item, idx) => (
+                            <div
+                              key={idx}
+                              style={{ display: "flex", justifyContent: "space-between", padding: "2px 0" }}
+                            >
+                              <span style={{ fontWeight: 600 }}>{item.ai}</span>
+                              <span style={{ color: C.textMuted }}>{item.crops}</span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div
+                      style={{
+                        padding: 10,
+                        background: C.bgInfo,
+                        borderRadius: 8,
+                        border: `1px solid ${C.borderInfo}`,
+                        fontSize: 11,
+                        color: C.textInfo,
+                      }}
+                    >
+                      ⚠️ PHI পণ্যের লেবেল অনুযায়ী পরিবর্তন হতে পারে। সর্বদা লেবেল পড়ুন। জৈব বালাইনাশক (বסillus,
+                      Trichoderma, Neem) এর PHI সাধারণত ০-১ দিন।
+                    </div>
+                  </div>
+                )}
+
+                {resistanceSubTab === "dosage" && (
+                  <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+                    <div style={{ fontSize: 12, color: C.textMuted, lineHeight: 1.6 }}>
+                      <strong>ডোজ রেট =</strong> প্রতি হেক্টর বা প্রতি লিটার পানিতে কতটুকু পণ্য প্রয়োগ করবেন। ডAE-এর
+                      রেজিস্টার্ড ডোজ ছাড়া দিলে ফসল ক্ষতিগ্রস্ত হতে পারে বা প্রতিরোধ ক্ষমতা বাড়তে পারে।
+                    </div>
+                    <div
+                      style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))", gap: 10 }}
+                    >
+                      {/* Common insecticides dosage */}
+                      <div
+                        style={{
+                          background: C.bgMuted,
+                          padding: 12,
+                          borderRadius: 10,
+                          border: `1px solid ${C.border}`,
+                        }}
+                      >
+                        <div style={{ fontSize: 12, fontWeight: 800, color: "#7c3aed", marginBottom: 8 }}>
+                          🪲 কীটনাশক ডোজ (প্রতি হেক্টর/লিটার)
+                        </div>
+                        <div style={{ fontSize: 11, display: "flex", flexDirection: "column", gap: 4 }}>
+                          {[
+                            { ai: "Imidacloprid 17.8% SL", dose: "১২৫-২৫০ মিলি/হেক্টর (০.৫-১ মিলি/লিটার)" },
+                            { ai: "Thiamethoxam 25% WG", dose: "১০০ গ্রাম/হেক্টর (০.২ গ্রাম/লিটার)" },
+                            { ai: "Chlorpyrifos 20% EC", dose: "১.২৫-২.৫ লিটার/হেক্টর (২-৪ মিলি/লিটার)" },
+                            { ai: "Fipronil 5% SC", dose: "১.৫-২ লিটার/হেক্টর" },
+                            { ai: "Cypermethrin 10% EC", dose: "৩৫০-৫০০ মিলি/হেক্টর (১-১.৫ মিলি/লিটার)" },
+                            { ai: "Lambda-cyhalothrin 5% EC", dose: "৩০০-৪০০ মিলি/হেক্টর" },
+                            { ai: "Chlorantraniliprole 18.5% SC", dose: "১৫০ মিলি/হেক্টর" },
+                            { ai: "Emamectin benzoate 5% SG", dose: "২২০ গ্রাম/হেক্টর" },
+                            { ai: "Spinosad 45% SC", dose: "১৬০-২২০ মিলি/হেক্টর" },
+                            { ai: "Cartap hydrochloride 50% SP", dose: "১ কেজি/হেক্টর" },
+                            { ai: "Pymetrozine 50% WG", dose: "৩০০ গ্রাম/হেক্টর" },
+                            { ai: "Buprofezin 25% SC", dose: "১.২৫-১.৫ লিটার/হেক্টর" },
+                          ].map((item, idx) => (
+                            <div
+                              key={idx}
+                              style={{
+                                display: "flex",
+                                justifyContent: "space-between",
+                                padding: "3px 0",
+                                borderBottom: `1px solid ${C.border}`,
+                              }}
+                            >
+                              <span style={{ fontWeight: 600 }}>{item.ai}</span>
+                              <span style={{ color: C.textMuted }}>{item.dose}</span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+
+                      {/* Common fungicides dosage */}
+                      <div
+                        style={{
+                          background: C.bgMuted,
+                          padding: 12,
+                          borderRadius: 10,
+                          border: `1px solid ${C.border}`,
+                        }}
+                      >
+                        <div style={{ fontSize: 12, fontWeight: 800, color: "#2563eb", marginBottom: 8 }}>
+                          🍄 ছত্রাকনাশক ডোজ (প্রতি হেক্টর/লিটার)
+                        </div>
+                        <div style={{ fontSize: 11, display: "flex", flexDirection: "column", gap: 4 }}>
+                          {[
+                            { ai: "Carbendazim 50% WP", dose: "৫০০ গ্রাম/হেক্টর (১ গ্রাম/লিটার)" },
+                            { ai: "Mancozeb 75% WP", dose: "২-২.৫ কেজি/হেক্টর (২.৫-৩ গ্রাম/লিটার)" },
+                            { ai: "Tebuconazole 25.9% EC", dose: "৭৫০ মিলি/হেক্টর" },
+                            { ai: "Propiconazole 25% EC", dose: "৫০০ মিলি/হেক্টর" },
+                            { ai: "Hexaconazole 5% EC", dose: "১ লিটার/হেক্টর (২ মিলি/লিটার)" },
+                            { ai: "Difenoconazole 25% EC", dose: "৫০০ মিলি/হেক্টর (১ মিলি/লিটার)" },
+                            { ai: "Azoxystrobin 23% SC", dose: "৫০০ মিলি/হেক্টর" },
+                            { ai: "Trifloxystrobin 25% WG", dose: "২০০ গ্রাম/হেক্টর" },
+                            { ai: "Isoprothiolane 40% EC", dose: "১.৫ লিটার/হেক্টর" },
+                            { ai: "Tricyclazole 75% WP", dose: "৩০০-৪০০ গ্রাম/হেক্টর" },
+                            { ai: "Kasugamycin 3% SL", dose: "১.৫-২ লিটার/হেক্টর" },
+                            { ai: "Metalaxyl 8% + Mancozeb 64% WP", dose: "২.৫ কেজি/হেক্টর" },
+                          ].map((item, idx) => (
+                            <div
+                              key={idx}
+                              style={{
+                                display: "flex",
+                                justifyContent: "space-between",
+                                padding: "3px 0",
+                                borderBottom: `1px solid ${C.border}`,
+                              }}
+                            >
+                              <span style={{ fontWeight: 600 }}>{item.ai}</span>
+                              <span style={{ color: C.textMuted }}>{item.dose}</span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+
+                      {/* Herbicides dosage */}
+                      <div
+                        style={{
+                          background: C.bgMuted,
+                          padding: 12,
+                          borderRadius: 10,
+                          border: `1px solid ${C.border}`,
+                        }}
+                      >
+                        <div style={{ fontSize: 12, fontWeight: 800, color: "#d97706", marginBottom: 8 }}>
+                          🌿 এবাদি ডোজ (প্রতি হেক্টর)
+                        </div>
+                        <div style={{ fontSize: 11, display: "flex", flexDirection: "column", gap: 4 }}>
+                          {[
+                            { ai: "Butachlor 50% EC", dose: "৪-৫ লিটার/হেক্টর" },
+                            { ai: "Pretilachlor 50% EC", dose: "১.৫-২ লিটার/হেক্টর" },
+                            { ai: "Bispyribac-sodium 10% SC", dose: "২৫০-৩০০ মিলি/হেক্টর" },
+                            { ai: "Penoxsulam 2.67% SC", dose: "৩৫০-৪৫০ মিলি/হেক্টর" },
+                            { ai: "Cyhalofop-butyl 10% EC", dose: "১ লিটার/হেক্টর" },
+                            { ai: "Fenoxaprop-p-ethyl 9.3% EC", dose: "১ লিটার/হেক্টর" },
+                            { ai: "Glyphosate 41% SL", dose: "২-৩ লিটার/হেক্টর (নন-ক্রপ)" },
+                            { ai: "Paraquat 24% SL", dose: "২-৩ লিটার/হেক্টর (নন-ক্রপ)" },
+                          ].map((item, idx) => (
+                            <div
+                              key={idx}
+                              style={{
+                                display: "flex",
+                                justifyContent: "space-between",
+                                padding: "3px 0",
+                                borderBottom: `1px solid ${C.border}`,
+                              }}
+                            >
+                              <span style={{ fontWeight: 600 }}>{item.ai}</span>
+                              <span style={{ color: C.textMuted }}>{item.dose}</span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div
+                      style={{
+                        padding: 10,
+                        background: C.bgWarning,
+                        borderRadius: 8,
+                        border: `1px solid ${C.borderWarning}`,
+                        fontSize: 11,
+                        color: C.textWarning,
+                      }}
+                    >
+                      ⚠️ ডোজ পণ্যের ফর্মুলেশন (EC, WP, SC, WG, SL) অনুযায়ী পরিবর্তিত হয়। সর্বদা পণ্যের লেবেল অনুযায়ী
+                      ডোজ মাপুন। পানি খুব বেশি/কম দিলে কাজ করবে না।
+                    </div>
+                  </div>
+                )}
+
+                {resistanceSubTab === "ppe" && (
+                  <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+                    <div style={{ fontSize: 12, color: C.textMuted, lineHeight: 1.6 }}>
+                      <strong>PPE (Personal Protective Equipment) =</strong> বালাইনাশক স্প্রে করার সময় বিশিষ্ট পরিধান।
+                      WHO বিষাক্ততা শ্রেণি (Class Ia, Ib, II, III, U) অনুযায়ী পíesি ভিন্ন।
+                    </div>
+
+                    {/* PPE by toxicity class */}
+                    <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+                      {[
+                        {
+                          class: "Ia",
+                          data: {
+                            label: "অতি বিপজ্জনক (রেড ব্যান্ড)",
+                            color: "#dc2626",
+                            required: [
+                              "বাতাস-শুদ্ধকারী মাস্ক (Respirator)",
+                              "রাসায়ন-প্রতিরোধী দস্তানা (Nitrile/Neoprene)",
+                              "পুরো বাঁহের কভারঅল/এপ্রন",
+                              "চোখের সুরক্ষা (Goggles/Face shield)",
+                              "রাবার বুট",
+                              "টুপি",
+                            ],
+                          },
+                        },
+                        {
+                          class: "Ib",
+                          data: {
+                            label: "অত্যন্ত বিপজ্জনক (রেড ব্যান্ড)",
+                            color: "#dc2626",
+                            required: [
+                              "বাতাস-শুদ্ধকারী মাস্ক",
+                              "রাসায়ন-প্রতিরোধী দস্তানা",
+                              "পুরো বাঁহের কভারঅল/এপ্রন",
+                              "চোখের সুরক্ষা",
+                              "রাবার বুট",
+                            ],
+                          },
+                        },
+                        {
+                          class: "II",
+                          data: {
+                            label: "মাঝারি বিপজ্জনক (য়েলো ব্যান্ড)",
+                            color: "#d97706",
+                            required: ["N95 মাস্ক", "Nitrile দস্তানা", "পুরো বাঁহের পোশাক", "Goggles", "বুট"],
+                          },
+                        },
+                        {
+                          class: "III",
+                          data: {
+                            label: "সামান্য বিপজ্জনক (ব্লু ব্যান্ড)",
+                            color: "#2563eb",
+                            required: ["সার্জিক্যাল/N95 মাস্ক", "দস্তানা", "পুরো বাঁহের পোশাক", "চোখের সুরক্ষা"],
+                          },
+                        },
+                        {
+                          class: "U",
+                          data: {
+                            label: "কম বিপজ্জনক/জৈব (গ্রিন ব্যান্ড)",
+                            color: "#16a34a",
+                            required: ["দস্তানা", "পুরো বাঁহের পোশাক"],
+                          },
+                        },
+                      ].map((item, idx) => (
+                        <div
+                          key={idx}
+                          style={{
+                            background: C.bgMuted,
+                            padding: 12,
+                            borderRadius: 10,
+                            border: `1px solid ${C.border}`,
+                          }}
+                        >
+                          <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 8 }}>
+                            <span
+                              style={{
+                                width: 24,
+                                height: 24,
+                                borderRadius: 6,
+                                background: item.data.color,
+                                display: "flex",
+                                alignItems: "center",
+                                justifyContent: "center",
+                                color: "#fff",
+                                fontWeight: 800,
+                                fontSize: 11,
+                              }}
+                            >
+                              {item.class}
+                            </span>
+                            <span style={{ fontWeight: 800, fontSize: 13, color: C.text }}>{item.data.label}</span>
+                          </div>
+                          <div style={{ fontSize: 11, display: "flex", flexDirection: "column", gap: 3 }}>
+                            {item.data.required.map((ppe, pidx) => (
+                              <div key={pidx} style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                                <span style={{ color: item.data.color }}>✓</span>
+                                <span>{ppe}</span>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      ))}
+
+                      {/* Common active ingredients toxicity class lookup */}
+                      <div
+                        style={{
+                          background: C.bgMuted,
+                          padding: 12,
+                          borderRadius: 10,
+                          border: `1px solid ${C.border}`,
+                        }}
+                      >
+                        <div style={{ fontSize: 12, fontWeight: 800, color: C.primaryDark, marginBottom: 8 }}>
+                          🔍 সাধারণ উপাদানগুলির বিষাক্ততা শ্রেণি
+                        </div>
+                        <div
+                          style={{
+                            display: "grid",
+                            gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
+                            gap: 6,
+                          }}
+                        >
+                          {[
+                            { ai: "Monocrotophos", cls: "Ia" },
+                            { ai: "Carbofuran", cls: "Ia" },
+                            { ai: "Chlorpyrifos", cls: "Ib" },
+                            { ai: "Fipronil", cls: "Ib" },
+                            { ai: "Profenofos", cls: "Ib" },
+                            { ai: "Ethion", cls: "Ib" },
+                            { ai: "Imidacloprid", cls: "II" },
+                            { ai: "Thiamethoxam", cls: "II" },
+                            { ai: "Cypermethrin", cls: "II" },
+                            { ai: "Lambda-cyhalothrin", cls: "II" },
+                            { ai: "Chlorantraniliprole", cls: "II" },
+                            { ai: "Emamectin benzoate", cls: "II" },
+                            { ai: "Carbendazim", cls: "II" },
+                            { ai: "Mancozeb", cls: "II" },
+                            { ai: "Tebuconazole", cls: "II" },
+                            { ai: "Azoxystrobin", cls: "II" },
+                            { ai: "Trichoderma", cls: "Bio" },
+                            { ai: "Bacillus thuringiensis", cls: "Bio" },
+                            { ai: "Neem oil", cls: "U" },
+                          ].map((item, idx) => {
+                            const clsData = {
+                              Ia: { color: "#dc2626", label: "Ia" },
+                              Ib: { color: "#dc2626", label: "Ib" },
+                              II: { color: "#d97706", label: "II" },
+                              III: { color: "#2563eb", label: "III" },
+                              U: { color: "#16a34a", label: "U" },
+                              Bio: { color: "#16a34a", label: "Bio" },
+                            }[item.cls] || { color: "#d97706", label: "II" };
+                            return (
+                              <div
+                                key={idx}
+                                style={{
+                                  display: "flex",
+                                  alignItems: "center",
+                                  justifyContent: "space-between",
+                                  fontSize: 11,
+                                  padding: "4px 8",
+                                  background: C.bgCard,
+                                  borderRadius: 8,
+                                }}
+                              >
+                                <span style={{ fontWeight: 600 }}>{item.ai}</span>
+                                <span
+                                  style={{
+                                    padding: "2px 8px",
+                                    borderRadius: 999,
+                                    background: clsData.color + "20",
+                                    color: clsData.color,
+                                    fontWeight: 700,
+                                    fontSize: 10,
+                                  }}
+                                >
+                                  {clsData.label}
+                                </span>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div
+                      style={{
+                        padding: 10,
+                        background: C.bgSuccess,
+                        borderRadius: 8,
+                        border: `1px solid ${C.borderSuccess}`,
+                        fontSize: 11,
+                        color: C.textSuccess,
+                      }}
+                    >
+                      ✅ স্প্রে করার আগে: পোশাক পরিন 소리가, পানীয় খাবার দূরে রাখুন, বাতাসের ব pontoon côtés সিদ্ধান্ত
+                      নিন। স্প্রে শেষে: হাত-মুখ ভালো করে ধুয়ুন, কাপড় বদলান।
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
           )}
@@ -3051,6 +3845,51 @@ export default function UnifiedLearnResourceHub({
           {/* Sub-View: Reading Docs */}
           {mediaSection === "read" && (
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))", gap: 14 }}>
+              {/* Live e-book — the Bangla Plantwise Diagnostic Field Guide PWA.
+                  Read offline, listen with TTS, and open the field tools. */}
+              <a
+                href={DIAGNOSTIC_FIELD_GUIDE.url}
+                target="_blank"
+                rel="noreferrer"
+                style={{
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: 10,
+                  background: `linear-gradient(135deg,${C.primaryXDark},${C.primary})`,
+                  borderRadius: 18,
+                  padding: 16,
+                  color: "#fff",
+                  textDecoration: "none",
+                  boxShadow: C.shadow,
+                }}
+              >
+                <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                  <span style={{ fontSize: 24 }}>{DIAGNOSTIC_FIELD_GUIDE.icon}</span>
+                  <div style={{ fontWeight: 800, fontSize: 14 }}>{DIAGNOSTIC_FIELD_GUIDE.titleBn}</div>
+                </div>
+                <div style={{ fontSize: 11.5, opacity: 0.88, lineHeight: 1.5 }}>
+                  {DIAGNOSTIC_FIELD_GUIDE.subtitleBn}
+                </div>
+                <div style={{ fontSize: 10.5, opacity: 0.75, lineHeight: 1.5 }}>
+                  {DIAGNOSTIC_FIELD_GUIDE.stats}
+                  <br />
+                  অফলাইনে পড়া ও শোনা যায় · {DIAGNOSTIC_FIELD_GUIDE.license}
+                </div>
+                <div
+                  style={{
+                    marginTop: "auto",
+                    padding: "8px 14px",
+                    borderRadius: 10,
+                    background: "rgba(255,255,255,0.18)",
+                    border: "1px solid rgba(255,255,255,0.3)",
+                    fontSize: 12,
+                    fontWeight: 700,
+                    textAlign: "center",
+                  }}
+                >
+                  ↗ ই-বুক খুলুন
+                </div>
+              </a>
               {LIBRARY_MEDIA_DATA.readings.map((item) => (
                 <div key={item.id} style={{ display: "flex", flexDirection: "column", gap: 10 }}>
                   <MediaFrame title={item.title} src={toDrivePreviewUrl(item.id)} height={480} C={C} />

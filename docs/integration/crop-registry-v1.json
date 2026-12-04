@@ -87,6 +87,7 @@
       "cropIds": [
         "capsicum_bell"
       ]
+      "cropIds": []
     },
     {
       "id": "bangladesh_spices",
@@ -316,6 +317,7 @@
     }
   ],
   "modelCoverageNote": "Crop identity is not model eligibility. See model-coverage-v1.json. PlantVillage's Pepper__bell labels map only to capsicum_bell. Generic pepper, chilli, black pepper, ornamental pepper and brinjal must not be routed to that model. The ViT model remains unverified until the exact 13 output labels and model artifact are inspected.",
+  "modelCoverageNote": "Crop identity is not model eligibility. PlantVillage coverage is limited to potato and tomato in this Bangladesh-focused application. The ViT model remains unverified until the exact 13 output labels and model artifact are inspected.",
   "reviewNotes": [
     "This is a 21-crop starter list taken only from hard-coded examples in the attached app, not the dynamically generated Gemini responses and not a complete Bangladesh crop inventory.",
     "The attached app contains no crop-specific Bangla names or bilingual alias table; add Bangla labels only after a separately reviewed authoritative mapping is supplied.",

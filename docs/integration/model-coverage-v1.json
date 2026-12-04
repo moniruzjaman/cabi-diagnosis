@@ -121,6 +121,7 @@
     "Resolve aliases to canonical crop IDs before selecting a model.",
     "Select a model only when the canonical crop ID is listed in validatedCropIds and a matching class map exists.",
     "Never route generic pepper, chilli, ornamental pepper, black pepper or brinjal to PlantVillage bell-pepper classes.",
+    "PlantVillage source classes outside potato and tomato are unsupported and must never be surfaced as diagnoses.",
     "Do not treat a model confidence score as calibrated field confidence.",
     "If no validated engine exists, return an explicit unsupported/not-available state and continue with non-ML diagnostic workflow."
   ]

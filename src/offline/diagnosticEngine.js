@@ -11,6 +11,7 @@ import {
   CROP_DISEASES,
 } from "../data/cropDiseases.js";
 import { formatChemicalAdviceWithMoA } from "../data/moaDatabase.js";
+import { cropKeyForVisionEntry } from "./vitIntegration.js";
 
 /**
  * Splits a raw symptom field into individual symptom phrases.
@@ -730,8 +731,10 @@ function diagnoseOffline(inputData) {
   let visionCandidate = null;
   let visionAgreement = 0;
   if (vision && (vision.disease || vision.diseaseBn)) {
-    const visionCropKey = resolveCropKey(vision.crop) || cropKey;
-    if (cropKey && visionCropKey === cropKey) {
+    // Resolve the vision crop through the same canonical identity guard used
+    // by the ViT integration path before applying any disease boost.
+    const visionCropKey = cropKeyForVisionEntry(vision);
+    if (cropKey && visionCropKey && visionCropKey === cropKey) {
       const visionConf = Math.min(Math.max(Number(vision.confidence) || 0, 0), 0.97);
       const visionTokensEn = new Set(tokenizeSymptomText(normalizeSymptomText(String(vision.disease || ""))));
       const visionTokensBn = new Set(
