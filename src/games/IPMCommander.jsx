@@ -970,6 +970,7 @@ export default function IPMCommander() {
   const _allPlaced = slots.every((s) => s !== null);
 
   return (
+    <div style={{ minHeight: "100vh", background: C.bg, fontFamily: "'Noto Sans Bengali', 'Inter', sans-serif", paddingBottom: 40, animation: "fadeInUp 0.4s ease" }}>
     <div
       style={{
         minHeight: "100vh",
