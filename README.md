@@ -58,19 +58,17 @@ The app is production-hardened with zero-trust API security, HMAC request signin
 - **External Apps Hub** — Quick links to Krishi AI, GAP Brinjal, CIRDAP GreenLoop
 - **Diagnosis History** — Saved past reports with crop, district, and date tracking
 
-### Pesticide Database (বালাইনাশক tab)
-- **AgriChem Guide & Pest Control Database** embedded as its own tab: DAE/PTAC-registered products, MoA rotation planner, dosage calculator, PPE checklists and regulatory alerts.
-- **Always up to date with upstream** — the data is synced from the source of truth repo [`moniruzjaman/AgriChem-Guide-Pest-Control-Database`](https://github.com/moniruzjaman/AgriChem-Guide-Pest-Control-Database):
-  - `npm run sync:agrichem` clones/fetches upstream into `.agrichem-upstream/` (a plain clone, not a submodule), copies the datasets/types/utils into `src/agrichem/`, regenerates the curated enrichment file, and records the upstream commit SHA in `src/agrichem/data/upstreamMeta.js`.
-  - `npm run check:agrichem` exits non-zero if the embedded database is stale (used by CI).
-  - GitHub Action `.github/workflows/sync-agrichem.yml` runs weekly, verifies the build with the synced data, and opens a PR when upstream changes.
-  - The tab footer shows a "DB synced" badge with the sync date + upstream commit so provenance is always visible.
+### PesticideNext (বালাইনাশক tab)
+- The CABI **নিরাপদ বালাইনাশক** destination opens the standalone [PesticideNext application](https://pesticide.krishiai.live/) inside a responsive portal.
+- A persistent **"CABI Diagnosis-এ ফিরুন"** control returns users to the CABI home screen; an **"নতুন ট্যাবে খুলুন"** fallback is available if the external host disallows iframe embedding.
+- PesticideNext remains the source of truth for its product catalogue, MoA rotation, dosage, safety and regulatory workflows. CABI keeps its own diagnosis/IPM recommendations and does not duplicate the external app's database.
 
 ### Engagement Features
 - **Award Crests** — Achievement badges for completing each diagnostic game
 - **Social Sharing** — Share diagnoses via Facebook, LinkedIn, and more
 - **Visitor Analytics** — Usage tracking for improvement insights
 - **Feedback System** — User feedback collection with email notification via MailChannels
+- **Offline-First Case Sync** — crop-health case metadata syncs to the Turso `crop_health_cases` table when online; photos and precise GPS coordinates never leave the device (client + server whitelists)
 
 ---
 
@@ -244,8 +242,6 @@ All sensitive operations are server-side. The frontend has **zero secret env var
 | `OPENROUTER_API_KEY` | Yes* | OpenRouter AI provider |
 | `TURSO_DATABASE_URL` | Recommended | Turso SQLite database URL (enables analytics) |
 | `TURSO_AUTH_TOKEN` | Recommended | Turso auth token |
-| `SUPABASE_URL` | Recommended for sign-in | Supabase project URL for authoritative user profiles |
-| `SUPABASE_SERVICE_ROLE_KEY` | Recommended for sign-in | Server-only Supabase key used by `/api/auth/*` |
 
 \* At least one AI provider key is required for diagnosis to work.
 
@@ -276,15 +272,15 @@ Tables are auto-created on first API call — no manual migrations needed.
 
 ### Backend data boundary
 
-Supabase is the authoritative store for authenticated user identity/profile rows
-(`public.app_users`). Only the server-side service-role key may write these rows;
-the key is never exposed to the browser. Turso remains the application-data store
-for diagnoses, analytics, market prices, outbreak reports, feedback, presence and
-the operational intelligence tables. If Supabase is temporarily unavailable,
-authentication falls back to Turso so users are not locked out; sessions retain
-the stable Google subject and automatically resolve back to Supabase when it
-recovers. Crop photos are transient inference inputs and are not stored in either
-database.
+Turso is the authoritative store for authenticated user identity/profile rows
+(`users` table) and all application data: diagnoses, analytics, market prices,
+outbreak reports, feedback, presence, and operational intelligence tables.
+The Google Sign-In flow verifies the Google ID token server-side, upserts the
+user profile to Turso, and issues a session JWT in an httpOnly cookie. Crop
+photos are transient inference inputs and are not stored in the database.
+and all application data. Google Identity Services verifies the browser sign-in,
+and the verified Google subject (`sub`) is stored as the stable account key in
+Turso. Crop photos are transient inference inputs and are not stored.
 
 ---
 

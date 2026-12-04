@@ -99,12 +99,14 @@ MONITOR/EVALUATE → case manager, LEARN → learning hub.
 
 ## Backend data boundary
 
-Supabase is the authoritative store for authenticated user identity/profile rows
-in `public.app_users`. The server uses only `SUPABASE_SERVICE_ROLE_KEY` for these
-writes; browser clients never receive that key. Turso remains the application-data
-store for diagnoses, analytics, market prices, outbreak reports, feedback,
-presence and shared crop-health intelligence. Authentication keeps the stable
-Google subject in the signed session so a temporary Supabase outage can fail over
-to Turso without losing the user's identity, then resolve back to Supabase after
-recovery. Crop photos remain transient inference inputs and are not persisted in
-either database.
+Turso is the authoritative store for authenticated user identity/profile rows
+in the `users` table and all application data: diagnoses, analytics, market
+prices, outbreak reports, feedback, presence, and shared crop-health intelligence.
+The Google Sign-In flow verifies the Google ID token server-side, upserts the
+user profile to Turso, and issues a session JWT in an httpOnly cookie. Crop
+photos remain transient inference inputs and are not persisted in the database.
+Turso is the authoritative store for authenticated user identity/profile rows and
+all application data. Google Identity Services verifies the browser sign-in, and
+the verified Google subject (`sub`) is stored as the stable account key in Turso.
+No separate Supabase project or preview branch is required for authentication.
+Crop photos remain transient inference inputs and are not persisted.

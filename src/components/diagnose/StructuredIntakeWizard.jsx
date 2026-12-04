@@ -29,144 +29,29 @@
 // ============================================================
 
 import { useState, useRef, useEffect } from "react";
-import { getDiseasesByCrop } from "../../intelligence/diseaseEngine.js";
-import { mergeDiagnoses } from "../../intelligence/diagnosisMerger.js";
 import { createCase } from "../../data/cropHealthCases.js";
+import { resolveCanonicalCrop } from "../../data/canonicalCrops.js";
 import { Button, Badge, EmptyState, ActionBlock } from "../ui/index.js";
-
-// Crops offered in Step 1. ids match diseaseEngine.js cropIds.
-const CROPS = [
-  { id: "rice", bn: "ধান", emoji: "🌾" },
-  { id: "potato", bn: "আলু", emoji: "🥔" },
-  { id: "tomato", bn: "টমেটো", emoji: "🍅" },
-  { id: "brinjal", bn: "বেগুন", emoji: "🍆" },
-  { id: "chili", bn: "মরিচ", emoji: "🌶️" },
-  { id: "mustard", bn: "সরিষা", emoji: "🌼" },
-  { id: "jute", bn: "পাট", emoji: "🌿" },
-  { id: "wheat", bn: "গম", emoji: "🌾" },
-  { id: "onion", bn: "পেঁয়াজ", emoji: "🧅" },
-  { id: "maize", bn: "ভুট্টা", emoji: "🌽" },
-];
-
-// Step 2 — affected plant part.
-const PARTS = [
-  { id: "leaf", bn: "পাতা" },
-  { id: "stem", bn: "কাণ্ড" },
-  { id: "fruit", bn: "ফল" },
-  { id: "root", bn: "মূল" },
-  { id: "whole", bn: "পুরো গাছ" },
-];
-
-// Step 3 — 8-way symptom taxonomy. Keywords match against diseaseEngine
-// symptomsBn/symptoms text. Authored for Bangla symptom phrasing.
-const SYMPTOM_TYPES = [
-  { id: "discolor", bn: "বিবর্ণতা", keys: ["হলুদ", "বিবর্ণ", "পোড়া", "সাদা", "কমলা", "লাল-বাদামি", "পাতা হলুদ"] },
-  {
-    id: "spots",
-    bn: "দাগ",
-    keys: ["দাগ", "গোলাকার", "মাকু", "বেগুনি", "কালো দাগ", "পাউডার", "গুঁড়া", "মরিচা", "মরচে"],
-  },
-  { id: "rot", bn: "পচন", keys: ["পচা", "পচে", "পচন", "ঘাড়", "শিথ", "গোড়া পচে", "কাণ্ড পচা", "স্টেম এন্ড"] },
-  {
-    id: "wilt",
-    bn: "কুঁচকানো",
-    keys: ["কুঁচক", "কুঁকড়ি", "বাঁকিয়ে", "নেতিয়ে", "শুকিয়ে", "ঝরে", "মরছে", "শুকিয়ে যাওয়া"],
-  },
-  { id: "deform", bn: "বিকৃতি", keys: ["বিকৃত", "মোজেইক", "মালফরমেশন", "ঘন", "গুচ্ছ", "বাঁকিয়ে যাচ্ছে"] },
-  { id: "pest_damage", bn: "পোকার ক্ষতি", keys: ["পোকা", "ছিদ্র", "পাতাফড়িং", "বোরার", "মাকড়", "ছিদ্রকারী"] },
-  { id: "growth", bn: "বৃদ্ধি সমস্যা", keys: ["বামন", "ছোট", "ফল ধারণ", "শীষ চিটা", "দানা ছোট", "ফল ছোট", "ছোট হয়ে"] },
-  { id: "not_sure", bn: "নিশ্চিত নই", keys: [] },
-];
-
-// Part → keyword hints for part-aware scoring.
-const PART_KEYS = {
-  leaf: ["পাতা", "পাতায়", "পাতার"],
-  stem: ["কাণ্ড", "কান্ড", "গোড়া", "শিথ", "ঘাড়", "ডগা", "আগা", "কাণ্ডের"],
-  fruit: ["ফল", "শীষ", "দানা", "ফলে", "ফুল"],
-  root: ["শিকড়", "মূল", "শেকড়"],
-  whole: ["গাছ", "পুরো"],
-};
-
-const STEPS = ["ফসল", "অংশ", "লক্ষণ", "ছবি", "ফলাফল"];
-const STEP_ICONS = ["🌾", "🍃", "🔎", "📷", "✅"];
-// Which steps block "পরবর্তী" until a selection is made.
-const STEP_REQUIRED = [true, true, true, false, false];
-const STEP_HELP = [
-  "কোন ফসলে সমস্যা হচ্ছে?",
-  "গাছের কোন অংশে আগে লক্ষ করেছেন?",
-  "সবচেয়ে কাছাকাছি লক্ষণটি বেছে নিন।",
-  "ছবি দিলে মিলিয়ে দেখা আরও সহজ হবে।",
-  "সম্ভাব্য কারণ ও পরের পদক্ষেপ দেখুন।",
-];
-// One-sentence "why this matters" per step (plan §7.2).
-const STEP_WHY = [
-  "ফসল জানা থাকলে শুধু সেই ফসলের রোগের তালিকা মিলানো হয় — ভুল ধরার সম্ভাবনা কমে।",
-  "একই রোগ পাতা ও শিকড়ে ভিন্নভাবে দেখা যায়; অংশ জানলে মিল বেশি নির্ভুল হয়।",
-  "লক্ষণের ধরনই নির্ণয়ের মূল সূত্র — এটি সঠিক হলে ফলাফল বেশি আস্থার যোগ্য হয়।",
-  "ছবি বাধ্যতামূলক নয়; দিলে মাঠ যাচাইয়ে তুলনা সহজ হয়। ছবি ব্রাউজারেই থাকে।",
-  "এটি প্রাথমিক পরামর্শ — মাঠে মিলিয়ে নিশ্চিত করে তবেই ব্যবস্থা নিন।",
-];
-// Inline validation messages (plan §7.2).
-const STEP_ERROR_BN = {
-  1: "অনুগ্রহ করে ফসল নির্বাচন করুন।",
-  2: "ক্ষতিগ্রস্ত অংশটি নির্বাচন করুন।",
-  3: "লক্ষণের ধরন নির্বাচন করুন।",
-};
-
-/**
- * Score a candidate disease against the selected symptom type + part.
- * Returns confidence 40..85. This is a symptom-rules heuristic, NOT a
- * calibrated model — see modelLimitations in the merger output.
- */
-function scoreDisease(disease, symptomTypeId, partId) {
-  const st = SYMPTOM_TYPES.find((s) => s.id === symptomTypeId);
-  const pool = [...(disease.symptomsBn || []), ...(disease.symptoms || [])];
-  const text = pool.join(" ");
-
-  // not_sure → flat low confidence for all candidates.
-  if (!st || st.keys.length === 0) return 40;
-
-  let typeHits = 0;
-  for (const k of st.keys) if (text.includes(k)) typeHits += 1;
-  let partHits = 0;
-  const pk = PART_KEYS[partId] || [];
-  for (const k of pk) if (text.includes(k)) partHits += 1;
-
-  const conf = 40 + typeHits * 12 + partHits * 6;
-  return Math.max(40, Math.min(85, conf));
-}
-
-/**
- * Build a ranked diagnosis from the structured inputs, then merge via
- * the Phase 5 diagnosisMerger (single symptom_wizard source → the merger
- * still dedups + assigns agreement + modelLimitations).
- */
-function diagnose({ cropId, partId, symptomTypeId }) {
-  const candidates = getDiseasesByCrop(cropId);
-  const matches = candidates
-    .map((d) => {
-      const confidence = scoreDisease(d, symptomTypeId, partId);
-      return {
-        diseaseId: d.id,
-        confidence,
-        evidence: [
-          `${d.nameBn} — ${SYMPTOM_TYPES.find((s) => s.id === symptomTypeId)?.bn || "লক্ষণ"}`,
-          `ক্ষতিগ্রস্ত অংশ: ${PARTS.find((p) => p.id === partId)?.bn || ""}`,
-        ],
-      };
-    })
-    .sort((a, b) => b.confidence - a.confidence);
-
-  const merged = mergeDiagnoses([{ source: "symptom_wizard", matches }]);
-  // Attach the full disease objects to each result for the UI.
-  const byId = new Map(candidates.map((d) => [d.id, d]));
-  const top = merged.topDisease ? byId.get(merged.topDisease.diseaseId) : null;
-  const alternatives = merged.alternatives
-    .map((a) => byId.get(a.diseaseId))
-    .filter(Boolean)
-    .slice(0, 2);
-  return { merged, top, alternatives, candidatesCount: candidates.length };
-}
+import {
+  CROPS,
+  PARTS,
+  SYMPTOM_TYPES,
+  STEPS,
+  STEP_ICONS,
+  STEP_REQUIRED,
+  STEP_HELP,
+  STEP_WHY,
+  STEP_ERROR_BN,
+  OBSERVATION_DISTRIBUTIONS,
+  OBSERVATION_ENVIRONMENTS,
+  OBSERVATION_ONSETS,
+  OBSERVATION_LEAF_AGES,
+  nextNav,
+  backNav,
+  completeAnalysis,
+  diagnose,
+} from "./wizardLogic.js";
+import CauseGroupTriagePanel from "./CauseGroupTriagePanel.jsx";
 
 /**
  * @param {Object} props
@@ -178,6 +63,15 @@ export default function StructuredIntakeWizard({ C, onCaseCreated }) {
   const [cropId, setCropId] = useState(null);
   const [partId, setPartId] = useState(null);
   const [symptomTypeId, setSymptomTypeId] = useState(null);
+  // Step 4 — field observation (optional). These four observations feed the
+  // cause-group triage layer: they separate pest / fungal / bacterial /
+  // viral / nutrition / water / weather far better than a symptom alone.
+  const [observation, setObservation] = useState({
+    distribution: null,
+    environment: null,
+    onset: null,
+    leafAge: null,
+  });
   const [photoName, setPhotoName] = useState("");
   const [savedCaseId, setSavedCaseId] = useState(null);
   const [result, setResult] = useState(null);
@@ -204,43 +98,43 @@ export default function StructuredIntakeWizard({ C, onCaseCreated }) {
     accent: theme.accent || "#F0B90B",
   };
 
-  const canNext = () => {
-    if (step === 1) return !!cropId;
-    if (step === 2) return !!partId;
-    if (step === 3) return !!symptomTypeId;
-    if (step === 4) return true; // photo optional
-    return false;
-  };
-
   const next = () => {
-    if (step < 5 && !canNext()) {
-      // Inline validation instead of a silently disabled button.
-      setShowError(true);
-      return;
-    }
-    setShowError(false);
-    if (step === 4) {
+    const s = nextNav({ step, cropId, partId, symptomTypeId, showError });
+    if (s.pendingAnalysis) {
       // Meaningful loading state (plan §7.2): the rule-based match runs
       // fully offline; the short delay communicates what is happening.
+      setShowError(false);
       setAnalyzing(true);
       analyzeTimer.current = setTimeout(() => {
-        setResult(diagnose({ cropId, partId, symptomTypeId }));
+        setResult(diagnose({ cropId, partId, symptomTypeId, observation }));
         setAnalyzing(false);
-        setStep(5);
+        // Land on the result step via the shared pure helper so the
+        // component can never drift from wizardLogic's step model.
+        setStep(completeAnalysis({ step, cropId, partId, symptomTypeId, observation }).step);
       }, 650);
       return;
     }
-    if (step < 5) setStep(step + 1);
+    setShowError(s.showError);
+    if (s.step !== step) setStep(s.step);
   };
   const back = () => {
-    setShowError(false);
-    if (step > 1) setStep(step - 1);
+    const s = backNav({ step, showError });
+    setShowError(s.showError);
+    if (s.step !== step) setStep(s.step);
   };
 
   const saveCase = () => {
     if (!result || !result.top) return;
     const top = result.top;
     const cropBn = CROPS.find((c) => c.id === cropId)?.bn || cropId;
+    // A2 identity chain — resolve the selected crop to its canonical id once
+    // at save time so the persisted case carries a stable identity (not only
+    // a display string). Additive/optional: resolution failure never blocks
+    // the save; the case simply stores null and existing fields are untouched.
+    const canonical = resolveCanonicalCrop(cropBn);
+    const canonicalCropId = canonical.ok ? canonical.cropId : null;
+    const cropSeason = canonical.ok ? canonical.season || null : null;
+    const cropVariant = canonical.ok ? canonical.variant || null : null;
     const { case: created } = createCase({
       crop: cropBn,
       diagnosisEvidence: {
@@ -255,9 +149,18 @@ export default function StructuredIntakeWizard({ C, onCaseCreated }) {
         keySymptoms: [
           SYMPTOM_TYPES.find((s) => s.id === symptomTypeId)?.bn,
           PARTS.find((p) => p.id === partId)?.bn,
+          // Cause-group triage — the upstream "what KIND of cause?" screen.
+          result.triage?.top?.nameBn,
+          OBSERVATION_DISTRIBUTIONS.find((d) => d.id === observation.distribution)?.labelBn,
+          OBSERVATION_ENVIRONMENTS.find((e) => e.id === observation.environment)?.labelBn,
+          OBSERVATION_ONSETS.find((o) => o.id === observation.onset)?.labelBn,
         ].filter(Boolean),
         // Phase 5 merger field — read by copilotContext.buildCaseContext.
         topDisease: top.id,
+        // A2 identity chain — stable canonical crop id (+ season/variant).
+        canonicalCropId,
+        cropSeason,
+        cropVariant,
       },
     });
     setSavedCaseId(created?.id || null);
@@ -269,6 +172,7 @@ export default function StructuredIntakeWizard({ C, onCaseCreated }) {
     setCropId(null);
     setPartId(null);
     setSymptomTypeId(null);
+    setObservation({ distribution: null, environment: null, onset: null, leafAge: null });
     setPhotoName("");
     setSavedCaseId(null);
     setResult(null);
@@ -320,13 +224,18 @@ export default function StructuredIntakeWizard({ C, onCaseCreated }) {
       <span>{value}</span>
     </span>
   );
+  const observationChip = (label, value) => (value ? previewChip(label, value) : null);
   const previewRow =
-    step === 4 || step === 5
+    step === 5 || step === 6
       ? [
           previewChip("ফসল", CROPS.find((c) => c.id === cropId)?.bn || "—"),
           previewChip("অংশ", PARTS.find((p) => p.id === partId)?.bn || "—"),
           previewChip("লক্ষণ", SYMPTOM_TYPES.find((s) => s.id === symptomTypeId)?.bn || "—"),
-        ]
+          observationChip("বিস্তার", OBSERVATION_DISTRIBUTIONS.find((d) => d.id === observation.distribution)?.labelBn),
+          observationChip("পরিবেশ", OBSERVATION_ENVIRONMENTS.find((e) => e.id === observation.environment)?.labelBn),
+          observationChip("সময়", OBSERVATION_ONSETS.find((o) => o.id === observation.onset)?.labelBn),
+          observationChip("পাতার বয়স", OBSERVATION_LEAF_AGES.find((l) => l.id === observation.leafAge)?.bn),
+        ].filter(Boolean)
       : null;
 
   return (
@@ -340,7 +249,7 @@ export default function StructuredIntakeWizard({ C, onCaseCreated }) {
         }}
       >
         <div style={{ fontWeight: 800, fontSize: 17 }}>🩺 কাঠামোগত রোগ নির্ণয়</div>
-        <div style={{ fontSize: 11, opacity: 0.9, marginTop: 2 }}>একবারে একটি প্রশ্ন — ৫ ধাপে সহজে এগোন</div>
+        <div style={{ fontSize: 11, opacity: 0.9, marginTop: 2 }}>একবারে একটি প্রশ্ন — ৬ ধাপে সহজে এগোন</div>
         {/* Progress bar */}
         <div style={{ display: "flex", gap: 4, marginTop: 10 }}>
           {STEPS.map((s, i) => {
@@ -374,7 +283,7 @@ export default function StructuredIntakeWizard({ C, onCaseCreated }) {
           })}
         </div>
         <div style={{ fontSize: 10, opacity: 0.85, marginTop: 4 }}>
-          {STEP_HELP[step - 1]} · ধাপ {step}/৫
+          {STEP_HELP[step - 1]} · ধাপ {step}/৬
         </div>
       </div>
 
@@ -443,10 +352,53 @@ export default function StructuredIntakeWizard({ C, onCaseCreated }) {
           </div>
         )}
 
-        {/* STEP 4 — photo (optional) + preview before submission */}
+        {/* STEP 4 — field observation (optional) → cause-group triage */}
         {step === 4 && (
           <div>
-            <StepHeader T={T} title="৪. ছবি (ঐচ্ছিক)" required={STEP_REQUIRED[3]} why={STEP_WHY[3]} />
+            <StepHeader T={T} title="৪. মাঠ পর্যবেক্ষণ (ঐচ্ছিক)" required={STEP_REQUIRED[3]} why={STEP_WHY[3]} />
+            <div style={{ fontSize: 11.5, color: T.textMuted, lineHeight: 1.6, marginBottom: 12 }}>
+              এই পর্যবেক্ষণগুলো কারণগোষ্ঠী (পোকা / ছত্রাক / ব্যাকটেরিয়া / ভাইরাস / পুষ্টি / পানি / আবহাওয়া) আলাদা করতে
+              সবচেয়ে বেশি কাজে লাগে। না জানলেও সমস্যা নেই — ছাড়িয়ে যেতে পারেন।
+            </div>
+            <ObservationGroup
+              T={T}
+              icon="📍"
+              label="জমিতে কীভাবে ছড়িয়েছে?"
+              options={OBSERVATION_DISTRIBUTIONS}
+              value={observation.distribution}
+              onChange={(v) => setObservation((o) => ({ ...o, distribution: v }))}
+            />
+            <ObservationGroup
+              T={T}
+              icon="🌧️"
+              label="পরিবেশ কেমন ছিল?"
+              options={OBSERVATION_ENVIRONMENTS}
+              value={observation.environment}
+              onChange={(v) => setObservation((o) => ({ ...o, environment: v }))}
+            />
+            <ObservationGroup
+              T={T}
+              icon="⏱️"
+              label="সমস্যা কখন শুরু হয়েছে?"
+              options={OBSERVATION_ONSETS}
+              value={observation.onset}
+              onChange={(v) => setObservation((o) => ({ ...o, onset: v }))}
+            />
+            <ObservationGroup
+              T={T}
+              icon="🌱"
+              label="কোন পাতায় বেশি দেখা যাচ্ছে?"
+              options={OBSERVATION_LEAF_AGES}
+              value={observation.leafAge}
+              onChange={(v) => setObservation((o) => ({ ...o, leafAge: v }))}
+            />
+          </div>
+        )}
+
+        {/* STEP 5 — photo (optional) + preview before submission */}
+        {step === 5 && (
+          <div>
+            <StepHeader T={T} title="৫. ছবি (ঐচ্ছিক)" required={STEP_REQUIRED[4]} why={STEP_WHY[4]} />
             <input
               type="file"
               accept="image/*"
@@ -493,10 +445,10 @@ export default function StructuredIntakeWizard({ C, onCaseCreated }) {
           </div>
         )}
 
-        {/* STEP 5 — results */}
-        {step === 5 && (
+        {/* STEP 6 — results */}
+        {step === 6 && (
           <div>
-            <StepHeader T={T} title="৫. নির্ণয় ফলাফল" required={STEP_REQUIRED[4]} why={STEP_WHY[4]} />
+            <StepHeader T={T} title="৬. নির্ণয় ফলাফল" required={STEP_REQUIRED[5]} why={STEP_WHY[5]} />
             {!result || !result.top ? (
               <EmptyState
                 C={T}
@@ -519,6 +471,78 @@ export default function StructuredIntakeWizard({ C, onCaseCreated }) {
                   <span style={{ fontSize: 11, color: T.textMuted }}>আস্থা {result.merged.confidence}%</span>
                   <span style={{ fontSize: 11, color: T.textLight }}>· {result.candidatesCount}টি রোগ যাচাই</span>
                 </div>
+
+                {/* Candidate-status note: never a confirmed diagnosis (Phase 1) */}
+                {result.merged.statusNoteBn && (
+                  <div style={{ marginBottom: 10 }}>
+                    <Badge C={T} tone="info" icon="🔍">
+                      {result.merged.statusNoteBn}
+                    </Badge>
+                  </div>
+                )}
+
+                {/* Cause-group triage — the upstream "what KIND of cause?" screen */}
+                {result.triage && (
+                  <CauseGroupTriagePanel triage={result.triage} coverage={result.triageCoverage} C={T} />
+                )}
+
+                {/* Uncertainty (Phase 1): level + Bangla reasons */}
+                {result.merged.uncertainty && (
+                  <div
+                    style={{ marginBottom: 10, padding: 8, background: T.bgMuted, borderRadius: 8, lineHeight: 1.5 }}
+                  >
+                    <div style={{ fontSize: 11, fontWeight: 700, color: T.text }}>
+                      অনিশ্চয়তা:{" "}
+                      {result.merged.uncertainty.level === "high"
+                        ? "উচ্চ"
+                        : result.merged.uncertainty.level === "medium"
+                          ? "মাঝারি"
+                          : "কম"}
+                    </div>
+                    <ul style={{ margin: "4px 0 0", paddingLeft: 16, fontSize: 11, color: T.textMuted }}>
+                      {(result.merged.uncertainty.reasons || []).map((r, i) => (
+                        <li key={i}>{r}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+
+                {/* Supporting evidence, aggregated by the merger (Phase 1 review: must be visible) */}
+                {result.merged.topDisease?.evidence?.length > 0 && (
+                  <div style={{ marginBottom: 10, padding: 8, background: T.bgMuted, borderRadius: 8 }}>
+                    <div style={{ fontSize: 11, fontWeight: 700, color: T.text, marginBottom: 4 }}>
+                      সমর্থনকারী প্রমাণ
+                    </div>
+                    <ul style={{ margin: 0, paddingLeft: 16, fontSize: 11, color: T.textMuted, lineHeight: 1.6 }}>
+                      {result.merged.topDisease.evidence.map((s, i) => (
+                        <li key={i}>{s}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+
+                {/* Contradictory evidence, when any source provided it */}
+                {result.merged.topDisease?.evidenceAgainst?.length > 0 && (
+                  <div style={{ marginBottom: 10 }}>
+                    <Badge C={T} tone="warning" icon="⚠️">
+                      বিরোধী লক্ষণ: {result.merged.topDisease.evidenceAgainst.join(" · ")}
+                    </Badge>
+                  </div>
+                )}
+
+                {/* Next verification steps (Phase 1, Bangla-first) */}
+                {Array.isArray(result.merged.verificationSteps) && result.merged.verificationSteps.length > 0 && (
+                  <div style={{ marginBottom: 10, padding: 8, background: T.bgMuted, borderRadius: 8 }}>
+                    <div style={{ fontSize: 11, fontWeight: 700, color: T.text, marginBottom: 4 }}>
+                      পরবর্তী যাচাই ধাপ
+                    </div>
+                    <ol style={{ margin: 0, paddingLeft: 16, fontSize: 11, color: T.textMuted, lineHeight: 1.6 }}>
+                      {result.merged.verificationSteps.map((s, i) => (
+                        <li key={i}>{s}</li>
+                      ))}
+                    </ol>
+                  </div>
+                )}
 
                 {/* Low-confidence uncertainty warning (plan §7.3) */}
                 {(result.merged.confidence < 40 || result.merged.agreement === "low") && (
@@ -646,9 +670,9 @@ export default function StructuredIntakeWizard({ C, onCaseCreated }) {
           <Button C={T} variant="secondary" icon="←" disabled={step === 1 || analyzing} onClick={back}>
             পেছনে
           </Button>
-          {step < 5 ? (
+          {step < 6 ? (
             <Button C={T} variant="primary" disabled={analyzing} onClick={next}>
-              {step === 4 ? "বিশ্লেষণ করুন →" : "পরবর্তী →"}
+              {step === 5 ? "বিশ্লেষণ করুন →" : "পরবর্তী →"}
             </Button>
           ) : (
             <Button C={T} variant="secondary" icon="↻" onClick={reset}>
@@ -656,6 +680,44 @@ export default function StructuredIntakeWizard({ C, onCaseCreated }) {
             </Button>
           )}
         </div>
+      </div>
+    </div>
+  );
+}
+
+/** One optional field-observation question (step 4) with its chip row. */
+function ObservationGroup({ T, icon, label, options, value, onChange }) {
+  return (
+    <div style={{ marginBottom: 12 }}>
+      <div style={{ fontSize: 12, fontWeight: 700, color: T.text, marginBottom: 6 }}>
+        <span style={{ marginRight: 5 }}>{icon}</span>
+        {label}
+      </div>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+        {options.map((opt) => {
+          const active = value === opt.id;
+          return (
+            <button
+              key={opt.id}
+              type="button"
+              aria-pressed={active}
+              onClick={() => onChange(active ? null : opt.id)}
+              style={{
+                padding: "8px 12px",
+                minHeight: 44,
+                borderRadius: 999,
+                border: `1.5px solid ${active ? T.primary : T.border}`,
+                background: active ? T.primary : T.bgMuted,
+                color: active ? "#fff" : T.text,
+                cursor: "pointer",
+                fontSize: 12.5,
+                fontWeight: 600,
+              }}
+            >
+              {opt.icon} {opt.labelBn || opt.bn}
+            </button>
+          );
+        })}
       </div>
     </div>
   );

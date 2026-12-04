@@ -16,8 +16,8 @@
  * Required env vars:
  *   GOOGLE_CLIENT_ID  — OAuth client ID (must match `aud` in the JWT)
  *   SESSION_SECRET    — 32+ random hex chars for signing session JWTs
- *   SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY — primary user-profile store
- *   TURSO_DATABASE_URL, TURSO_AUTH_TOKEN — application data + auth fallback
+ *   TURSO_DATABASE_URL, TURSO_AUTH_TOKEN — user profiles + application data
+ *   TURSO_DATABASE_URL, TURSO_AUTH_TOKEN — application data + user profiles
  */
 
 import { signJWT, isPreviewDeploy } from "../_lib/jwt.js";
@@ -82,7 +82,8 @@ export default async function handler(req, res) {
     return res.status(401).json({ error: "Token missing required fields" });
   }
 
-  // ── 4. Upsert user identity only (Supabase → Turso fallback → preview) ──
+  // ── 4. Upsert user identity (Turso → preview fallback) ──
+  // ── 4. Upsert user identity (Turso → in-memory local preview) ──
   let user;
   let backend = "unknown";
   try {
