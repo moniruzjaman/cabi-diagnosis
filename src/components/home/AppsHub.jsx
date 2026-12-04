@@ -2,8 +2,15 @@
 // Extracted from App.jsx (UI/UX Enhancement Plan refactor)
 
 import { lightThemeFull } from "../../data/themes.js";
+import { DIAGNOSTIC_FIELD_GUIDE } from "../../data/ebookLinks.js";
 
 const OTHER_APPS = [
+  {
+    name: "ফিল্ড গাইড ই-বুক",
+    desc: "রোগনির্ণয় ফিল্ড গাইড — অফলাইন বাংলা ই-বুক",
+    icon: "📖",
+    url: DIAGNOSTIC_FIELD_GUIDE.url,
+  },
   {
     name: "Plantix",
     desc: "AI crop disease detection",
