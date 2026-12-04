@@ -1248,7 +1248,6 @@ export const CROP_NAME_MAP = {
   Pepper: "মরিচ",
   chilli: "মরিচ",
   chili: "মরিচ",
-  Capsicum: "মরিচ",
   // Mixed name formats from the CROPS object
   "ধান / Rice": "ধান",
   "পাট / Jute": "পাট",
@@ -1468,24 +1467,6 @@ export function matchDiseasesBySymptoms(cropInput, userSymptoms) {
  * @param {string} b - Second symptom string (lowercased)
  * @returns {boolean} - True if significant overlap
  */
-function hasKeywordOverlap(a, b) {
-  // Bengali-specific: check for shared significant words (2+ chars)
-  const wordsA = a.split(/\s+/).filter((w) => w.length >= 2);
-  const wordsB = b.split(/\s+/).filter((w) => w.length >= 2);
-
-  let overlap = 0;
-  for (const wa of wordsA) {
-    for (const wb of wordsB) {
-      if (wa === wb || wa.includes(wb) || wb.includes(wa)) {
-        overlap++;
-        break;
-      }
-    }
-  }
-
-  // Require at least 2 significant word overlaps or 40% overlap
-  return overlap >= 2 || (wordsA.length > 0 && overlap / wordsA.length >= 0.4);
-}
 
 /**
  * Get season-based inoculum pressure estimate

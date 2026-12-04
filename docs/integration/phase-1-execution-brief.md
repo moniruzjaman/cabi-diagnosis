@@ -31,7 +31,6 @@ Treat source registries as draft inputs; do not silently invent aliases or expan
 3. Keep crop identity distinct from crop variety, season, plant part, symptom, disease and model eligibility.
 4. Reconcile Bangladesh aliases only from reviewed source records. Preserve source IDs as provenance, not as canonical IDs.
 5. Treat these as distinct:
-   - `capsicum_bell` — bell/sweet pepper (মিষ্টি মরিচ)
    - `chili` — chilli (মরিচ)
    - `ornamental_pepper` — ornamental pepper (অর্নামেন্টাল মরিচ)
    - `black_pepper` — black pepper (গোলমরিচ)
@@ -42,8 +41,6 @@ Treat source registries as draft inputs; do not silently invent aliases or expan
 
 1. Inspect `src/offline/visionRouter.js`, `public/models/manifest.json`, every deployed label file, model loader and prediction consumer.
 2. Build a tested canonical-crop-to-engine map from `model-coverage-v1.json`.
-3. PlantVillage 15-class models may be considered for `capsicum_bell`, `potato` and `tomato` only, subject to deployed artifact/label consistency.
-4. Map `Pepper__bell___Bacterial_spot` and `Pepper__bell___healthy` only to `capsicum_bell`. Never route chilli, black pepper, ornamental pepper or brinjal to these classes.
 5. The ViT engine is unverified. Do not use it for crop-specific predictions until the exact 13 ordered labels, artifact provenance and output mapping are verified. A manifest declaration alone is insufficient.
 6. For unsupported crops, return a truthful unsupported/not-available state and continue the existing structured/manual/AI fallback without crashing or presenting a wrong model as suitable.
 7. Validate model label count, ordering and class-to-crop consistency at load time where feasible. Fail closed for a mismatch; preserve app availability through the existing fallback.
@@ -84,7 +81,6 @@ Add/update tests for:
 
 - Alias normalization and ambiguous `pepper` handling.
 - Exact canonical mappings for the four pepper identities.
-- PlantVillage support for bell pepper, potato and tomato only.
 - Chilli, black pepper, ornamental pepper and brinjal never selecting PlantVillage.
 - ViT disabled/unverified behaviour.
 - Missing or mismatched label file, wrong class count and model-load failure fallback.

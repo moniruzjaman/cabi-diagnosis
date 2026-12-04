@@ -12,7 +12,6 @@
       "inputSize": 224,
       "classCount": 15,
       "validatedCropIds": [
-        "capsicum_bell",
         "potato",
         "tomato"
       ],
@@ -34,10 +33,6 @@
         "Tomato_healthy"
       ],
       "cropClassMap": {
-        "capsicum_bell": [
-          "Pepper__bell___Bacterial_spot",
-          "Pepper__bell___healthy"
-        ],
         "potato": [
           "Potato___Early_blight",
           "Potato___Late_blight",
@@ -57,7 +52,6 @@
         ]
       },
       "notes": [
-        "Pepper__bell means bell/sweet pepper only.",
         "This model does not support generic chilli, ornamental pepper, black pepper or brinjal.",
         "Class support does not establish field accuracy or Bangladesh field validation."
       ]
@@ -69,7 +63,6 @@
       "inputSize": 128,
       "classCount": 15,
       "validatedCropIds": [
-        "capsicum_bell",
         "potato",
         "tomato"
       ],
@@ -85,7 +78,6 @@
       "sourceClassFile": "models/plantvillage_mobilenetv3/class_names.json",
       "classCount": 15,
       "validatedCropIds": [
-        "capsicum_bell",
         "potato",
         "tomato"
       ],
@@ -120,7 +112,7 @@
   "routingRules": [
     "Resolve aliases to canonical crop IDs before selecting a model.",
     "Select a model only when the canonical crop ID is listed in validatedCropIds and a matching class map exists.",
-    "Never route generic pepper, chilli, ornamental pepper, black pepper or brinjal to PlantVillage bell-pepper classes.",
+    "PlantVillage source classes outside potato and tomato are unsupported and must never be surfaced as diagnoses.",
     "Do not treat a model confidence score as calibrated field confidence.",
     "If no validated engine exists, return an explicit unsupported/not-available state and continue with non-ML diagnostic workflow."
   ]

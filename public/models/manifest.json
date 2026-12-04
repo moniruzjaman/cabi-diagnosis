@@ -17,7 +17,10 @@
       "input": 224,
       "classes": 15,
       "sizeMb": 4.4,
-      "crops": ["capsicum_bell", "potato", "tomato"],
+      "crops": [
+        "potato",
+        "tomato"
+      ],
       "coverage": "verified",
       "default": true,
       "mobile": true
@@ -30,7 +33,10 @@
       "input": 128,
       "classes": 15,
       "sizeMb": 2.3,
-      "crops": ["capsicum_bell", "potato", "tomato"],
+      "crops": [
+        "potato",
+        "tomato"
+      ],
       "coverage": "verified",
       "mobile": true
     },

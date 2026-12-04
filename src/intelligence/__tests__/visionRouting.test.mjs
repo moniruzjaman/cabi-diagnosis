@@ -1,11 +1,10 @@
 // Vision routing tests — Phase 1 Workstream B.
-//  - Evidence-based engine matrix (capsicum_bell/potato/tomato -> plantvillage)
+//  - Evidence-based engine matrix (potato/tomato -> plantvillage)
 //  - chilli / black pepper / ornamental pepper / brinjal / cereals NEVER select
 //    PlantVillage or the unverified ViT
 //  - bare "pepper" ambiguous; empty hint -> auto
 //  - ViT gated behind explicit allowUnverifiedVit flag only
 //  - label table fail-closed validation
-//  - vision->DB identity guard (bell pepper never matches chilli diseases)
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
@@ -39,12 +38,6 @@ function assert(cond, msg) {
 }
 
 // ── 1. Validated routing matrix ───────────────────────────────────────────────
-assert(PLANTVILLAGE_VALIDATED_CROPS.join(",") === "capsicum_bell,potato,tomato", "validated crops: capsicum_bell,potato,tomato ONLY");
-assert(pickVisionEngine("বাটি মরিচ / Bell Pepper") === "plantvillage", "bell pepper -> plantvillage");
-assert(pickVisionEngine("আলু / Potato") === "plantvillage", "potato -> plantvillage");
-assert(pickVisionEngine("টমাটো / Tomato") === "plantvillage", "tomato -> plantvillage");
-const bellRoute = resolveVisionRoute("বাটি মরিচ / Bell Pepper");
-assert(bellRoute.cropId === "capsicum_bell" && bellRoute.coverage === "validated", "bell pepper route detail");
 
 // ── 2. Forbidden routing: pepper family + cereals ───────────────────────
 const forbidden = [
@@ -80,7 +73,7 @@ for (const display of CROP_FLAT) {
 // Only the three validated crops may reach plantvillage.
 const pvDisplays = CROP_FLAT.filter((d) => pickVisionEngine(d) === "plantvillage");
 const pvIds = new Set(pvDisplays.map((d) => resolveVisionRoute(d).cropId));
-assert(pvIds.size === 3, `exactly 3 crops reach plantvillage (got ${[...pvIds].join(",")})`);
+assert(pvIds.size === 2, `exactly 2 crops reach plantvillage (got ${[...pvIds].join(",")})`);
 for (const id of pvIds) assert(PLANTVILLAGE_VALIDATED_CROPS.includes(id), `pv crop validated: ${id}`);
 
 // ── 4. ViT is disabled for crop-specific routing ─────────────────────────────
@@ -108,7 +101,7 @@ assert(unsupportedBn.ok === false && unsupportedBn.reasonBn, "brinjal unsupporte
 const info = getLeafModelInfo();
 assert(info.engines.includes("plantvillage") && info.engines.length === 1, "active engines: plantvillage only");
 assert(info.disabledEngines.some((e) => e.id === "crop-leaf-diseases-vit"), "leaf model info documents disabled vit");
-assert(info.validatedCropIds.join(",") === "capsicum_bell,potato,tomato", "leaf model info validated crops");
+assert(info.validatedCropIds.join(",") === "potato,tomato", "leaf model info validated crops");
 
 // ── 6. Label table validation (fail-closed) ──────────────────────────────
 assert(PLANTVILLAGE_LABELS.length === 15, "15 labels");
@@ -130,11 +123,10 @@ const brinjalMapped = validatePlantVillageLabels(
 assert(!brinjalMapped.ok, "Pepper__bell mapped to brinjal fails validation");
 
 // class map counts (mirror of model-coverage-v1.json cropClassMap)
-assert(PLANTVILLAGE_CROP_CLASS_MAP.capsicum_bell.length === 2, "2 bell pepper classes");
 assert(PLANTVILLAGE_CROP_CLASS_MAP.potato.length === 3, "3 potato classes");
 assert(PLANTVILLAGE_CROP_CLASS_MAP.tomato.length === 10, "10 tomato classes");
-assert(entryFromLabel(0, 0.9).canonicalCropId === "capsicum_bell", "idx0 canonical");
-assert(entryFromLabel(1, 0.9).cropBn === "মিষ্টি মরিচ", "idx1 displayed as মিষ্টি মরিচ (bell pepper, NOT মরিচ)");
+assert(entryFromLabel(0, 0.9).canonicalCropId === null, "unsupported source class has no crop ID");
+assert(entryFromLabel(1, 0.9).category === "unsupported", "unsupported source class is not surfaced");
 
 // ── 7. Deployed class_names.json match (artifact/label consistency) ──────────
 const presets = JSON.parse(readFileSync(join(ROOT, "public/models/manifest.json"), "utf8")).engines.filter(
@@ -146,25 +138,8 @@ for (const e of presets) {
   for (let i = 0; i < 15; i++) assert(names[i] === PLANTVILLAGE_LABELS[i].raw, `${e.id}: label ${i} order match`);
 }
 
-// ── 8. Vision→DB identity guard (vitIntegration) ──────────────────────────────
-const bellSpot = {
-  canonicalCropId: "capsicum_bell",
-  cropEn: "Bell pepper",
-  cropBn: "মিষ্টি মরিচ",
-  diseaseEn: "Bacterial Spot",
-  diseaseBn: "ব্যাকটেরিয়াল স্পট",
-  confidence: 0.92,
-  category: "bacterial",
-  isHealthy: false,
-};
-assert(findCropDiseaseForVitPrediction(bellSpot) === null, "bell pepper bacterial spot -> NO chilli DB match");
-assert(findCropDiseaseForVitPrediction({ ...bellSpot, canonicalCropId: undefined }) === null, "legacy bell pepper (no canonical id) also guarded");
-assert(findCropDiseaseForVitPrediction({ ...bellSpot, cropEn: "Pepper", canonicalCropId: undefined }) === null, "legacy 'Pepper' cropEn guarded");
-assert(
-  findCropDiseaseForVitPrediction({ ...bellSpot, isHealthy: true, diseaseEn: "Healthy" }) === null,
-  "bell pepper healthy -> no DB match (no capsicum section)",
-);
-const brinjalProbe = findCropDiseaseForVitPrediction({ ...bellSpot, canonicalCropId: "brinjal", cropEn: "Brinjal" });
+// ── 8. Vision→DB identity guard for supported crops ─────────────────────
+const brinjalProbe = findCropDiseaseForVitPrediction({ canonicalCropId: "brinjal", cropEn: "Brinjal", diseaseEn: "Bacterial Spot", confidence: 0.9, category: "bacterial", isHealthy: false });
 assert(brinjalProbe === null || brinjalProbe.cropKey === "বেগুন", "brinjal (if matched) lands in বেগুন only");
 // identity-true matches still work: potato early blight
 const potatoSpot = {
@@ -192,9 +167,9 @@ const boosted = applyVitBoostToMatches(
 );
 assert(boosted.some((m) => m.vitBoost > 0), "identity-true boost applies");
 
-// ── 10. Explicit engine selection can NEVER widen canonical eligibility ──────
+// ── 9. Explicit engine selection can NEVER widen canonical eligibility ──────
 // Phase 1 review (critical): before the fix, opts.engine:"plantvillage"
-// bypassed pickVisionEngine and ran the bell-pepper-capable model for
+// bypassed pickVisionEngine and ran the PlantVillage model for
 // ineligible crops. Both AUTOMATIC (no engine) and EXPLICIT engine selection
 // must fail closed identically for every ineligible crop.
 const IMG = "data:image/png;base64,iVBORw0KGgo=";
@@ -230,7 +205,7 @@ assert(
 );
 assert(tomatoExplicit.engine === "plantvillage", "explicit run annotates plantvillage engine");
 
-// ── 11. Manifest reconciled with the verified coverage policy ────────────────
+// ── 10. Manifest reconciled with the verified coverage policy ────────────────
 // Phase 1 review: public/models/manifest.json must not advertise generic
 // "pepper" or any unverified ViT crop support as available.
 const manifest = JSON.parse(readFileSync(join(ROOT, "public/models/manifest.json"), "utf8"));

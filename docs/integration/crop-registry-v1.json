@@ -84,9 +84,7 @@
     {
       "id": "bangladesh_vegetables",
       "sourceLabel": "সবজি ফসল (crops_export.csv)",
-      "cropIds": [
-        "capsicum_bell"
-      ]
+      "cropIds": []
     },
     {
       "id": "bangladesh_spices",
@@ -275,21 +273,6 @@
       "advisoryNote": "Included because it is explicitly present in the source application's example prompt; its inclusion is not an agronomic recommendation or endorsement."
     },
     {
-      "id": "capsicum_bell",
-      "labelEn": "Bell pepper",
-      "labelBn": "মিষ্টি মরিচ",
-      "aliases": [
-        "bell pepper",
-        "sweet pepper",
-        "capsicum",
-        "Capsicum annuum (bell type)",
-        "মিষ্টি মরিচ"
-      ],
-      "sourceCategoryId": "bangladesh_vegetables",
-      "sourceName": "মিষ্টি মরিচ",
-      "modelCoverageRef": "plantvillage-mobilenetv3-light"
-    },
-    {
       "id": "ornamental_pepper",
       "labelEn": "Ornamental pepper",
       "labelBn": "অর্নামেন্টাল মরিচ",
@@ -315,14 +298,13 @@
       "modelCoverageRef": null
     }
   ],
-  "modelCoverageNote": "Crop identity is not model eligibility. See model-coverage-v1.json. PlantVillage's Pepper__bell labels map only to capsicum_bell. Generic pepper, chilli, black pepper, ornamental pepper and brinjal must not be routed to that model. The ViT model remains unverified until the exact 13 output labels and model artifact are inspected.",
+  "modelCoverageNote": "Crop identity is not model eligibility. PlantVillage coverage is limited to potato and tomato in this Bangladesh-focused application. The ViT model remains unverified until the exact 13 output labels and model artifact are inspected.",
   "reviewNotes": [
     "This is a 21-crop starter list taken only from hard-coded examples in the attached app, not the dynamically generated Gemini responses and not a complete Bangladesh crop inventory.",
     "The attached app contains no crop-specific Bangla names or bilingual alias table; add Bangla labels only after a separately reviewed authoritative mapping is supplied.",
     "Do not reintroduce crops or synonyms absent from the attached source as if they came from it.",
     "Do not silently map unknown crop labels.",
     "Confirm crop identity and alias equivalence against CABI and Bangladesh crop datasets before freezing the registry.",
-    "Pepper identities are distinct: capsicum_bell (মিষ্টি মরিচ), chili (মরিচ), ornamental_pepper (অর্নামেন্টাল মরিচ) and black_pepper (গোলমরিচ). Do not use the ambiguous alias 'pepper' as a canonical mapping.",
     "The supplied crops_export.csv is a broad candidate source but has duplicate IDs/rows and inconsistent English-name fields. A normalized national master requires a separate data-cleaning and authority review.",
     "PlantVillage model support is determined by exact model output labels, not by family membership or router token matches."
   ],

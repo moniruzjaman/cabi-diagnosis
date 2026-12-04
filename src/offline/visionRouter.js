@@ -2,7 +2,7 @@
 //
 // Replaces the old token-substring heuristic (which silently routed
 // chilli/মরিচ, brinjal/বেগুন, bare "pepper" and even black pepper to the
-// PlantVillage bell-pepper classes, and all cereals to the unverified ViT).
+// unsupported PlantVillage source classes, and all cereals to the unverified ViT).
 //
 // Sources of truth:
 //   - docs/integration/model-coverage-v1.json (1.0.0-draft): a crop is served
@@ -14,7 +14,7 @@
 //
 // Routing outcomes (engine values):
 //   "plantvillage" — validated PlantVillage 15-class engines
-//                    (capsicum_bell, potato, tomato only).
+//                    (potato and tomato only).
 //   "unavailable"  — known crop with NO validated engine: the caller must
 //                    continue with the manual/structured workflow and show a
 //                    truthful "not available" state. Never a silent fallback.
@@ -42,7 +42,7 @@ export const MODEL_COVERAGE_SNAPSHOT = {
 // Canonical crop -> engine eligibility, built strictly from the validatedCropIds
 // + cropClassMap of model-coverage-v1.json. Membership here is the ONLY way a
 // crop hint selects an engine.
-export const PLANTVILLAGE_VALIDATED_CROPS = ["capsicum_bell", "potato", "tomato"];
+export const PLANTVILLAGE_VALIDATED_CROPS = ["potato", "tomato"];
 
 export const UNVERIFIED_ENGINES = {
   vit: {
@@ -97,7 +97,7 @@ export function resolveVisionRoute(cropHint) {
         cropId: null,
         coverage: "ambiguous",
         reason: `ambiguous crop token; distinct identities: ${resolved.candidates.join(", ")}`,
-        reasonBn: `"${String(cropHint).trim()}" নামটি একাধিক ভিন্ন ফসল বোঝাতে পারে (মিষ্টি মরিচ, লঙ্কা/মরিচ, অর্নামেন্টাল মরিচ, গোলমরিচ) — আগে সঠিক ফসল বেছে নিন।`,
+        reasonBn: `"${String(cropHint).trim()}" নামটি একাধিক ভিন্ন ফসল বোঝাতে পারে (লঙ্কা/মরিচ, অর্নামেন্টাল মরিচ, গোলমরিচ) — আগে সঠিক ফসল বেছে নিন।`,
       };
     }
     return {

@@ -2,7 +2,7 @@
 //
 // Routing is evidence-based (see visionRouter.js / model-coverage-v1.json):
 //   - Only the verified PlantVillage 15-class engines are used, and only for
-//     their validated crops (capsicum_bell, potato, tomato).
+//     their validated crops (potato and tomato).
 //   - Crops without a validated engine return an explicit
 //     CROP_NOT_SUPPORTED / CROP_AMBIGUOUS result — the app continues with the
 //     existing manual/structured/AI workflow. There is no silent cross-engine
@@ -98,7 +98,7 @@ export async function classifyLeafSmart(imageDataUrl, opts = {}) {
   // canonical eligibility decided by pickVisionEngine — it can never widen it.
   // Before this fix, `engine:"plantvillage"` on chilli/brinjal/black pepper/
   // ornamental pepper bypassed the eligibility check and ran the
-  // bell-pepper-capable model anyway. Now the automatic outcome
+  // PlantVillage model anyway. Now the automatic outcome
   // (unavailable/ambiguous) is returned fail-closed for ineligible crops.
   const preferred = opts.engine === "plantvillage" && autoEngine === "plantvillage" ? "plantvillage" : autoEngine;
 

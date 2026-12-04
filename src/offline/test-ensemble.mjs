@@ -22,14 +22,11 @@ function assert(cond, msg) {
 }
 
 // ── Phase 1 routing matrix (evidence-based; model-coverage-v1.json) ─────
-// Validated PlantVillage crops: capsicum_bell, potato, tomato ONLY.
+// Validated PlantVillage crops: potato and tomato only.
 assert(pickVisionEngine("টমাটো / Tomato") === "plantvillage", "tomato -> plantvillage");
 assert(pickVisionEngine("Tomato") === "plantvillage", "tomato en -> plantvillage");
 assert(pickVisionEngine("আলু / Potato") === "plantvillage", "potato -> plantvillage");
 assert(pickVisionEngine("আলু") === "plantvillage", "potato bn -> plantvillage");
-assert(pickVisionEngine("বাটি মরিচ / Bell Pepper") === "plantvillage", "bell pepper -> plantvillage");
-assert(pickVisionEngine("শিমলা মরিচ / Capsicum") === "plantvillage", "capsicum -> plantvillage");
-assert(pickVisionEngine("capsicum_bell") === "plantvillage", "capsicum_bell id -> plantvillage");
 
 // Pepper-family and other unsupported crops must NEVER select a vision model.
 assert(pickVisionEngine("মরিচ / Chilli") === "unavailable", "chilli -> unavailable (never plantvillage)");
@@ -68,8 +65,8 @@ assert(route.reasonBn && route.reasonBn.length > 0, "bangla reason present for u
 assert(PLANTVILLAGE_LABELS.length === 15, "15 plantvillage classes");
 assert(entryFromLabel(6, 0.9).diseaseEn === "Early Blight", "tomato early blight label");
 assert(entryFromLabel(12, 0.8).category === "viral", "tylcv is viral");
-assert(entryFromLabel(0, 0.7).canonicalCropId === "capsicum_bell", "pepper bacterial spot -> capsicum_bell");
-assert(entryFromLabel(1, 0.7).cropBn === "মিষ্টি মরিচ", "bell pepper healthy displayed as মিষ্টি মরিচ (not মরিচ)");
+assert(entryFromLabel(0, 0.7).canonicalCropId === null, "unsupported source class has no crop ID");
+assert(entryFromLabel(1, 0.7).category === "unsupported", "unsupported source class is not surfaced");
 assert(entryFromLabel(4, 0.7).canonicalCropId === "potato", "potato healthy -> potato");
 
 // Label-table consistency + fail-closed behavior.
@@ -80,30 +77,8 @@ const corruptCheck = validatePlantVillageLabels(corrupted);
 assert(!corruptCheck.ok, "pepper class mis-mapped to chili must fail validation");
 const shortCheck = validatePlantVillageLabels(PLANTVILLAGE_LABELS.slice(0, 14));
 assert(!shortCheck.ok, "wrong class count must fail validation");
-assert(PLANTVILLAGE_CROP_CLASS_MAP["capsicum_bell"].length === 2, "2 capsicum_bell classes");
 assert(PLANTVILLAGE_CROP_CLASS_MAP["potato"].length === 3, "3 potato classes");
 assert(PLANTVILLAGE_CROP_CLASS_MAP["tomato"].length === 10, "10 tomato classes");
-// Legacy general-flow crop-key map is unchanged (documented Phase 1 open item:
-// CROP_NAME_MAP still aliases Capsicum/Pepper to মরিচ — owner decision needed
-// because CROP_DISEASES has no bell-pepper section). The VISION path is
-// guarded, below.
-assert(resolveCropKey("Pepper") === "মরিচ", "pepper crop key (legacy map unchanged)");
-assert(resolveCropKey("Tomato") === "টমেটো", "tomato crop key");
-
-// Vision→DB identity guard: bell pepper output must NEVER match the chilli DB.
-const bellPepperEntry = {
-  canonicalCropId: "capsicum_bell",
-  cropEn: "Bell pepper",
-  cropBn: "মিষ্টি মরিচ",
-  diseaseEn: "Bacterial Spot",
-  diseaseBn: "ব্যাকটেরিয়াল স্পট",
-  confidence: 0.9,
-  category: "bacterial",
-  isHealthy: false,
-};
-assert(findCropDiseaseForVitPrediction(bellPepperEntry) === null, "bell pepper prediction gets NO chilli DB match");
-const legacyPepperEntry = { ...bellPepperEntry, canonicalCropId: undefined, cropEn: "Pepper" };
-assert(findCropDiseaseForVitPrediction(legacyPepperEntry) === null, "legacy Pepper entry also guarded");
 const brinjalBoostProbe = findCropDiseaseForVitPrediction({
   canonicalCropId: "brinjal",
   cropEn: "Brinjal",

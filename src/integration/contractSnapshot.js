@@ -52,7 +52,6 @@ export const CROP_IDS = [
   "cotton",
   "tea",
   "tobacco",
-  "capsicum_bell",
   "ornamental_pepper",
   "black_pepper",
   "tomato",

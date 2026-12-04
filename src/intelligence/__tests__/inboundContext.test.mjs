@@ -45,10 +45,6 @@ assert(valid.returnTo === "diagnostic-field-guide", "returnTo parsed");
 assert(isInboundResultValid(valid), "result shape valid");
 assert(valid.errors.length === 0 && valid.warnings.length === 0, "no warnings/errors for clean payload");
 
-// alias normalization of cropId is allowed with warning
-const aliasIn = parseInboundContext("source=diagnosis-assistant&cropId=bell%20pepper");
-assert(aliasIn.ok && aliasIn.context.cropId === "capsicum_bell", "alias cropId normalizes to canonical");
-assert(aliasIn.warnings.some((w) => w.includes("capsicum_bell")), "alias normalization warned");
 
 // rice season attribute flows through display-style inputs
 const seasonIn = parseInboundContext("source=diagnosis-assistant&cropId=Rice%20-%20Boro");
@@ -65,7 +61,7 @@ assert(!unknownCrop.ok, "unknown cropId rejected");
 assert(unknownCrop.errors.some((e) => e.includes("not mapped to any other crop")), "explicit never-mapped message");
 const ambiguousCrop = parseInboundContext("source=diagnosis-assistant&cropId=pepper");
 assert(!ambiguousCrop.ok, "ambiguous pepper cropId rejected");
-assert(ambiguousCrop.errors.some((e) => e.includes("capsicum_bell") && e.includes("black_pepper")), "ambiguity lists the 4 identities");
+assert(ambiguousCrop.errors.some((e) => e.includes("black_pepper") && e.includes("chili")), "ambiguity lists the remaining pepper identities");
 const unknownSymptom = parseInboundContext("source=diagnosis-assistant&cropId=rice&symptomIds=leaf_spot,headache");
 assert(unknownSymptom.ok, "unknown symptom is a warning (non-strict), not a hard failure");
 assert(unknownSymptom.context.symptomIds.join(",") === "leaf_spot", "unknown symptom dropped, valid kept");

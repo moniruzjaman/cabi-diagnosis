@@ -12,11 +12,8 @@ import { CROP_DISEASES, resolveCropKey } from "../data/cropDiseases.js";
 import { resolveCanonicalCrop } from "../data/canonicalCrops.js";
 
 // Canonical crop ID -> CROP_DISEASES section key. Only identity-TRUE mappings
-// are listed. There is deliberately NO capsicum_bell entry: the Bangladesh
-// disease database has no verified bell-pepper section, and mapping bell
-// pepper to the chilli section (মরিচ) would be a silent cross-identity
-// diagnosis. Pepper-family model output therefore yields "no database match"
-// and is surfaced as a hint only.
+// are listed. Pepper-family model output yields no database match and is never used as a
+// cross-crop diagnosis signal.
 const CANONICAL_TO_DB_KEY = {
   potato: "আলু",
   tomato: "টমেটো",
@@ -31,9 +28,9 @@ const CANONICAL_TO_DB_KEY = {
  * chilli (মরিচ) disease section.
  *
  * Exported (Phase 1 review fix): diagnosticEngine.js Step 3b shares this
- * exact guard so a bell-pepper vision prediction cannot corroborate a chilli
- * disease through the legacy resolveCropKey map ("Pepper"/"Capsicum"/
- * "bell pepper" all substring-match to মরিচ there).
+ * exact guard so a pepper-family vision prediction cannot corroborate a chilli
+ * disease through the legacy resolveCropKey map ("Pepper" all substring-match
+ * to মরিচ there).
  */
 export function cropKeyForVisionEntry(vitEntry) {
   if (!vitEntry) return null;
@@ -143,8 +140,7 @@ export function findCropDiseaseForVitPrediction(vitEntry) {
  * fully overrules human-entered symptom text.
  *
  * NOTE (Phase 1): the confidence input is a raw model score, NOT a calibrated
- * field confidence (model-coverage-v1.json). Identity safety: bell pepper and
- * other pepper-family entries resolve to no database section, so they can
+ * field confidence (model-coverage-v1.json). Identity safety: pepper-family entries resolve to no database section, so they can
  * never boost chilli diseases.
  *
  * Boost formula:

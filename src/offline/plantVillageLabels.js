@@ -2,13 +2,9 @@
 // Order MUST match models/plantvillage/*/class_names.json.
 //
 // Phase 1 (Workstream B):
-//   - canonicalCropId pins every class to its canonical crop ID
-//     (crop-registry-v1.json identity). The Pepper__bell classes belong to
-//     capsicum_bell (bell/sweet pepper, মিষ্টি মরিচ) ONLY — never to chili,
-//     ornamental_pepper, black_pepper or brinjal.
-//   - Bell pepper display labels corrected: these classes were previously
-//     displayed as "মরিচ" (chilli), which presented bell-pepper model output
-//     as chilli diagnoses.
+//   - canonicalCropId pins every supported class to its canonical crop ID.
+//   - The first two source classes are retained only to preserve the trained
+//     model index order; Bangladesh routing treats them as unsupported.
 //   - validatePlantVillageLabels() fail-closed self-check runs at classifier
 //     load time (see plantVillageClassifier.js).
 
@@ -16,24 +12,24 @@ export const PLANTVILLAGE_LABELS = [
   {
     idx: 0,
     raw: "Pepper__bell___Bacterial_spot",
-    canonicalCropId: "capsicum_bell",
-    cropEn: "Bell pepper",
-    cropBn: "মিষ্টি মরিচ",
-    diseaseEn: "Bacterial Spot",
-    diseaseBn: "ব্যাকটেরিয়াল স্পট",
+    canonicalCropId: null,
+    cropEn: null,
+    cropBn: null,
+    diseaseEn: null,
+    diseaseBn: null,
     isHealthy: false,
-    category: "bacterial",
+    category: "unsupported",
   },
   {
     idx: 1,
     raw: "Pepper__bell___healthy",
-    canonicalCropId: "capsicum_bell",
-    cropEn: "Bell pepper",
-    cropBn: "মিষ্টি মরিচ",
-    diseaseEn: "Healthy",
-    diseaseBn: "সুস্থ",
-    isHealthy: true,
-    category: "healthy",
+    canonicalCropId: null,
+    cropEn: null,
+    cropBn: null,
+    diseaseEn: null,
+    diseaseBn: null,
+    isHealthy: false,
+    category: "unsupported",
   },
   {
     idx: 2,
@@ -183,18 +179,18 @@ export const PLANTVILLAGE_LABELS = [
 // Canonical crop -> class labels (mirrors model-coverage-v1.json cropClassMap
 // for the PlantVillage engines; single source of truth is the label table).
 export const PLANTVILLAGE_CROP_CLASS_MAP = PLANTVILLAGE_LABELS.reduce((acc, l) => {
-  (acc[l.canonicalCropId] ||= []).push(l.raw);
+  if (l.canonicalCropId) (acc[l.canonicalCropId] ||= []).push(l.raw);
   return acc;
 }, {});
 
 // Crop IDs the PlantVillage engine is validated for (model-coverage-v1.json).
-export const PLANTVILLAGE_VALIDATED_CROP_IDS = ["capsicum_bell", "potato", "tomato"];
+export const PLANTVILLAGE_VALIDATED_CROP_IDS = ["potato", "tomato"];
 
 /**
  * Fail-closed consistency check over the bundled label table. Returns
  * { ok, errors[] }; ok=false means the vision engine must NOT be used.
  * Checks: exact count, sequential idx, unique raw labels, canonical crop IDs,
- * and that the Pepper__bell classes map ONLY to capsicum_bell.
+ * and that unsupported source classes do not expose crop IDs.
  */
 export function validatePlantVillageLabels(labels = PLANTVILLAGE_LABELS, expectedCount = 15) {
   const errors = [];
@@ -210,16 +206,15 @@ export function validatePlantVillageLabels(labels = PLANTVILLAGE_LABELS, expecte
     if (!l.raw || typeof l.raw !== "string") errors.push(`label ${i}: missing raw`);
     else if (seen.has(l.raw)) errors.push(`label ${i}: duplicate raw ${l.raw}`);
     else seen.add(l.raw);
-    if (!PLANTVILLAGE_VALIDATED_CROP_IDS.includes(l.canonicalCropId)) {
+    if (l.category !== "unsupported" && !PLANTVILLAGE_VALIDATED_CROP_IDS.includes(l.canonicalCropId)) {
       errors.push(`label ${i}: canonicalCropId ${l.canonicalCropId} not validated`);
     }
   });
-  const pepperClasses = labels.filter((l) => l.raw.startsWith("Pepper__bell"));
-  if (pepperClasses.length !== 2) errors.push(`expected exactly 2 Pepper__bell classes, got ${pepperClasses.length}`);
-  for (const p of pepperClasses) {
-    if (p.canonicalCropId !== "capsicum_bell") {
-      errors.push(`pepper class ${p.raw} must map to capsicum_bell, got ${p.canonicalCropId}`);
-    }
+  const unsupportedSourceClasses = labels.filter((l) => l.category === "unsupported");
+  if (unsupportedSourceClasses.length !== 2)
+    errors.push(`expected exactly 2 unsupported source classes, got ${unsupportedSourceClasses.length}`);
+  for (const l of unsupportedSourceClasses) {
+    if (l.canonicalCropId !== null) errors.push(`unsupported class ${l.raw} must not expose a crop ID`);
   }
   return { ok: errors.length === 0, errors };
 }

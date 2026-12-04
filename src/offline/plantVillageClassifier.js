@@ -123,7 +123,17 @@ export async function classifyPlantVillage(imageDataUrl, opts = {}) {
     const t1 = typeof performance !== "undefined" ? performance.now() : Date.now();
     const durationMs = Math.round(t1 - t0);
 
-    const topKResults = ranked.slice(0, topK).map(({ idx, confidence }) => entryFromLabel(idx, confidence));
+    const supportedRanked = ranked.filter(({ idx }) => PLANTVILLAGE_LABELS[idx]?.category !== "unsupported");
+    if (supportedRanked.length === 0) {
+      return {
+        ok: false,
+        engine: "plantvillage",
+        modelId: preset.id,
+        code: "UNSUPPORTED_MODEL_OUTPUT",
+        error: "model output contains no supported Bangladesh crop class",
+      };
+    }
+    const topKResults = supportedRanked.slice(0, topK).map(({ idx, confidence }) => entryFromLabel(idx, confidence));
     const allScores = ranked.map(({ idx, confidence }) => ({
       idx,
       label: PLANTVILLAGE_LABELS[idx]?.raw || `class_${idx}`,

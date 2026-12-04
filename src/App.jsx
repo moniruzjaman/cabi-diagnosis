@@ -403,16 +403,6 @@ const PLANT_PARTS = [
   { id: "root", bn: "মূল", emoji: "🥔", hint: "মূল/শিকড় ফ্রেমের মাঝে রাখুন" },
   { id: "whole", bn: "পুরো গাছ", emoji: "🌱", hint: "পুরো গাছ ফ্রেমের মাঝে রাখুন" },
 ];
-const QUICK_CROPS = [
-  { id: "rice", label: "ধান", en: "Rice", emoji: "🌾", color: "#f59e0b" },
-  { id: "potato", label: "আলু", en: "Potato", emoji: "🥔", color: "#92400e" },
-  { id: "tomato", label: "টমেটো", en: "Tomato", emoji: "🍅", color: "#dc2626" },
-  { id: "brinjal", label: "বেগুন", en: "Brinjal", emoji: "🍆", color: "#7c3aed" },
-  { id: "mustard", label: "সরিষা", en: "Mustard", emoji: "🌼", color: "#d97706" },
-  { id: "jute", label: "পাট", en: "Jute", emoji: "🌿", color: "#16a34a" },
-  { id: "mango", label: "আম", en: "Mango", emoji: "🥭", color: "#ea580c" },
-  { id: "banana", label: "কলা", en: "Banana", emoji: "🍌", color: "#ca8a04" },
-];
 // CROPS now imported from ./data/cropRegistry.js (200+ crops).
 const DISTRICTS = [
   "ঢাকা / Dhaka",
@@ -528,141 +518,6 @@ const DURATION_CHIPS = [
   { label: "২ সপ্তাহ", value: "প্রায় ২ সপ্তাহ" },
   { label: "১ মাস+", value: "১ মাসেরও বেশি" },
 ];
-const OTHER_APPS = [
-  {
-    name: "Krishi AI Web",
-    url: "https://web.krishiai.live/",
-    icon: "🌐",
-    desc: "Browser-friendly agriculture support portal",
-  },
-  {
-    name: "Krishi AI App",
-    url: "https://app.krishiai.live/",
-    icon: "📱",
-    desc: "Mobile-first support app for farmers",
-  },
-  {
-    name: "GAP Brinjal",
-    url: "https://gap-brinjal-krishi-ai-team.vercel.app/",
-    icon: "🍆",
-    desc: "Safe brinjal cultivation and GAP guidance",
-  },
-  {
-    name: "CIRDAP GreenLoop",
-    url: "https://cirdap-greenloop3-0.vercel.app/",
-    icon: "♻️",
-    desc: "Climate and circular agriculture tools",
-  },
-];
-const LIBRARY_MEDIA = {
-  videoCategories: [
-    {
-      id: "intro",
-      title: "🟢 পরিচিতি ও ওভারভিউ",
-      desc: "অ্যাপ ও পদ্ধতি সম্পর্কে পরিচিতি",
-      videos: [
-        {
-          id: "1GnzOWByC2cxpPfoetJGMMoXTA-N4Qk4y",
-          title: "একজন উদ্ভিদ গোয়েন্দা হয়ে উঠুন",
-          desc: "উদ্ভিদ গোয়েন্দা অ্যাপ কীভাবে কাজ করে এবং কৃষকের জন্য কেন গুরুত্বপূর্ণ",
-          emoji: "🔍",
-          size: "40.3 MB",
-        },
-        {
-          id: "1kSbwu6O3XicBgY-ZQ3sUOQbJq54U2Vel",
-          title: "অ্যাপ ডাউনলোড ও ব্যবহার গাইড",
-          desc: "ধাপে ধাপে অ্যাপ ইনস্টল ও ব্যবহার করার নিয়ম",
-          emoji: "📲",
-          size: "5 MB",
-        },
-      ],
-    },
-    {
-      id: "diagnosis",
-      title: "🔬 রোগ নির্ণয়",
-      desc: "উদ্ভিদের রোগ চেনা ও নির্ণয় পদ্ধতি",
-      videos: [
-        {
-          id: "1I5TTG0g7rZLrRT0f0b53gbB_pEXWaqfv",
-          title: "উদ্ভিদ রোগ নির্ণয়",
-          desc: "CABI ৫-ধাপ প্রোটোকল অনুসারে রোগ চিহ্নিতকরণ",
-          emoji: "🩺",
-          size: "38.8 MB",
-        },
-        {
-          id: "1oDpDeaHJqDUwfgMiGIkSTkoUvrG3tOxW",
-          title: "Bacteria Diagnosis",
-          desc: "ব্যাকটেরিয়াজনিত রোগ শনাক্তকরণ ও ব্যবস্থাপনা",
-          emoji: "🦠",
-          size: "3.7 MB",
-        },
-        {
-          id: "1p-22XcoIZmF41w5Ero2oLV_-Q9ninUgj",
-          title: "পুষ্টি ঘাটতি চিহ্নিতকরণ",
-          desc: "উদ্ভিদের পুষ্টি উপাদানের অভাব চেনার উপায়",
-          emoji: "🌿",
-          size: "8 MB",
-        },
-      ],
-    },
-    {
-      id: "management",
-      title: "📐 পরিচালনা ও পদ্ধতি",
-      desc: "IPM পিরামিড, সিদ্ধান্ত পদ্ধতি ও নিরাপদ ফসল",
-      videos: [
-        {
-          id: "1UYQnz5NE1vk3dn0ZmN2-AkivQk0fUMTS",
-          title: "উদ্ভিদ স্বাস্থ্যের জাদুকরী পিরামিড",
-          desc: "IPM পিরামিড অনুসারে উদ্ভিদ সুরক্ষা ব্যবস্থা",
-          emoji: "🔺",
-          size: "35.4 MB",
-        },
-        {
-          id: "1g4oUitcpdzQifZTIUbwjq2jlUPksOYw9",
-          title: "স্মার্ট কৃষকের সিদ্ধান্ত পদ্ধতি",
-          desc: "তথ্য ভিত্তিক সিদ্ধান্ত নেওয়ার কৌশল",
-          emoji: "🧠",
-          size: "9.5 MB",
-        },
-        {
-          id: "1-E6u_rnaCNDWbKap4etH3OkRuCcsN9Hu",
-          title: "এক নিরাপদ ফসলের নিয়মাবলী",
-          desc: "নিরাপদ ফসল উৎপাদনের সবুজ সার্টিফিকেট নিয়ম",
-          emoji: "🛡️",
-          size: "37.1 MB",
-        },
-      ],
-    },
-    {
-      id: "pest",
-      title: "🪲 পোকামাকড় ব্যবস্থাপনা",
-      desc: "নির্দিষ্ট পোকামাকড় শনাক্তকরণ ও দমন",
-      videos: [
-        {
-          id: "1k8A7PSsVHiuPUY5i22wnlktyJESxMpBs",
-          title: "বাদামী গাছফড়িংয়ের রণকৌশল",
-          desc: "BPH শনাক্তকরণ, ক্ষতি ও পরিবেশবান্ধব দমন পদ্ধতি",
-          emoji: "🪲",
-          size: "49.7 MB",
-        },
-      ],
-    },
-  ],
-  slides: [
-    { title: "স্লাইড ১", id: "1TFMKiKOiQMneoZEn3PYN59JVXJspcz2X" },
-    { title: "স্লাইড ২", id: "1ivvMxoVUCM1k9rl8bXpiZ7rLYg8RdMup" },
-    { title: "স্লাইড ৩", id: "1yKnsuo2_6Gdv8Zkm53WnmngQiqZUKGv0" },
-    { title: "স্লাইড ৪", id: "1Kit5SuPbmNIGail6HSQscRJSVoxPiF3u" },
-  ],
-  readings: [
-    { title: "CABI Guide", id: "1yw4JPZXY06FyEQ4b8O_TxPGLes9Kn_-v" },
-    { title: "IPM Manual", id: "1MOGzZhfxYCmC0vOpygpYL-zKttCVanSa" },
-  ],
-  audio: [
-    { title: "পডকাস্ট ১", id: "1JDrGis-p0aOs1ROrgkSIrqr9m82xdj0A" },
-    { title: "পডকাস্ট ২", id: "1teuRIiuPmKYQmpFmRTzuX105JHrgOfvH" },
-  ],
-};
 const CROP_DETECT_SYSTEM_PROMPT = `You identify the crop shown in a Bangladesh farm photo.
 Reply with one compact JSON object only.
 Schema: {"crop":"<best match from common Bangladesh crops or Unknown>","confidence":"high|medium|low","reason":"<very short>"}
@@ -1390,7 +1245,7 @@ export default function UdbhidGoenda() {
         // Convert offline result to format compatible with existing result display
         const banglaText = `
 ---BANGLA_SECTION---
-${offlineResult.cropIdentityDisclosure ? `> ⚠️ ${offlineResult.cropIdentityDisclosure}\n` : ""}## ১. CABI বর্জন পদ্ধতি অনুযায়ী বিশ্লেষণ
+## ১. CABI বর্জন পদ্ধতি অনুযায়ী বিশ্লেষণ
 **অ্যাবায়োটিক নাকি বায়োটিক:** ${offlineResult.abioticBiotic === "abiotic" ? "অবায়টিক (পরিবেশজ)" : offlineResult.abioticBiotic === "biotic" ? "বায়োটিক (জীবজিৎ)" : "নিশ্চিত নয়"}
 **বর্জন গেট ফলাফল:** ${offlineResult.excluded.length > 0 ? offlineResult.excluded.join(", ") : "কোনো কারণ বাদ দেয়নি"} || ${offlineResult.suspects.length > 0 ? offlineResult.suspects.join(", ") : "কোনোসন্দেহ নেই"}
 

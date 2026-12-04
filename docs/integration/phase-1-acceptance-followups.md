@@ -33,7 +33,6 @@ survive; also proves a legacy payload without `canonicalCropId` still round-trip
 
 ---
 
-## F2 — Disclose the bell-pepper → মরিচ symptom-path alias
 
 **Problem:** the non-vision symptom path used the legacy `resolveCropKey`, which
 substring-matches pepper-family display strings to the chilli section (মরিচ)
@@ -42,13 +41,11 @@ with no disclosure — a silent cross-crop map for a selectable crop.
 **Fix (additive):** `src/offline/diagnosticEngine.js` now computes
 `cropIdentityDisclosure` — a one-line Bangla notice shown only when the selected
 crop's canonical identity differs from the resolved disease section's identity
-(e.g. `capsicum_bell` → মরিচ). Identity-true crops (chilli, rice, potato, …)
 get `null` (no false positives). `src/App.jsx` renders the notice at the top of
 the offline Bangla result. Blocking the diagnosis is not required.
 
 > বেল পেপারের জন্য আলাদা রোগ তালিকা এখনো নেই — কাছাকাছি ফসল মরিচের তালিকা রেফারেন্স হিসেবে দেখানো হচ্ছে।
 
-**Test:** `src/intelligence/__tests__/cropIdentityDisclosure.test.mjs` — bell-pepper
 variants disclose; identity-true crops do not; additive (core fields intact).
 
 ---
@@ -95,7 +92,6 @@ result of running the Vercel preview on a mobile viewport against this checklist
 | 4 | Inline validation message shows on empty required step | ☐ |
 | 5 | Step 5 renders candidate note, uncertainty, সমর্থনকারী প্রমাণ, বিরোধী লক্ষণ, পরবর্তী যাচাই ধাপ | ☐ |
 | 6 | Unsupported crop → "Vision Not Available" card (no fabricated result) | ☐ |
-| 7 | F2 disclosure line visible for bell pepper on the detailed form | ☐ |
 
 > Preview (redeploy this branch first): `cabi-diagnosis-…vercel.app` /
 > `cabi-diagnosis-v11-…vercel.app`. Record the deployment URL + date + tester.

@@ -18,8 +18,8 @@
 //     asserts every display string resolves deterministically.
 //
 // Identity rules (Phase 0 evidence):
-//   - capsicum_bell (মিষ্টি মরিচ), chili (মরিচ), ornamental_pepper
-//     (অর্নামেন্টাল মরিচ) and black_pepper (গোলমরিচ) are four DISTINCT crops.
+//   - chili (মরিচ), ornamental_pepper (অর্নামেন্টাল মরিচ) and
+//     black_pepper (গোলমরিচ) are distinct pepper-family crops.
 //   - The bare token "pepper" is ambiguous and is never auto-resolved.
 //     Bare Bangla "মরিচ" is NOT ambiguous: crop-registry-v1.json records it as
 //     the source name of chili.
@@ -127,21 +127,6 @@ export const CANONICAL_CROPS = {
   cotton: { labelEn: "Cotton", labelBn: null, aliases: ["cotton", "তুলা"], modelCoverageRef: null, registry: true },
   tea: { labelEn: "Tea", labelBn: null, aliases: ["tea", "চা"], modelCoverageRef: null, registry: true },
   tobacco: { labelEn: "Tobacco", labelBn: null, aliases: ["tobacco", "তামাক"], modelCoverageRef: null, registry: true },
-  capsicum_bell: {
-    labelEn: "Bell pepper",
-    labelBn: "মিষ্টি মরিচ",
-    aliases: [
-      "bell pepper",
-      "sweet pepper",
-      "capsicum",
-      "capsicum annuum (bell type)",
-      "মিষ্টি মরিচ",
-      "শিমলা মরিচ",
-      "বাটি মরিচ",
-    ],
-    modelCoverageRef: "plantvillage-mobilenetv3-light",
-    registry: true,
-  },
   ornamental_pepper: {
     labelEn: "Ornamental pepper",
     labelBn: "অর্নামেন্টাল মরিচ",
@@ -165,8 +150,8 @@ export const CANONICAL_CROPS = {
   },
 };
 
-// The four distinct pepper identities — never interchangeable.
-export const PEPPER_IDENTITY_IDS = ["capsicum_bell", "chili", "ornamental_pepper", "black_pepper"];
+// Pepper-family identities — never interchangeable.
+export const PEPPER_IDENTITY_IDS = ["chili", "ornamental_pepper", "black_pepper"];
 
 // Tokens that are deliberately ambiguous and must not auto-resolve.
 export const AMBIGUOUS_CROP_TOKENS = ["pepper"];
@@ -191,15 +176,13 @@ const OVERRIDES = {
   "ধান (আমন) / Rice - Aman": { id: "rice", season: "aman" },
   "ধান (আউশ) / Rice - Aus": { id: "rice", season: "aus" },
   "মরিচ / Chilli": { id: "chili" },
-  "শিমলা মরিচ / Capsicum": { id: "capsicum_bell" },
-  "বাটি মরিচ / Bell Pepper": { id: "capsicum_bell" },
   "গোলমরিচ / Black Pepper": { id: "black_pepper" },
   "টমাটো / Tomato": { id: "tomato" },
 };
 
 // Registry-alias lookup for base English names (avoids mis-derivation for
 // registry crops whose selector name differs, e.g. "Chilli" -> chili).
-const BASE_NAME_OVERRIDES = { chilli: "chili", capsicum: "capsicum_bell", "bell pepper": "capsicum_bell" };
+const BASE_NAME_OVERRIDES = { chilli: "chili" };
 
 function baseOf(en) {
   const m = en.match(/^(.*?)\s+-\s+\S+$/);
@@ -340,7 +323,7 @@ export function resolveCanonicalCrop(input) {
   const disp = INDEX.byDisplay.get(norm) || INDEX.byDisplay.get(normSpaced);
   if (disp) return finish(disp.id, { season: disp.season, variant: disp.variant }, "display");
 
-  // 3) registry alias ("bell pepper", "মিষ্টি মরিচ", "hot pepper")
+  // 3) registry alias ("hot pepper")
   const aliasId = INDEX.byAlias.get(norm) || INDEX.byAlias.get(normSpaced);
   if (aliasId) return finish(aliasId, {}, "alias");
 
