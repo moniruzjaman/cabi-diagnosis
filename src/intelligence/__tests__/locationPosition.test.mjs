@@ -9,6 +9,8 @@
 // been measured, together with Dhaka's weather risk.
 //
 // These tests pin the RULE at the helper/engine layer. The WIRING that
+// applies it inside the app shell is pinned by the companion suite
+// src/intelligence/__tests__/shellPositionRegression.test.mjs:
 //   - an IP payload WITHOUT coordinates yields NO position (nothing is
 //     invented);
 //   - an IP payload WITH coordinates yields exactly those coordinates;
