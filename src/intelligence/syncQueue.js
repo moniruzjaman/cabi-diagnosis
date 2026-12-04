@@ -7,6 +7,9 @@
 // (delay = 2^attempts seconds), up to MAX_ATTEMPTS (5) before it is
 // marked terminally 'failed'. retryFailed() re-queues failed records.
 //
+// IMPORTANT: this queue is local-only. No case-sync API is connected yet.
+// Never mark a record synced until an authenticated server confirms durable
+// persistence. Offline capture remains available while records stay pending.
 // Backend integration: processQueue() flushes pending records to
 // POST /api/community?resource=cases (rewritten from /api/cases), which
 // stores them in the Turso `crop_health_cases` table (idempotent by
@@ -24,6 +27,9 @@ import "./auditTypes.js"; // pull in JSDoc typedefs for tooling
 
 const SYNC_QUEUE_KEY = "udh-sync-queue-v1";
 const MAX_ATTEMPTS = 5;
+const SYNC_LIMITATIONS = [
+  "কেস সিঙ্ক API এখনো সংযুক্ত নয় — রেকর্ড শুধু এই ডিভাইসে সংরক্ষিত।",
+  "সার্ভারের নিশ্চিত সফল লেখার প্রমাণ ছাড়া কোনো রেকর্ডকে সিঙ্কড দেখানো হয় না।",
 const MAX_QUEUE = 500; // unbounded localStorage growth guard
 const CASES_ENDPOINT = "/api/community?resource=cases";
 
@@ -324,6 +330,29 @@ export function retryFailed() {
 }
 
 /**
+ * Process pending records only when a real persistence adapter is supplied.
+ * This repository does not yet provide an authenticated case-sync adapter;
+ * therefore the default call safely leaves every record pending.
+ *
+ * @param {{persist?: (record: object) => Promise<unknown>}} [options]
+ * @returns {Promise<number>} number of records durably persisted
+ */
+export async function processQueue({ persist } = {}) {
+  if (typeof persist !== "function") return 0;
+
+  const pending = getPending();
+  let persisted = 0;
+  for (const record of pending) {
+    markSyncing(record.id);
+    try {
+      await persist(record);
+      markSynced(record.id);
+      persisted += 1;
+    } catch (error) {
+      markFailed(record.id, error?.message || "Persistence failed");
+    }
+  }
+  return persisted;
  * Process the pending queue against the real backend: each pending record
  * is handed to the transport (injected or default POST /api/cases), then
  * marked synced on success or failed-with-backoff on error. Records are

@@ -1,3 +1,5 @@
+import { useState } from "react";
+import { getStats } from "../../intelligence/syncQueue.js";
 import { useState, useCallback, useEffect } from "react";
 import { getStats, retryFailed } from "../../intelligence/syncQueue.js";
 import { flushCaseSync } from "../../data/cropHealthCases.js";
@@ -5,6 +7,8 @@ import { flushCaseSync } from "../../data/cropHealthCases.js";
 // ────────────────────────────────────────────────────────────────────────────
 // SyncStatusChip — a compact offline-sync status indicator.
 //
+// Shows local queue counts without claiming that server sync is connected.
+// Only a future authenticated persistence adapter may report a record synced.
 // Reads syncQueue.getStats() and shows pending / synced / failed counts as
 // colour-coded chips. The queue is flushed to the real backend
 // (POST /api/cases → Turso crop_health_cases) on mount, on window 'online'
@@ -36,8 +40,10 @@ function readStats() {
 }
 
 export default function SyncStatusChip({ C }) {
-  const [stats, setStats] = useState(readStats);
+  const [stats] = useState(readStats);
 
+  const { pending, failed } = stats;
+  const hasActivity = pending > 0 || failed > 0;
   // Flush once on mount and whenever connectivity returns. flushCaseSync
   // is offline-safe (processQueue no-ops while navigator.online is false)
   // and reconciles each case's syncStatus after the flush.
@@ -87,13 +93,11 @@ export default function SyncStatusChip({ C }) {
       {pending > 0 ? (
         <span style={{ ...CHIP_STYLE, background: "#ffedd5", color: C.warning }}>⏳ {pending} অপেক্ষমাণ</span>
       ) : null}
-      {synced > 0 ? (
-        <span style={{ ...CHIP_STYLE, background: "#dcfce7", color: C.success }}>✓ {synced} সিঙ্কড</span>
-      ) : null}
       {failed > 0 ? (
         <span style={{ ...CHIP_STYLE, background: "#fee2e2", color: C.danger }}>✗ {failed} ব্যর্থ</span>
       ) : null}
       {!hasActivity ? <span style={{ fontSize: 10, color: C.textMuted }}>সিঙ্ক সারি খালি</span> : null}
+      <span style={{ fontSize: 10, color: C.textMuted }}>সার্ভার সিঙ্ক এখনো সংযুক্ত নয়</span>
 
       <button
         onClick={handleManualSync}
