@@ -3,7 +3,7 @@ import { useState, useRef, useEffect, useCallback } from "react";
 import { diagnoseOffline, enrichDiagnosisWithImages } from "./offline/index";
 import VitSuggestions from "./offline/VitSuggestions";
 import { lightThemeFull, darkThemeFull, getPreferredTheme } from "./data/themes";
-import { resolveIpPosition, toDiagnosisPosition } from "./utils/locationPosition.js";
+import { resolveShellPosition, toDiagnosisPosition } from "./utils/locationPosition.js";
 import { CROP_CALENDAR } from "./data/cropCalendar";
 import {
   CROP_DISEASES,
@@ -1026,12 +1026,12 @@ export default function UdbhidGoenda() {
   const fetchByIP = useCallback(async () => {
     try {
       const d = await (await fetch("https://ip-api.com/json/?fields=lat,lon,city,regionName")).json();
-      const position = resolveIpPosition(d);
-      if (position) {
-        setCoords(position);
-        setLocationSource("ip");
+      const resolved = resolveShellPosition(d);
+      if (resolved.position) {
+        setCoords(resolved.position);
+        setLocationSource(resolved.source);
         setLocationName([d.city, d.regionName, "Bangladesh"].filter(Boolean).join(", "));
-        await fetchWeather(position.lat, position.lon);
+        await fetchWeather(resolved.position.lat, resolved.position.lon);
         const m = findDistrictMatch(d.city, d.regionName);
         if (m) setForm((f) => ({ ...f, district: f.district || m }));
       } else {
