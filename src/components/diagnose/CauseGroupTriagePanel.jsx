@@ -38,6 +38,7 @@ export default function CauseGroupTriagePanel({ triage, coverage, C = lightTheme
 
   return (
     <div
+      data-testid="cause-group-triage-panel"
       style={{
         background: C.bgCard,
         border: `1px solid ${C.border}`,

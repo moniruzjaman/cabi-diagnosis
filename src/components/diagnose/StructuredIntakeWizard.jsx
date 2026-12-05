@@ -28,14 +28,18 @@
 // All atoms come from the Phase 2 kit in components/ui.
 // ============================================================
 
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useMemo } from "react";
 import { createCase } from "../../data/cropHealthCases.js";
 import { resolveCanonicalCrop } from "../../data/canonicalCrops.js";
+import { fetchWeather } from "../../intelligence/weatherProvider.js";
+import { buildDiagnosisContext } from "../../intelligence/diagnosisContext.js";
 import { Button, Badge, EmptyState, ActionBlock } from "../ui/index.js";
 import {
   CROPS,
-  PARTS,
-  SYMPTOM_TYPES,
+  WIZARD_PARTS,
+  WIZARD_SYMPTOMS,
+  LEAF_LOCALIZATION_OPTIONS,
+  leafLocalizationLabelsBn,
   STEPS,
   STEP_ICONS,
   STEP_REQUIRED,
@@ -45,32 +49,51 @@ import {
   OBSERVATION_DISTRIBUTIONS,
   OBSERVATION_ENVIRONMENTS,
   OBSERVATION_ONSETS,
-  OBSERVATION_LEAF_AGES,
   nextNav,
   backNav,
   completeAnalysis,
   diagnose,
 } from "./wizardLogic.js";
 import CauseGroupTriagePanel from "./CauseGroupTriagePanel.jsx";
+import DiagnosisContextPanel from "./DiagnosisContextPanel.jsx";
+import DiagnosisContextStrip from "./DiagnosisContextStrip.jsx";
+import CropRegistryPicker from "./CropRegistryPicker.jsx";
+import { resolveCropSelection, CROP_REGISTRY_COUNT } from "./cropDatabase.js";
+import { toDiagnosisPosition } from "../../utils/locationPosition.js";
 
 /**
  * @param {Object} props
  * @param {Object} props.C - theme object (primary, primaryXDark, bgCard, bgMuted, border, text, textMuted, textLight, danger, warning, success, accent)
  * @param {(caseId: string) => void} [props.onCaseCreated]
+ * @param {{lat:number, lon:number, accuracy?:number}} [props.coords] - live position
+ * @param {string} [props.locationName] - human-readable place name
+ * @param {"gps"|"ip"} [props.locationSource] - where the position came from
  */
-export default function StructuredIntakeWizard({ C, onCaseCreated }) {
+export default function StructuredIntakeWizard({ C, onCaseCreated, coords, locationName, locationSource }) {
   const [step, setStep] = useState(1); // 1..5
   const [cropId, setCropId] = useState(null);
-  const [partId, setPartId] = useState(null);
-  const [symptomTypeId, setSymptomTypeId] = useState(null);
-  // Step 4 — field observation (optional). These four observations feed the
+  // The raw crop selection: a quick-pick id ("rice") or a registry display
+  // string ("ধান (বোরো) / Rice - Boro"). It is resolved through the crop
+  // database, never trusted as an identity on its own.
+  const [cropDisplay, setCropDisplay] = useState(null);
+  const [showAllCrops, setShowAllCrops] = useState(false);
+  // Field-guide-native MULTI-selects — the guide's own part & symptom grids.
+  // কচি পাতা/ডগা (young) = upper leaves, পুরোনো পাতা (old) = lower leaves;
+  // selecting both IS the guide's "both" answer.
+  const [partIds, setPartIds] = useState([]);
+  const [symptomIds, setSymptomIds] = useState([]);
+  // পাতার কোথায়? — spatial follow-up (কিনারায় / শিরা বরাবর / শিরার মাঝে /
+  // পুরো পাতায়) shown when a leaf part is selected.
+  const [leafPatterns, setLeafPatterns] = useState([]);
+  // Step 4 — field observation (optional). These three observations feed the
   // cause-group triage layer: they separate pest / fungal / bacterial /
   // viral / nutrition / water / weather far better than a symptom alone.
+  // (Leaf position young/old now lives in the step-2 part grid, exactly as
+  // the diagnostic-field-guide asks it.)
   const [observation, setObservation] = useState({
     distribution: null,
     environment: null,
     onset: null,
-    leafAge: null,
   });
   const [photoName, setPhotoName] = useState("");
   const [savedCaseId, setSavedCaseId] = useState(null);
@@ -81,6 +104,67 @@ export default function StructuredIntakeWizard({ C, onCaseCreated }) {
 
   // Clear any pending analysis timer if the wizard is unmounted mid-run.
   useEffect(() => () => clearTimeout(analyzeTimer.current), []);
+
+  // ── Live context: position → geo block, weather → risk block ───────────
+  // The position comes from the host app (GPS or its IP fallback) through
+  // the SHARED helper, so the app shell and this wizard cannot drift
+  // apart: no position means no position, and a position without an
+  // established source keeps the honest "unknown" origin. Nothing is
+  // invented here and no district is ever defaulted.
+  const position = useMemo(() => toDiagnosisPosition(coords, locationSource), [coords, locationSource]);
+
+  // Live weather for the live position — keyless Open-Meteo. The diagnosis
+  // NEVER waits for it: the wizard stays usable while it loads, and a
+  // failure shows an explicit "unavailable" state instead of a score.
+  const [weatherState, setWeatherState] = useState({ status: "idle", data: null, key: null });
+  const positionKey = position ? `${position.latitude},${position.longitude}` : null;
+
+  useEffect(() => {
+    if (!position || !positionKey) return undefined;
+    let cancelled = false;
+    fetchWeather({
+      latitude: position.latitude,
+      longitude: position.longitude,
+      name: locationName || "অবস্থান",
+      country: "BD",
+    })
+      .then((data) => {
+        if (cancelled) return;
+        setWeatherState({ status: "ready", data, key: positionKey });
+      })
+      .catch(() => {
+        if (cancelled) return;
+        // Honest failure: no weather, therefore no risk score. Nothing is
+        // invented to fill the gap.
+        setWeatherState({ status: "error", data: null, key: positionKey });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [position, positionKey, locationName]);
+
+  // Only the weather that belongs to the CURRENT position is used — a
+  // previous position's weather is never reused.
+  const weather = weatherState.key === positionKey ? weatherState.data : null;
+  const weatherStatus = !positionKey ? "idle" : weatherState.key === positionKey ? weatherState.status : "loading";
+
+  // The crop selection resolved through the crop database.
+  const cropSelection = useMemo(() => {
+    if (!cropDisplay) return null;
+    const quick = CROPS.find((c) => c.id === cropDisplay);
+    return resolveCropSelection(cropDisplay, { fallbackLabelBn: quick ? quick.bn : null });
+  }, [cropDisplay]);
+
+  // One context object: crop database + live location + weather risk.
+  const context = useMemo(
+    () =>
+      buildDiagnosisContext({
+        crop: cropDisplay || null,
+        position: position || undefined,
+        weather,
+      }),
+    [cropDisplay, position, weather],
+  );
 
   const theme = C || {};
   const T = {
@@ -98,19 +182,33 @@ export default function StructuredIntakeWizard({ C, onCaseCreated }) {
     accent: theme.accent || "#F0B90B",
   };
 
+  // Multi-select toggles — the field guide's grids allow several answers,
+  // which is what makes "upper AND lower leaves" a first-class reply.
+  const togglePart = (id) => {
+    setPartIds((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]));
+    setShowError(false);
+  };
+  const toggleSymptom = (id) => {
+    setSymptomIds((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]));
+    setShowError(false);
+  };
+  const toggleLeafPattern = (id) => {
+    setLeafPatterns((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]));
+  };
+
   const next = () => {
-    const s = nextNav({ step, cropId, partId, symptomTypeId, showError });
+    const s = nextNav({ step, cropId, partIds, symptomIds, showError });
     if (s.pendingAnalysis) {
       // Meaningful loading state (plan §7.2): the rule-based match runs
       // fully offline; the short delay communicates what is happening.
       setShowError(false);
       setAnalyzing(true);
       analyzeTimer.current = setTimeout(() => {
-        setResult(diagnose({ cropId, partId, symptomTypeId, observation }));
+        setResult(diagnose({ cropId, partIds, symptomIds, leafPatterns, observation, context }));
         setAnalyzing(false);
         // Land on the result step via the shared pure helper so the
         // component can never drift from wizardLogic's step model.
-        setStep(completeAnalysis({ step, cropId, partId, symptomTypeId, observation }).step);
+        setStep(completeAnalysis({ step, cropId, partIds, symptomIds, observation }).step);
       }, 650);
       return;
     }
@@ -123,18 +221,34 @@ export default function StructuredIntakeWizard({ C, onCaseCreated }) {
     if (s.step !== step) setStep(s.step);
   };
 
+  // Choose a crop: a quick-pick id or a registry display string. Either way
+  // the choice is resolved through the crop database — the canonical id, the
+  // Bangla label, the season and the variety all come from there.
+  const selectCrop = (raw) => {
+    const resolved = resolveCropSelection(raw);
+    const quick = CROPS.find((c) => c.id === raw);
+    const id = resolved.ok ? resolved.canonicalId : quick ? quick.id : raw;
+    setCropDisplay(raw);
+    setCropId(id);
+    setShowError(false);
+  };
+
+  const selectRegistryCrop = (display) => {
+    selectCrop(display);
+    setShowAllCrops(false);
+  };
+
   const saveCase = () => {
     if (!result || !result.top) return;
     const top = result.top;
-    const cropBn = CROPS.find((c) => c.id === cropId)?.bn || cropId;
-    // A2 identity chain — resolve the selected crop to its canonical id once
-    // at save time so the persisted case carries a stable identity (not only
-    // a display string). Additive/optional: resolution failure never blocks
-    // the save; the case simply stores null and existing fields are untouched.
-    const canonical = resolveCanonicalCrop(cropBn);
-    const canonicalCropId = canonical.ok ? canonical.cropId : null;
-    const cropSeason = canonical.ok ? canonical.season || null : null;
-    const cropVariant = canonical.ok ? canonical.variant || null : null;
+    const cropBn = cropSelection?.labelBn || CROPS.find((c) => c.id === cropId)?.bn || cropId;
+    // A2 identity chain — the crop database already resolved the canonical
+    // id, season and variety for this selection, so they are persisted as
+    // they are. Additive/optional: an unresolved crop simply stores null.
+    const canonical = cropSelection?.ok ? null : resolveCanonicalCrop(cropBn);
+    const canonicalCropId = cropSelection?.ok ? cropSelection.canonicalId : canonical?.ok ? canonical.cropId : null;
+    const cropSeason = cropSelection?.ok ? cropSelection.season : canonical?.ok ? canonical.season : null;
+    const cropVariant = cropSelection?.ok ? cropSelection.variant : canonical?.ok ? canonical.variant : null;
     const { case: created } = createCase({
       crop: cropBn,
       diagnosisEvidence: {
@@ -147,8 +261,9 @@ export default function StructuredIntakeWizard({ C, onCaseCreated }) {
         source: "manual",
         alternatives: result.alternatives.map((d) => ({ diseaseName: d.name, diseaseNameBn: d.nameBn })),
         keySymptoms: [
-          SYMPTOM_TYPES.find((s) => s.id === symptomTypeId)?.bn,
-          PARTS.find((p) => p.id === partId)?.bn,
+          ...symptomIds.map((id) => WIZARD_SYMPTOMS.find((s) => s.id === id)?.labelBn),
+          ...partIds.map((id) => WIZARD_PARTS.find((p) => p.id === id)?.labelBn),
+          ...leafLocalizationLabelsBn(leafPatterns),
           // Cause-group triage — the upstream "what KIND of cause?" screen.
           result.triage?.top?.nameBn,
           OBSERVATION_DISTRIBUTIONS.find((d) => d.id === observation.distribution)?.labelBn,
@@ -170,9 +285,12 @@ export default function StructuredIntakeWizard({ C, onCaseCreated }) {
   const reset = () => {
     setStep(1);
     setCropId(null);
-    setPartId(null);
-    setSymptomTypeId(null);
-    setObservation({ distribution: null, environment: null, onset: null, leafAge: null });
+    setCropDisplay(null);
+    setShowAllCrops(false);
+    setPartIds([]);
+    setSymptomIds([]);
+    setLeafPatterns([]);
+    setObservation({ distribution: null, environment: null, onset: null });
     setPhotoName("");
     setSavedCaseId(null);
     setResult(null);
@@ -228,18 +346,33 @@ export default function StructuredIntakeWizard({ C, onCaseCreated }) {
   const previewRow =
     step === 5 || step === 6
       ? [
-          previewChip("ফসল", CROPS.find((c) => c.id === cropId)?.bn || "—"),
-          previewChip("অংশ", PARTS.find((p) => p.id === partId)?.bn || "—"),
-          previewChip("লক্ষণ", SYMPTOM_TYPES.find((s) => s.id === symptomTypeId)?.bn || "—"),
+          previewChip("ফসল", cropSelection?.labelBn || CROPS.find((c) => c.id === cropId)?.bn || "—"),
+          previewChip(
+            "অংশ",
+            partIds
+              .map((id) => WIZARD_PARTS.find((p) => p.id === id)?.labelBn)
+              .filter(Boolean)
+              .join(", ") || "—",
+          ),
+          previewChip(
+            "লক্ষণ",
+            symptomIds
+              .map((id) => WIZARD_SYMPTOMS.find((s) => s.id === id)?.labelBn)
+              .filter(Boolean)
+              .join(", ") || "—",
+          ),
+          observationChip("পাতায় অবস্থান", leafLocalizationLabelsBn(leafPatterns).join(", ")),
           observationChip("বিস্তার", OBSERVATION_DISTRIBUTIONS.find((d) => d.id === observation.distribution)?.labelBn),
           observationChip("পরিবেশ", OBSERVATION_ENVIRONMENTS.find((e) => e.id === observation.environment)?.labelBn),
           observationChip("সময়", OBSERVATION_ONSETS.find((o) => o.id === observation.onset)?.labelBn),
-          observationChip("পাতার বয়স", OBSERVATION_LEAF_AGES.find((l) => l.id === observation.leafAge)?.bn),
         ].filter(Boolean)
       : null;
 
   return (
-    <div style={{ ...cardStyle, padding: 0, overflow: "hidden", maxWidth: 640, margin: "0 auto" }}>
+    <div
+      data-testid="diagnosis-wizard"
+      style={{ ...cardStyle, padding: 0, overflow: "hidden", maxWidth: 640, margin: "0 auto" }}
+    >
       {/* Header + progress — persistent step title & progress (plan §7.2) */}
       <div
         style={{
@@ -288,66 +421,142 @@ export default function StructuredIntakeWizard({ C, onCaseCreated }) {
       </div>
 
       <div style={{ padding: 16 }}>
-        {/* STEP 1 — crop */}
+        {/* Compact context strip — what the diagnosis is being made against */}
+        <DiagnosisContextStrip context={context} weatherState={weatherStatus} C={T} />
+
+        {/* STEP 1 — crop (the crop database resolves every choice) */}
         {step === 1 && (
           <div>
             <StepHeader T={T} title="১. ফসল নির্বাচন করুন" required={STEP_REQUIRED[0]} why={STEP_WHY[0]} />
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(120px,1fr))", gap: 8 }}>
-              {CROPS.map((c) => (
+            {!showAllCrops ? (
+              <>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(120px,1fr))", gap: 8 }}>
+                  {CROPS.map((c) => {
+                    const resolved = resolveCropSelection(c.id, { fallbackLabelBn: c.bn });
+                    const active = cropDisplay === c.id;
+                    return (
+                      <button
+                        key={c.id}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() => selectCrop(c.id)}
+                        style={pillStyle(active)}
+                      >
+                        <span style={{ fontSize: 18 }}>{c.emoji}</span>
+                        <span>{resolved.labelBn || c.bn}</span>
+                      </button>
+                    );
+                  })}
+                </div>
                 <button
-                  key={c.id}
-                  onClick={() => {
-                    setCropId(c.id);
-                    setShowError(false);
+                  type="button"
+                  onClick={() => setShowAllCrops(true)}
+                  style={{
+                    width: "100%",
+                    minHeight: 44,
+                    marginTop: 10,
+                    padding: "10px 14px",
+                    borderRadius: 12,
+                    border: `1.5px solid ${T.border}`,
+                    background: T.bgMuted,
+                    color: T.primaryDark,
+                    cursor: "pointer",
+                    fontSize: 13,
+                    fontWeight: 700,
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    gap: 6,
                   }}
-                  style={pillStyle(cropId === c.id)}
                 >
-                  <span style={{ fontSize: 18 }}>{c.emoji}</span>
-                  <span>{c.bn}</span>
+                  🌱 সব ফসল দেখুন ({CROP_REGISTRY_COUNT}টি) →
                 </button>
-              ))}
-            </div>
+                {cropSelection && (
+                  <div style={{ fontSize: 11, color: T.textMuted, marginTop: 8, lineHeight: 1.6 }}>
+                    {cropSelection.ok ? (
+                      <>
+                        ✅ ফসল-ডিবেসে মিলেছে: {cropSelection.labelBn} ({cropSelection.canonicalId})
+                        {cropSelection.season ? ` · মৌসুম ${cropSelection.season}` : ""}
+                        {cropSelection.registryGroupBn ? ` · ${cropSelection.registryGroupBn}` : ""}
+                      </>
+                    ) : (
+                      <>❔ ফসল-ডিবেসে এই ফসলটি পাওয়া যায়নি — নির্ণয় সাধারণ রোগের তালিকা দিয়ে হবে।</>
+                    )}
+                  </div>
+                )}
+              </>
+            ) : (
+              <CropRegistryPicker
+                C={T}
+                onSelect={selectRegistryCrop}
+                onBack={() => setShowAllCrops(false)}
+                selectedDisplay={cropDisplay}
+              />
+            )}
           </div>
         )}
 
-        {/* STEP 2 — part */}
+        {/* STEP 2 — affected parts (the field guide's own grid, MULTI-select) */}
         {step === 2 && (
           <div>
-            <StepHeader T={T} title="২. কোন অংশ ক্ষতিগ্রস্ত?" required={STEP_REQUIRED[1]} why={STEP_WHY[1]} />
-            <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-              {PARTS.map((p) => (
-                <button
-                  key={p.id}
-                  onClick={() => {
-                    setPartId(p.id);
-                    setShowError(false);
-                  }}
-                  style={pillStyle(partId === p.id)}
-                >
-                  {p.bn}
-                </button>
-              ))}
+            <StepHeader T={T} title="২. কোন কোন অংশ ক্ষতিগ্রস্ত?" required={STEP_REQUIRED[1]} why={STEP_WHY[1]} />
+            <div style={{ fontSize: 11.5, color: T.textMuted, lineHeight: 1.6, marginBottom: 10 }}>
+              একাধিক অংশ নির্বাচন করা যাবে। কচি পাতা = উপরের/নতুন পাতা, পুরোনো পাতা = নিচের পাতা — দুই ধরনের পাতাতেই
+              থাকলে দুটোই নির্বাচন করুন (ফিল্ড গাইডের নিয়ম)।
             </div>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+              {WIZARD_PARTS.map((p) => {
+                const active = partIds.includes(p.id);
+                return (
+                  <button key={p.id} onClick={() => togglePart(p.id)} style={pillStyle(active)}>
+                    {p.icon} {p.labelBn}
+                    {active ? " ✓" : ""}
+                  </button>
+                );
+              })}
+            </div>
+            {(partIds.includes("young") || partIds.includes("old")) && (
+              <div style={{ marginTop: 14 }}>
+                <div style={{ fontSize: 12, fontWeight: 700, color: T.text, marginBottom: 6 }}>
+                  🍃 পাতায় লক্ষণ কোথায় দেখা যাচ্ছে?{" "}
+                  <span style={{ fontWeight: 400, color: T.textMuted }}>(ঐচ্ছিক — একাধিক নির্বাচন করা যাবে)</span>
+                </div>
+                <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+                  {LEAF_LOCALIZATION_OPTIONS.map((o) => {
+                    const active = leafPatterns.includes(o.id);
+                    return (
+                      <button key={o.id} onClick={() => toggleLeafPattern(o.id)} style={pillStyle(active)}>
+                        {o.icon} {o.labelBn}
+                        {active ? " ✓" : ""}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
           </div>
         )}
 
-        {/* STEP 3 — symptom type */}
+        {/* STEP 3 — symptoms (the field guide's 13 canonical, MULTI-select) */}
         {step === 3 && (
           <div>
-            <StepHeader T={T} title="৩. লক্ষণের ধরন" required={STEP_REQUIRED[2]} why={STEP_WHY[2]} />
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(140px,1fr))", gap: 8 }}>
-              {SYMPTOM_TYPES.map((s) => (
-                <button
-                  key={s.id}
-                  onClick={() => {
-                    setSymptomTypeId(s.id);
-                    setShowError(false);
-                  }}
-                  style={pillStyle(symptomTypeId === s.id)}
-                >
-                  {s.bn}
-                </button>
-              ))}
+            <StepHeader T={T} title="৩. কোন কোন লক্ষণ দেখা যাচ্ছে?" required={STEP_REQUIRED[2]} why={STEP_WHY[2]} />
+            <div style={{ fontSize: 11.5, color: T.textMuted, lineHeight: 1.6, marginBottom: 10 }}>
+              যতগুলো মিলে যায় নির্বাচন করুন — একাধিক লক্ষণ নির্ণয়কে নির্ভুল করে।
+            </div>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(150px,1fr))", gap: 8 }}>
+              {WIZARD_SYMPTOMS.map((s) => {
+                const active = symptomIds.includes(s.id);
+                return (
+                  <button key={s.id} onClick={() => toggleSymptom(s.id)} style={pillStyle(active)}>
+                    {s.icon} {s.labelBn}
+                    {active ? " ✓" : ""}
+                  </button>
+                );
+              })}
+              <button onClick={() => toggleSymptom("not_sure")} style={pillStyle(symptomIds.includes("not_sure"))}>
+                নিশ্চিত নই{symptomIds.includes("not_sure") ? " ✓" : ""}
+              </button>
             </div>
           </div>
         )}
@@ -383,14 +592,6 @@ export default function StructuredIntakeWizard({ C, onCaseCreated }) {
               options={OBSERVATION_ONSETS}
               value={observation.onset}
               onChange={(v) => setObservation((o) => ({ ...o, onset: v }))}
-            />
-            <ObservationGroup
-              T={T}
-              icon="🌱"
-              label="কোন পাতায় বেশি দেখা যাচ্ছে?"
-              options={OBSERVATION_LEAF_AGES}
-              value={observation.leafAge}
-              onChange={(v) => setObservation((o) => ({ ...o, leafAge: v }))}
             />
           </div>
         )}
@@ -463,6 +664,16 @@ export default function StructuredIntakeWizard({ C, onCaseCreated }) {
                 {/* Information review of the submitted inputs (plan §7.2) */}
                 {previewRow && (
                   <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 10 }}>{previewRow}</div>
+                )}
+
+                {/* The three context inputs: crop database, live location, risk */}
+                {result.context && (
+                  <DiagnosisContextPanel
+                    context={result.context}
+                    pool={result.pool}
+                    weatherState={weatherStatus}
+                    C={T}
+                  />
                 )}
 
                 {/* Agreement badge */}
@@ -769,6 +980,7 @@ function DiseaseResultCard({ d, conf, C, top }) {
     ) : null;
   return (
     <div
+      data-testid="diagnosis-species-card"
       style={{
         border: `1px solid ${top ? C.primary : C.border}`,
         borderRadius: 12,
@@ -787,6 +999,7 @@ function DiseaseResultCard({ d, conf, C, top }) {
         {conf > 0 && <span style={{ fontSize: 11, color: C.textMuted, fontWeight: 700 }}>{conf}%</span>}
       </div>
       <div style={{ fontSize: 11, color: C.textLight, marginTop: 2 }}>{d.name}</div>
+      {fieldRow("উৎস", d.sourceLabelBn, C.textMuted)}
       {fieldRow("ধরন", causalTypeBn(d.causalType), C.primary)}
       {listRow("নিরাপদ চিকিৎসা", d.greenList, C.success)}
       {listRow("সতর্কতামূলক চিকিৎসা", d.yellowList, C.warning)}

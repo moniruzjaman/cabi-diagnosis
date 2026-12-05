@@ -213,12 +213,37 @@ export const TRIAGE_ENVIRONMENTS = [
   { id: "saline", labelBn: "লবণাক্ত / খারাপ পানি", icon: "🧂" },
 ];
 
-/** Onset / timing (সময়) — field-diagnosis.js RULES.*.o */
+/** Onset / timing (সময়) — diagnosis-wizard.js + field-diagnosis.js RULES.*.o */
 export const TRIAGE_ONSETS = [
   { id: "sudden", labelBn: "হঠাৎ করেই শুরু", icon: "⚡" },
   { id: "after-weather", labelBn: "বৃষ্টি/তাপের পর", icon: "🌧️" },
   { id: "after-input", labelBn: "সার/স্প্রে/সেচের পর", icon: "🧪" },
   { id: "gradual", labelBn: "ধীরে ধীরে বাড়ছে", icon: "📈" },
+];
+
+/**
+ * Leaf localization (পাতার কোন অংশে) — app-level extension.
+ *
+ * The guide's nutrition group explicitly screens for "নির্দিষ্ট নকশার
+ * লক্ষণ" (characteristic pattern symptoms) and the viral group describes
+ * mosaic/vein patterns, but the source PWA has no dedicated WHERE-ON-THE-LEAF
+ * question — it only carries the edge-burn answer as the `margin` symptom.
+ * This vocabulary lets the wizard ask that question natively so leaf
+ * complaints can be localized exactly the way the guide reasons about them.
+ *
+ * "margin" (কিনারায়) is deliberately NOT listed: the guide models edge burn
+ * as the canonical SYMPTOM `margin`, so the wizard's কিনারায় answer maps
+ * onto that symptom id instead of a pattern.
+ */
+export const TRIAGE_LEAF_PATTERNS = [
+  { id: "veins", labelBn: "শিরা বরাবর", icon: "🌿", descriptionBn: "লক্ষণ পাতার শিরা ধরে ধরে দেখা যাচ্ছে।" },
+  {
+    id: "interveinal",
+    labelBn: "শিরার মাঝে",
+    icon: "🟡",
+    descriptionBn: "শিরার মাঝের অংশ হলুদ/ক্ষতিগ্রস্ত, শিরাগুলো তুলনামূলক সবুজ থাকে।",
+  },
+  { id: "wholeblade", labelBn: "পুরো পাতায়", icon: "🍃", descriptionBn: "লক্ষণ পাতার পুরো তলটিতেই ছড়িয়ে আছে।" },
 ];
 
 /**
@@ -259,6 +284,10 @@ export const CAUSE_GROUP_RULES = {
   viral: {
     symptoms: ["mosaic", "stunting", "curling"],
     parts: ["young"],
+    // App-level extension: mosaic viruses commonly show vein clearing /
+    // vein-banding, i.e. symptoms following the veins (উপরের গোষ্ঠী-বর্ণনা
+    // দেখুন: মোজাইক, পাতা কুঁকড়ানো).
+    leafPatterns: ["veins"],
     distributions: [],
     environments: [],
     onsets: [],
@@ -266,6 +295,10 @@ export const CAUSE_GROUP_RULES = {
   nutrition: {
     symptoms: ["yellow", "margin", "stunting"],
     parts: ["old", "young"],
+    // App-level extension: the group's own screening text asks for
+    // "নির্দিষ্ট নকশার লক্ষণ" — interveinal chlorosis (শিরার মাঝে হলুদ)
+    // is the characteristic nutrient-deficiency pattern.
+    leafPatterns: ["interveinal"],
     distributions: ["uniform"],
     environments: [],
     onsets: [],
@@ -493,6 +526,7 @@ const PART_BY_ID = new Map(TRIAGE_PARTS.map((p) => [p.id, p]));
 const DIST_BY_ID = new Map(TRIAGE_DISTRIBUTIONS.map((d) => [d.id, d]));
 const ENV_BY_ID = new Map(TRIAGE_ENVIRONMENTS.map((e) => [e.id, e]));
 const ONSET_BY_ID = new Map(TRIAGE_ONSETS.map((o) => [o.id, o]));
+const LEAF_PATTERN_BY_ID = new Map(TRIAGE_LEAF_PATTERNS.map((p) => [p.id, p]));
 const GROUP_BY_ID = new Map(CAUSE_GROUPS.map((g) => [g.id, g]));
 
 export const symptomLabelBn = (id) => SYMPTOM_BY_ID.get(id)?.labelBn || id;
@@ -500,5 +534,6 @@ export const partLabelBn = (id) => PART_BY_ID.get(id)?.labelBn || id;
 export const distributionLabelBn = (id) => DIST_BY_ID.get(id)?.labelBn || id;
 export const environmentLabelBn = (id) => ENV_BY_ID.get(id)?.labelBn || id;
 export const onsetLabelBn = (id) => ONSET_BY_ID.get(id)?.labelBn || id;
+export const leafPatternLabelBn = (id) => LEAF_PATTERN_BY_ID.get(id)?.labelBn || id;
 export const causeGroupById = (id) => GROUP_BY_ID.get(id) || null;
 export const fieldGuideCrop = (id) => FIELD_GUIDE_CROPS.find((c) => c.id === id) || null;
