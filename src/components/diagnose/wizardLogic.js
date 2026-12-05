@@ -363,16 +363,7 @@ export function scoreDiseaseMulti(disease, symptomTypeIds = [], organPartIds = [
  *   symptomTypeId?:string, symptomIds?:string[], leafPatterns?:string[],
  *   observation?:Object, context?:Object}} input
  */
-export function diagnose({
-  cropId,
-  partId,
-  partIds,
-  symptomTypeId,
-  symptomIds,
-  leafPatterns,
-  observation,
-  context,
-}) {
+export function diagnose({ cropId, partId, partIds, symptomTypeId, symptomIds, leafPatterns, observation, context }) {
   // ── Layer 0: normalize the guide-native selections ─────────────────────
   // Unknown ids are dropped (never guessed); কিনারায় becomes the canonical
   // `margin` symptom; নিশ্চিত নই is an honest "no symptom evidence" and
@@ -385,10 +376,7 @@ export function diagnose({
   const engineSymptomIds = marginLocalized ? [...canonicalSymptomIds, "margin"] : canonicalSymptomIds;
   const derivedOrgans = deriveOrganParts(guidePartIds);
   const organIds = [...derivedOrgans, ...(partId && !derivedOrgans.includes(partId) ? [partId] : [])];
-  const symptomTypeIds = [
-    ...deriveSymptomTypes(canonicalSymptomIds),
-    ...(symptomTypeId ? [symptomTypeId] : []),
-  ];
+  const symptomTypeIds = [...deriveSymptomTypes(canonicalSymptomIds), ...(symptomTypeId ? [symptomTypeId] : [])];
 
   // ── Layer 1: cause-group triage (the field guide's upstream screen) ──
   // Answers "what KIND of cause is this?" before the app commits to a

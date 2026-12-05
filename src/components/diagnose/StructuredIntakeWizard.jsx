@@ -349,11 +349,17 @@ export default function StructuredIntakeWizard({ C, onCaseCreated, coords, locat
           previewChip("ফসল", cropSelection?.labelBn || CROPS.find((c) => c.id === cropId)?.bn || "—"),
           previewChip(
             "অংশ",
-            partIds.map((id) => WIZARD_PARTS.find((p) => p.id === id)?.labelBn).filter(Boolean).join(", ") || "—",
+            partIds
+              .map((id) => WIZARD_PARTS.find((p) => p.id === id)?.labelBn)
+              .filter(Boolean)
+              .join(", ") || "—",
           ),
           previewChip(
             "লক্ষণ",
-            symptomIds.map((id) => WIZARD_SYMPTOMS.find((s) => s.id === id)?.labelBn).filter(Boolean).join(", ") || "—",
+            symptomIds
+              .map((id) => WIZARD_SYMPTOMS.find((s) => s.id === id)?.labelBn)
+              .filter(Boolean)
+              .join(", ") || "—",
           ),
           observationChip("পাতায় অবস্থান", leafLocalizationLabelsBn(leafPatterns).join(", ")),
           observationChip("বিস্তার", OBSERVATION_DISTRIBUTIONS.find((d) => d.id === observation.distribution)?.labelBn),
