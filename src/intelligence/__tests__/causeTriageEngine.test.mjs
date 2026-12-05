@@ -176,5 +176,32 @@ const bioticTriage = triageCauses(
 const fungalCoverage = groupSpeciesCoverage(bioticTriage, [{ id: "rice_blast", causalType: "fungal" }]);
 assert(fungalCoverage.hasSpecies === true, "a fungal group does have species-level candidates");
 
+// ── Leaf localization (পাতার কোন অংশে) — the app-level extension dimension ─
+// শিরার মাঝে (interveinal) is the guide's "নির্দিষ্ট নকশার লক্ষণ" nutrition
+// clue; unknown ids are dropped, and the localization counts as exactly ONE
+// provided dimension however many patterns were selected.
+const locObs = buildTriageObservation({
+  cropId: "rice",
+  symptomIds: ["yellow"],
+  partIds: ["old"],
+  leafPatterns: ["interveinal", "bogus"],
+});
+assert(locObs.leafPatterns.join(",") === "interveinal", "leafPatterns normalize: unknown ids dropped, order kept");
+assert(locObs.provided === 3, `localization counts as one provided dimension (got ${locObs.provided})`);
+
+const locTriage = triageCauses(locObs);
+const nutritionGroup = locTriage.groups.find((g) => g.id === "nutrition");
+assert(nutritionGroup.score >= 2, `interveinal yellowing scores nutrition (got ${nutritionGroup.score})`);
+assert(
+  nutritionGroup.matched.some((m) => m.dimension === "leaf-pattern" && m.value === "interveinal"),
+  "the leaf-pattern clue is reported as its own explainable dimension",
+);
+
+const veinTriage = triageCauses(buildTriageObservation({ cropId: "rice", leafPatterns: ["veins"] }));
+assert(
+  veinTriage.groups.find((g) => g.id === "viral").matched.some((m) => m.dimension === "leaf-pattern"),
+  "vein-following symptoms surface the viral group's leaf-pattern clue",
+);
+
 console.log(`\ncauseTriageEngine.test: ${pass} passed, ${fail} failed`);
 if (fail > 0) process.exit(1);

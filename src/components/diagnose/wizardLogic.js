@@ -21,8 +21,18 @@ import {
   triageCauses,
   applyTriagePrior,
   groupSpeciesCoverage,
+  SYMPTOM_TYPE_TO_TRIAGE_SYMPTOMS,
 } from "../../intelligence/causeTriageEngine.js";
-import { TRIAGE_DISTRIBUTIONS, TRIAGE_ENVIRONMENTS, TRIAGE_ONSETS } from "../../data/fieldGuideCauseGroups.js";
+import {
+  TRIAGE_DISTRIBUTIONS,
+  TRIAGE_ENVIRONMENTS,
+  TRIAGE_ONSETS,
+  TRIAGE_PARTS,
+  TRIAGE_SYMPTOMS,
+  TRIAGE_LEAF_PATTERNS,
+  symptomLabelBn,
+  leafPatternLabelBn,
+} from "../../data/fieldGuideCauseGroups.js";
 
 // Crops offered in Step 1. ids match diseaseEngine.js cropIds.
 export const CROPS = [
@@ -77,6 +87,110 @@ export const PART_KEYS = {
   whole: ["গাছ", "পুরো"],
 };
 
+// ── Field-guide-native question model (unified diagnosis language) ──────
+// The wizard asks the diagnostic-field-guide's OWN questions now, so the
+// two diagnosis apps speak the same language end to end:
+//   • parts     = the guide's 6-part grid — MULTI-select. কচি পাতা/ডগা is
+//     the guide's "upper / young leaves" answer, পুরোনো পাতা the "lower /
+//     old leaves" answer; selecting both IS the guide's "both" answer.
+//   • symptoms  = the guide's 13 canonical symptoms — MULTI-select.
+//   • leaf localization follow-up (পাতার কোথায়?): কিনারায় / শিরা বরাবর /
+//     শিরার মাঝে / পুরো পাতায়, shown when a leaf part is selected. The
+//     কিনারায় answer maps onto the guide's canonical `margin` symptom.
+// The coarse single-select taxonomies above (PARTS / SYMPTOM_TYPES) stay as
+// the SPECIES layer's scoring vocabulary; the bridges below translate
+// between the two without losing information.
+export const WIZARD_PARTS = TRIAGE_PARTS;
+export const WIZARD_SYMPTOMS = TRIAGE_SYMPTOMS;
+export const WIZARD_LEAF_PATTERNS = TRIAGE_LEAF_PATTERNS;
+
+/** পাতার কোথায়? — spatial follow-up when a leaf part is selected. */
+export const LEAF_LOCALIZATION_OPTIONS = [
+  { id: "margin", labelBn: "কিনারায় / পাতার প্রান্তে", icon: "🔥", mapsToSymptom: "margin" },
+  ...TRIAGE_LEAF_PATTERNS, // veins / interveinal / wholeblade
+];
+
+const LEAF_LOCALIZATION_BY_ID = new Map(LEAF_LOCALIZATION_OPTIONS.map((o) => [o.id, o]));
+const TRIAGE_PART_IDS = new Set(TRIAGE_PARTS.map((p) => p.id));
+const CANONICAL_SYMPTOM_IDS = new Set(TRIAGE_SYMPTOMS.map((s) => s.id));
+
+/** Guide part → organ part the species layer scores against. */
+export const GUIDE_PART_TO_ORGAN = {
+  young: "leaf", // upper / young leaves
+  old: "leaf", // lower / old leaves
+  stem: "stem",
+  flowerfruit: "fruit",
+  root: "root",
+  whole: "whole",
+};
+
+/**
+ * Canonical symptom → coarse wizard symptom type(s), derived by inverting
+ * SYMPTOM_TYPE_TO_TRIAGE_SYMPTOMS so the mapping stays single-sourced.
+ */
+export const CANONICAL_TO_SYMPTOM_TYPES = (() => {
+  const map = {};
+  for (const [type, ids] of Object.entries(SYMPTOM_TYPE_TO_TRIAGE_SYMPTOMS)) {
+    for (const id of ids) (map[id] || (map[id] = [])).push(type);
+  }
+  return map;
+})();
+
+/** Keep only ids the triage engine actually knows; unknown stays unknown. */
+export function normalizeGuideSymptomIds(symptomIds = []) {
+  const out = [];
+  for (const id of Array.isArray(symptomIds) ? symptomIds : []) {
+    if (CANONICAL_SYMPTOM_IDS.has(id) && !out.includes(id)) out.push(id);
+  }
+  return out;
+}
+
+/** Keep only guide-native part ids (young/old/root/stem/flowerfruit/whole). */
+export function normalizeGuidePartIds(partIds = []) {
+  const out = [];
+  for (const id of Array.isArray(partIds) ? partIds : []) {
+    if (TRIAGE_PART_IDS.has(id) && !out.includes(id)) out.push(id);
+  }
+  return out;
+}
+
+/** Leaf-localization answers the farmer gave, in selection order. */
+export function normalizeLeafPatterns(leafPatterns = []) {
+  const out = [];
+  for (const id of Array.isArray(leafPatterns) ? leafPatterns : []) {
+    if (LEAF_LOCALIZATION_BY_ID.has(id) && !out.includes(id)) out.push(id);
+  }
+  return out;
+}
+
+/** Guide parts → organ parts (leaf/stem/fruit/root/whole) for scoring. */
+export function deriveOrganParts(guidePartIds = []) {
+  const out = [];
+  for (const id of guidePartIds) {
+    const organ = GUIDE_PART_TO_ORGAN[id];
+    if (organ && !out.includes(organ)) out.push(organ);
+  }
+  return out;
+}
+
+/** Canonical symptoms → coarse symptom types for the species layer. */
+export function deriveSymptomTypes(symptomIds = []) {
+  const out = [];
+  for (const id of symptomIds) {
+    for (const type of CANONICAL_TO_SYMPTOM_TYPES[id] || []) {
+      if (!out.includes(type)) out.push(type);
+    }
+  }
+  return out;
+}
+
+/** Bangla labels for a localization selection (for evidence lines). */
+export function leafLocalizationLabelsBn(leafPatterns = []) {
+  return normalizeLeafPatterns(leafPatterns)
+    .map((id) => LEAF_LOCALIZATION_BY_ID.get(id)?.labelBn || leafPatternLabelBn(id))
+    .filter(Boolean);
+}
+
 export const STEPS = ["ফসল", "অংশ", "লক্ষণ", "মাঠ", "ছবি", "ফলাফল"];
 export const STEP_ICONS = ["🌾", "🍃", "🔎", "📍", "📷", "✅"];
 // Which steps block "পরবর্তী" until a selection is made. The field
@@ -84,8 +198,8 @@ export const STEP_ICONS = ["🌾", "🍃", "🔎", "📍", "📷", "✅"];
 export const STEP_REQUIRED = [true, true, true, false, false, false];
 export const STEP_HELP = [
   "কোন ফসলে সমস্যা হচ্ছে?",
-  "গাছের কোন অংশে আগে লক্ষ করেছেন?",
-  "সবচেয়ে কাছাকাছি লক্ষণটি বেছে নিন।",
+  "গাছের কোন কোন অংশ ক্ষতিগ্রস্ত? একাধিক নির্বাচন করা যাবে — কচি (উপরের) ও পুরোনো (নিচের) পাতা দুটোতেই থাকলে দুটোই দিন।",
+  "মিলে যায় এমন সব লক্ষণ নির্বাচন করুন — একাধিক লক্ষণ নির্ণয়কে নির্ভুল করে।",
   "মাঠে কীভাবে ছড়িয়েছে ও পরিবেশ কেমন — কারণ আলাদা করতে সবচেয়ে বেশি কাজে লাগে।",
   "ছবি দিলে মিলিয়ে দেখা আরও সহজ হবে।",
   "সম্ভাব্য কারণ ও পরের পদক্ষেপ দেখুন।",
@@ -93,8 +207,8 @@ export const STEP_HELP = [
 // One-sentence "why this matters" per step (plan §7.2).
 export const STEP_WHY = [
   "ফসল জানা থাকলে শুধু সেই ফসলের রোগের তালিকা মিলানো হয় — ভুল ধরার সম্ভাবনা কমে।",
-  "একই রোগ পাতা ও শিকড়ে ভিন্নভাবে দেখা যায়; অংশ জানলে মিল বেশি নির্ভুল হয়।",
-  "লক্ষণের ধরনই নির্ণয়ের মূল সূত্র — এটি সঠিক হলে ফলাফল বেশি আস্থার যোগ্য হয়।",
+  "কচি (উপরের) বনাম পুরোনো (নিচের) পাতার লক্ষণ আলাদা কারণ নির্দেশ করে — ফিল্ড গাইডের প্রশ্ন এটাই।",
+  "লক্ষণের ধরনই নির্ণয়ের মূল সূত্র — একাধিক লক্ষণ দিলে মিল বেশি নির্ভুল হয়।",
   "কারণগোষ্ঠী (পোকা/ছত্রাক/ব্যাকটেরিয়া/ভাইরাস/পুষ্টি) আলাদা করতে বিস্তার, পরিবেশ ও সময়ের লক্ষণ সবচেয়ে বেশি কাজে লাগে।",
   "ছবি বাধ্যতামূলক নয়; দিলে মাঠ যাচাইয়ে তুলনা সহজ হয়। ছবি ব্রাউজারেই থাকে।",
   "এটি প্রাথমিক পরামর্শ — মাঠে মিলিয়ে নিশ্চিত করে তবেই ব্যবস্থা নিন।",
@@ -127,8 +241,10 @@ export const STEP_ERROR_BN = {
  */
 export function canAdvance(step, sel = {}) {
   if (step === 1) return !!sel.cropId;
-  if (step === 2) return !!sel.partId;
-  if (step === 3) return !!sel.symptomTypeId;
+  // Multi-select steps: at least one chip selected. The legacy single ids
+  // (partId / symptomTypeId) are still honoured so old callers keep working.
+  if (step === 2) return (Array.isArray(sel.partIds) && sel.partIds.length > 0) || !!sel.partId;
+  if (step === 3) return (Array.isArray(sel.symptomIds) && sel.symptomIds.length > 0) || !!sel.symptomTypeId;
   if (step === 4) return true; // field observation optional
   if (step === 5) return true; // photo optional
   return false;
@@ -202,17 +318,76 @@ export function scoreDisease(disease, symptomTypeId, partId) {
  * When no context is passed the result is exactly what it was before the
  * context layer existed — the diagnosis never depends on the network.
  *
- * @param {{cropId?:string, partId?:string, symptomTypeId?:string,
+/**
+ * Score a candidate disease against EVERY selected symptom type × organ
+ * part combination and take the best. Empty type list (e.g. only
+ * "নিশ্চিত নই") scores the flat 40 floor, exactly like the old single
+ * "not_sure" path.
+ */
+export function scoreDiseaseMulti(disease, symptomTypeIds = [], organPartIds = []) {
+  let best = 40;
+  const organs = organPartIds.length ? organPartIds : [null];
+  for (const typeId of symptomTypeIds) {
+    for (const organId of organs) {
+      best = Math.max(best, scoreDisease(disease, typeId, organId));
+    }
+  }
+  return best;
+}
+
+/**
+ * Build a ranked diagnosis from the structured inputs, then merge via
+ * the Phase 5 diagnosisMerger (single symptom_wizard source → the merger
+ * still dedups + assigns agreement + modelLimitations).
+ *
+ * The question model is the diagnostic-field-guide's own (see the
+ * field-guide-native block above): `partIds` / `symptomIds` are the
+ * guide's MULTI-select vocabularies and `leafPatterns` the পাতার-কোথায়
+ * follow-up (কিনারায় maps onto the canonical `margin` symptom). The
+ * legacy single ids (`partId`, `symptomTypeId`) and the old
+ * `observation.leafAge` remain fully supported — the triage engine folds
+ * them into the same canonical observation.
+ *
+ * `context` is OPTIONAL. When it is present it is a DiagnosisContext built
+ * by buildDiagnosisContext() (crop database + live location + weather risk)
+ * and its priors — the district, the current Bangla month and the risk
+ * radar's top disease — nudge the candidate confidences. The priors are
+ * conservative by construction: a matching candidate gains a few points,
+ * a NON-matching candidate is NEVER penalised, and a candidate whose
+ * taxonomy is unknown is never touched at all.
+ *
+ * When no context is passed the result is exactly what it was before the
+ * context layer existed — the diagnosis never depends on the network.
+ *
+ * @param {{cropId?:string, partId?:string, partIds?:string[],
+ *   symptomTypeId?:string, symptomIds?:string[], leafPatterns?:string[],
  *   observation?:Object, context?:Object}} input
  */
-export function diagnose({ cropId, partId, symptomTypeId, observation, context }) {
+export function diagnose({ cropId, partId, partIds, symptomTypeId, symptomIds, leafPatterns, observation, context }) {
+  // ── Layer 0: normalize the guide-native selections ─────────────────────
+  // Unknown ids are dropped (never guessed); কিনারায় becomes the canonical
+  // `margin` symptom; নিশ্চিত নই is an honest "no symptom evidence" and
+  // never reaches the engine as a symptom id.
+  const guidePartIds = normalizeGuidePartIds(partIds);
+  const canonicalSymptomIds = normalizeGuideSymptomIds(symptomIds);
+  const localization = normalizeLeafPatterns(leafPatterns);
+  const marginLocalized = localization.includes("margin");
+  const patternIds = localization.filter((id) => id !== "margin");
+  const engineSymptomIds = marginLocalized ? [...canonicalSymptomIds, "margin"] : canonicalSymptomIds;
+  const derivedOrgans = deriveOrganParts(guidePartIds);
+  const organIds = [...derivedOrgans, ...(partId && !derivedOrgans.includes(partId) ? [partId] : [])];
+  const symptomTypeIds = [...deriveSymptomTypes(canonicalSymptomIds), ...(symptomTypeId ? [symptomTypeId] : [])];
+
   // ── Layer 1: cause-group triage (the field guide's upstream screen) ──
   // Answers "what KIND of cause is this?" before the app commits to a
   // disease name. The triage also carries the field-verification checks.
   const triageObservation = buildTriageObservation({
     cropId,
+    partIds: guidePartIds,
     partId,
+    symptomIds: engineSymptomIds,
     symptomTypeId,
+    leafPatterns: patternIds,
     ...(observation || {}),
   });
   const triage = triageCauses(triageObservation);
@@ -233,16 +408,26 @@ export function diagnose({ cropId, partId, symptomTypeId, observation, context }
   const groupPenalty = coverage.hasSpecies ? 0 : 8;
 
   // The crop disease database scores with its own matcher (IDF-weighted
-  // symptom overlap), on top of the wizard's symptom rules.
+  // symptom overlap), on top of the wizard's symptom rules. Every selected
+  // canonical symptom + organ contributes its Bangla label; "নিশ্চিত নই"
+  // contributes nothing (honest "no evidence").
   const userSymptoms = [
-    SYMPTOM_TYPES.find((s) => s.id === symptomTypeId)?.bn,
-    PARTS.find((p) => p.id === partId)?.bn,
+    ...canonicalSymptomIds.map((id) => symptomLabelBn(id)),
+    ...organIds.map((id) => PARTS.find((p) => p.id === id)?.bn),
   ].filter(Boolean);
   const dbScores = scoreCropDbCandidates(selection.cropDbKey, userSymptoms);
 
+  // Bangla evidence strings for what the farmer actually selected.
+  const symptomTextBn = canonicalSymptomIds.map((id) => symptomLabelBn(id)).join(", ");
+  const organTextBn = organIds
+    .map((id) => PARTS.find((p) => p.id === id)?.bn)
+    .filter(Boolean)
+    .join(", ");
+  const localizationTextBn = leafLocalizationLabelsBn(localization).join(", ");
+
   const matches = candidates
     .map((d) => {
-      const rulesBase = scoreDisease(d, symptomTypeId, partId);
+      const rulesBase = scoreDiseaseMulti(d, symptomTypeIds, organIds);
       const dbMatch = dbScores.get(diseaseNameKey(d.name));
       const dbBase = dbMatch ? cropDbConfidence(dbMatch) : null;
       // Two independent heuristics — the more confident one is used.
@@ -257,10 +442,13 @@ export function diagnose({ cropId, partId, symptomTypeId, observation, context }
         confidence = contextPrior.confidence;
       }
       const evidence = [
-        `${d.nameBn} — ${SYMPTOM_TYPES.find((s) => s.id === symptomTypeId)?.bn || "লক্ষণ"}`,
-        `ক্ষতিগ্রস্ত অংশ: ${PARTS.find((p) => p.id === partId)?.bn || ""}`,
+        `${d.nameBn} — ${symptomTextBn || "লক্ষণ"}`,
+        `ক্ষতিগ্রস্ত অংশ: ${organTextBn || ""}`,
         `উৎস: ${d.sourceLabelBn || "প্রজাতি ডেটাবেস"}`,
       ];
+      if (localizationTextBn) {
+        evidence.push(`পাতায় অবস্থান: ${localizationTextBn}`);
+      }
       if (triage.top) {
         evidence.push(`কারণগোষ্ঠী স্ক্রিনিং: ${triage.top.nameBn} (${triage.top.score}টি মিলের সূত্র)`);
       }
@@ -294,6 +482,16 @@ export function diagnose({ cropId, partId, symptomTypeId, observation, context }
     candidatesCount: candidates.length,
     triage,
     triageCoverage: coverage,
+    // The guide-native selections the diagnosis was made against (after
+    // normalization: কিনারায় already folded into symptomIds as `margin`,
+    // so the pattern list carries only the true spatial patterns).
+    selections: {
+      partIds: guidePartIds,
+      symptomIds: engineSymptomIds,
+      leafPatterns: patternIds,
+      organParts: organIds,
+      symptomTypes: symptomTypeIds,
+    },
     // The context travels with the result so the UI can render exactly the
     // crop / location / risk the diagnosis was made against.
     context: context || null,

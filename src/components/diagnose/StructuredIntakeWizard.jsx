@@ -36,8 +36,10 @@ import { buildDiagnosisContext } from "../../intelligence/diagnosisContext.js";
 import { Button, Badge, EmptyState, ActionBlock } from "../ui/index.js";
 import {
   CROPS,
-  PARTS,
-  SYMPTOM_TYPES,
+  WIZARD_PARTS,
+  WIZARD_SYMPTOMS,
+  LEAF_LOCALIZATION_OPTIONS,
+  leafLocalizationLabelsBn,
   STEPS,
   STEP_ICONS,
   STEP_REQUIRED,
@@ -47,7 +49,6 @@ import {
   OBSERVATION_DISTRIBUTIONS,
   OBSERVATION_ENVIRONMENTS,
   OBSERVATION_ONSETS,
-  OBSERVATION_LEAF_AGES,
   nextNav,
   backNav,
   completeAnalysis,
@@ -76,16 +77,23 @@ export default function StructuredIntakeWizard({ C, onCaseCreated, coords, locat
   // database, never trusted as an identity on its own.
   const [cropDisplay, setCropDisplay] = useState(null);
   const [showAllCrops, setShowAllCrops] = useState(false);
-  const [partId, setPartId] = useState(null);
-  const [symptomTypeId, setSymptomTypeId] = useState(null);
-  // Step 4 — field observation (optional). These four observations feed the
+  // Field-guide-native MULTI-selects — the guide's own part & symptom grids.
+  // কচি পাতা/ডগা (young) = upper leaves, পুরোনো পাতা (old) = lower leaves;
+  // selecting both IS the guide's "both" answer.
+  const [partIds, setPartIds] = useState([]);
+  const [symptomIds, setSymptomIds] = useState([]);
+  // পাতার কোথায়? — spatial follow-up (কিনারায় / শিরা বরাবর / শিরার মাঝে /
+  // পুরো পাতায়) shown when a leaf part is selected.
+  const [leafPatterns, setLeafPatterns] = useState([]);
+  // Step 4 — field observation (optional). These three observations feed the
   // cause-group triage layer: they separate pest / fungal / bacterial /
   // viral / nutrition / water / weather far better than a symptom alone.
+  // (Leaf position young/old now lives in the step-2 part grid, exactly as
+  // the diagnostic-field-guide asks it.)
   const [observation, setObservation] = useState({
     distribution: null,
     environment: null,
     onset: null,
-    leafAge: null,
   });
   const [photoName, setPhotoName] = useState("");
   const [savedCaseId, setSavedCaseId] = useState(null);
@@ -174,19 +182,33 @@ export default function StructuredIntakeWizard({ C, onCaseCreated, coords, locat
     accent: theme.accent || "#F0B90B",
   };
 
+  // Multi-select toggles — the field guide's grids allow several answers,
+  // which is what makes "upper AND lower leaves" a first-class reply.
+  const togglePart = (id) => {
+    setPartIds((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]));
+    setShowError(false);
+  };
+  const toggleSymptom = (id) => {
+    setSymptomIds((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]));
+    setShowError(false);
+  };
+  const toggleLeafPattern = (id) => {
+    setLeafPatterns((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]));
+  };
+
   const next = () => {
-    const s = nextNav({ step, cropId, partId, symptomTypeId, showError });
+    const s = nextNav({ step, cropId, partIds, symptomIds, showError });
     if (s.pendingAnalysis) {
       // Meaningful loading state (plan §7.2): the rule-based match runs
       // fully offline; the short delay communicates what is happening.
       setShowError(false);
       setAnalyzing(true);
       analyzeTimer.current = setTimeout(() => {
-        setResult(diagnose({ cropId, partId, symptomTypeId, observation, context }));
+        setResult(diagnose({ cropId, partIds, symptomIds, leafPatterns, observation, context }));
         setAnalyzing(false);
         // Land on the result step via the shared pure helper so the
         // component can never drift from wizardLogic's step model.
-        setStep(completeAnalysis({ step, cropId, partId, symptomTypeId, observation }).step);
+        setStep(completeAnalysis({ step, cropId, partIds, symptomIds, observation }).step);
       }, 650);
       return;
     }
@@ -239,8 +261,9 @@ export default function StructuredIntakeWizard({ C, onCaseCreated, coords, locat
         source: "manual",
         alternatives: result.alternatives.map((d) => ({ diseaseName: d.name, diseaseNameBn: d.nameBn })),
         keySymptoms: [
-          SYMPTOM_TYPES.find((s) => s.id === symptomTypeId)?.bn,
-          PARTS.find((p) => p.id === partId)?.bn,
+          ...symptomIds.map((id) => WIZARD_SYMPTOMS.find((s) => s.id === id)?.labelBn),
+          ...partIds.map((id) => WIZARD_PARTS.find((p) => p.id === id)?.labelBn),
+          ...leafLocalizationLabelsBn(leafPatterns),
           // Cause-group triage — the upstream "what KIND of cause?" screen.
           result.triage?.top?.nameBn,
           OBSERVATION_DISTRIBUTIONS.find((d) => d.id === observation.distribution)?.labelBn,
@@ -264,9 +287,10 @@ export default function StructuredIntakeWizard({ C, onCaseCreated, coords, locat
     setCropId(null);
     setCropDisplay(null);
     setShowAllCrops(false);
-    setPartId(null);
-    setSymptomTypeId(null);
-    setObservation({ distribution: null, environment: null, onset: null, leafAge: null });
+    setPartIds([]);
+    setSymptomIds([]);
+    setLeafPatterns([]);
+    setObservation({ distribution: null, environment: null, onset: null });
     setPhotoName("");
     setSavedCaseId(null);
     setResult(null);
@@ -323,12 +347,24 @@ export default function StructuredIntakeWizard({ C, onCaseCreated, coords, locat
     step === 5 || step === 6
       ? [
           previewChip("ফসল", cropSelection?.labelBn || CROPS.find((c) => c.id === cropId)?.bn || "—"),
-          previewChip("অংশ", PARTS.find((p) => p.id === partId)?.bn || "—"),
-          previewChip("লক্ষণ", SYMPTOM_TYPES.find((s) => s.id === symptomTypeId)?.bn || "—"),
+          previewChip(
+            "অংশ",
+            partIds
+              .map((id) => WIZARD_PARTS.find((p) => p.id === id)?.labelBn)
+              .filter(Boolean)
+              .join(", ") || "—",
+          ),
+          previewChip(
+            "লক্ষণ",
+            symptomIds
+              .map((id) => WIZARD_SYMPTOMS.find((s) => s.id === id)?.labelBn)
+              .filter(Boolean)
+              .join(", ") || "—",
+          ),
+          observationChip("পাতায় অবস্থান", leafLocalizationLabelsBn(leafPatterns).join(", ")),
           observationChip("বিস্তার", OBSERVATION_DISTRIBUTIONS.find((d) => d.id === observation.distribution)?.labelBn),
           observationChip("পরিবেশ", OBSERVATION_ENVIRONMENTS.find((e) => e.id === observation.environment)?.labelBn),
           observationChip("সময়", OBSERVATION_ONSETS.find((o) => o.id === observation.onset)?.labelBn),
-          observationChip("পাতার বয়স", OBSERVATION_LEAF_AGES.find((l) => l.id === observation.leafAge)?.bn),
         ].filter(Boolean)
       : null;
 
@@ -460,44 +496,67 @@ export default function StructuredIntakeWizard({ C, onCaseCreated, coords, locat
           </div>
         )}
 
-        {/* STEP 2 — part */}
+        {/* STEP 2 — affected parts (the field guide's own grid, MULTI-select) */}
         {step === 2 && (
           <div>
-            <StepHeader T={T} title="২. কোন অংশ ক্ষতিগ্রস্ত?" required={STEP_REQUIRED[1]} why={STEP_WHY[1]} />
-            <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-              {PARTS.map((p) => (
-                <button
-                  key={p.id}
-                  onClick={() => {
-                    setPartId(p.id);
-                    setShowError(false);
-                  }}
-                  style={pillStyle(partId === p.id)}
-                >
-                  {p.bn}
-                </button>
-              ))}
+            <StepHeader T={T} title="২. কোন কোন অংশ ক্ষতিগ্রস্ত?" required={STEP_REQUIRED[1]} why={STEP_WHY[1]} />
+            <div style={{ fontSize: 11.5, color: T.textMuted, lineHeight: 1.6, marginBottom: 10 }}>
+              একাধিক অংশ নির্বাচন করা যাবে। কচি পাতা = উপরের/নতুন পাতা, পুরোনো পাতা = নিচের পাতা — দুই ধরনের পাতাতেই
+              থাকলে দুটোই নির্বাচন করুন (ফিল্ড গাইডের নিয়ম)।
             </div>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+              {WIZARD_PARTS.map((p) => {
+                const active = partIds.includes(p.id);
+                return (
+                  <button key={p.id} onClick={() => togglePart(p.id)} style={pillStyle(active)}>
+                    {p.icon} {p.labelBn}
+                    {active ? " ✓" : ""}
+                  </button>
+                );
+              })}
+            </div>
+            {(partIds.includes("young") || partIds.includes("old")) && (
+              <div style={{ marginTop: 14 }}>
+                <div style={{ fontSize: 12, fontWeight: 700, color: T.text, marginBottom: 6 }}>
+                  🍃 পাতায় লক্ষণ কোথায় দেখা যাচ্ছে?{" "}
+                  <span style={{ fontWeight: 400, color: T.textMuted }}>(ঐচ্ছিক — একাধিক নির্বাচন করা যাবে)</span>
+                </div>
+                <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+                  {LEAF_LOCALIZATION_OPTIONS.map((o) => {
+                    const active = leafPatterns.includes(o.id);
+                    return (
+                      <button key={o.id} onClick={() => toggleLeafPattern(o.id)} style={pillStyle(active)}>
+                        {o.icon} {o.labelBn}
+                        {active ? " ✓" : ""}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
           </div>
         )}
 
-        {/* STEP 3 — symptom type */}
+        {/* STEP 3 — symptoms (the field guide's 13 canonical, MULTI-select) */}
         {step === 3 && (
           <div>
-            <StepHeader T={T} title="৩. লক্ষণের ধরন" required={STEP_REQUIRED[2]} why={STEP_WHY[2]} />
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(140px,1fr))", gap: 8 }}>
-              {SYMPTOM_TYPES.map((s) => (
-                <button
-                  key={s.id}
-                  onClick={() => {
-                    setSymptomTypeId(s.id);
-                    setShowError(false);
-                  }}
-                  style={pillStyle(symptomTypeId === s.id)}
-                >
-                  {s.bn}
-                </button>
-              ))}
+            <StepHeader T={T} title="৩. কোন কোন লক্ষণ দেখা যাচ্ছে?" required={STEP_REQUIRED[2]} why={STEP_WHY[2]} />
+            <div style={{ fontSize: 11.5, color: T.textMuted, lineHeight: 1.6, marginBottom: 10 }}>
+              যতগুলো মিলে যায় নির্বাচন করুন — একাধিক লক্ষণ নির্ণয়কে নির্ভুল করে।
+            </div>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(150px,1fr))", gap: 8 }}>
+              {WIZARD_SYMPTOMS.map((s) => {
+                const active = symptomIds.includes(s.id);
+                return (
+                  <button key={s.id} onClick={() => toggleSymptom(s.id)} style={pillStyle(active)}>
+                    {s.icon} {s.labelBn}
+                    {active ? " ✓" : ""}
+                  </button>
+                );
+              })}
+              <button onClick={() => toggleSymptom("not_sure")} style={pillStyle(symptomIds.includes("not_sure"))}>
+                নিশ্চিত নই{symptomIds.includes("not_sure") ? " ✓" : ""}
+              </button>
             </div>
           </div>
         )}
@@ -533,14 +592,6 @@ export default function StructuredIntakeWizard({ C, onCaseCreated, coords, locat
               options={OBSERVATION_ONSETS}
               value={observation.onset}
               onChange={(v) => setObservation((o) => ({ ...o, onset: v }))}
-            />
-            <ObservationGroup
-              T={T}
-              icon="🌱"
-              label="কোন পাতায় বেশি দেখা যাচ্ছে?"
-              options={OBSERVATION_LEAF_AGES}
-              value={observation.leafAge}
-              onChange={(v) => setObservation((o) => ({ ...o, leafAge: v }))}
             />
           </div>
         )}
