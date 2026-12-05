@@ -25,9 +25,8 @@ diagnosis (stage 5) predates both.
 | --- | --- |
 | `docs/diagnosis-context/diagnosis-pipeline.html` | The page itself. One file, ~383 KB, all CSS/JS/fonts inlined. |
 | `docs/diagnosis-context/diagnosis-pipeline.md` | This note. |
-The two full-page screenshots (1280 px and 390 px) are capture artifacts. They are attached
-to the pull request instead of being committed: the branch transport available for this
-change carries text only and would corrupt binary files.
+The two full-page screenshots (1280 px and 390 px) are capture artifacts, committed next to
+this note.
 The two full-page screenshots (1280 px and 390 px) are capture artifacts. They are attached
 to the pull request instead of being committed: the branch transport available for this
 change carries text only and would corrupt binary files.
@@ -160,9 +159,7 @@ Rendered in headless Chromium (Playwright) with **every http(s) request aborted*
 | Page size | ~383 KB, single file |
 
 Screenshots were taken after scrolling the full page so that every scroll-reveal section was
-triggered before capture, at 1280 px and 390 px. They are attached to the pull request
-rather than committed — the branch transport used for this change is text-only and would
-corrupt binary files.
+triggered before capture, at 1280 px and 390 px. They are committed next to this note.
 
 Every number that appears in the rendered page text was listed and reconciled:
 `0–25, 26–50, 51–75, 76–100, 0–100, 0.2, 0.3, 0.5, 1–5, 01–05, 2, 4, 6, 7, 11, 13, 14, 19,
