@@ -3,6 +3,7 @@ import { useState, useRef, useEffect, useCallback } from "react";
 import { diagnoseOffline, enrichDiagnosisWithImages } from "./offline/index";
 import VitSuggestions from "./offline/VitSuggestions";
 import { lightThemeFull, darkThemeFull, getPreferredTheme } from "./data/themes";
+import { resolveShellPosition, toDiagnosisPosition } from "./utils/locationPosition.js";
 import { CROP_CALENDAR } from "./data/cropCalendar";
 import {
   CROP_DISEASES,
@@ -526,6 +527,13 @@ const AREA_CHIPS = [
   { label: "সমস্ত মাঠ", value: "সমস্ত মাঠ" },
 ];
 const IMAGE_LABELS = ["সম্পূর্ণ গাছ", "পাতা সামনে", "পাতা পেছনে", "কাণ্ড/ডাল"];
+// The fallback point for the HOME-SCREEN weather widget only, used when the
+// IP-geolocation payload carries no coordinates. It is deliberately NOT a
+// diagnosis position: it never enters `coords`, so the diagnosis reports
+// the location as unavailable instead of attributing a district nobody
+// measured.
+const FALLBACK_WEATHER_LAT = 23.685;
+const FALLBACK_WEATHER_LON = 90.356;
 const DURATION_CHIPS = [
   { label: "আজই", value: "আজই শুরু" },
   { label: "১-২ দিন", value: "১-২ দিন আগে" },
@@ -1018,17 +1026,31 @@ export default function UdbhidGoenda() {
   const fetchByIP = useCallback(async () => {
     try {
       const d = await (await fetch("https://ip-api.com/json/?fields=lat,lon,city,regionName")).json();
-      if (d.lat && d.lon) {
-        setCoords({ lat: d.lat, lon: d.lon });
-        setLocationSource("ip");
+      const resolved = resolveShellPosition(d);
+      if (resolved.position) {
+        setCoords(resolved.position);
+        setLocationSource(resolved.source);
         setLocationName([d.city, d.regionName, "Bangladesh"].filter(Boolean).join(", "));
-        await fetchWeather(d.lat, d.lon);
+        await fetchWeather(resolved.position.lat, resolved.position.lon);
         const m = findDistrictMatch(d.city, d.regionName);
         if (m) setForm((f) => ({ ...f, district: f.district || m }));
       } else {
-        setCoords({ lat: 23.685, lon: 90.356 });
+        // The IP payload carried NO coordinates, so there is NO position.
+        // `coords` stays null on purpose: it is the position the diagnosis
+        // is attributed to, and a hardcoded fallback (the old Dhaka
+        // default) would be shown to the farmer as a real reading — the
+        // diagnosis would then carry a district nobody measured and the
+        // risk score of a place the farmer is not in. No location source is
+        // set either, so the context engine reports the location as
+        // unavailable instead of guessing one.
+        //
+        // The home-screen weather widget is a SEPARATE, pre-existing
+        // concern: it keeps its own fallback coordinate so the widget can
+        // still show a national forecast. That coordinate never flows into
+        // `coords` and is never used by the diagnosis.
+        setCoords(null);
         setLocationName("Bangladesh");
-        await fetchWeather(23.685, 90.356);
+        await fetchWeather(FALLBACK_WEATHER_LAT, FALLBACK_WEATHER_LON);
       }
     } catch {}
   }, [fetchWeather]);
@@ -1039,10 +1061,20 @@ export default function UdbhidGoenda() {
     if (navigator.geolocation) {
       navigator.geolocation.getCurrentPosition(
         async (pos) => {
-          const { latitude: lat, longitude: lon } = pos.coords;
-          setCoords({ lat, lon });
-          setLocationSource("gps");
-          await Promise.all([fetchWeather(lat, lon), reverseGeocode(lat, lon)]);
+          const { latitude: lat, longitude: lon, accuracy } = pos.coords;
+          // The reported GPS accuracy travels with the position: the
+          // diagnosis shows its precision tier honestly and a reading worse
+          // than 25 m is never used as a diagnosis prior.
+          const reading = toDiagnosisPosition({ lat, lon, accuracy }, "gps");
+          if (reading) {
+            setCoords({
+              lat: reading.latitude,
+              lon: reading.longitude,
+              accuracy: reading.accuracyMeters,
+            });
+            setLocationSource(reading.source);
+            await Promise.all([fetchWeather(reading.latitude, reading.longitude), reverseGeocode(reading.latitude, reading.longitude)]);
+          }
           setWeatherLoading(false);
         },
         async () => {
@@ -2171,7 +2203,13 @@ ${offlineResult.ipmRecommendations.prevention.map((item, idx) => `${idx + 1}. ${
                         >
                           ✕ বন্ধ
                         </button>
-                        <StructuredIntakeWizard C={C} onCaseCreated={() => setShowWizard(false)} />
+                        <StructuredIntakeWizard
+                          C={C}
+                          onCaseCreated={() => setShowWizard(false)}
+                          coords={coords}
+                          locationName={locationName}
+                          locationSource={locationSource}
+                        />
                       </div>
                     </div>
                   )}

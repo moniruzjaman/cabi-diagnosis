@@ -7,8 +7,15 @@
 //
 // Step model: 1 ফসল → 2 অংশ → 3 লক্ষণ → 4 ছবি (optional) → 5 ফলাফল.
 
-import { getDiseasesByCrop } from "../../intelligence/diseaseEngine.js";
 import { mergeDiagnoses } from "../../intelligence/diagnosisMerger.js";
+import { applyContextPriors } from "../../intelligence/diagnosisContext.js";
+import {
+  buildCandidatePool,
+  cropDbConfidence,
+  diseaseNameKey,
+  resolveCropSelection,
+  scoreCropDbCandidates,
+} from "./cropDatabase.js";
 import {
   buildTriageObservation,
   triageCauses,
@@ -183,8 +190,22 @@ export function scoreDisease(disease, symptomTypeId, partId) {
  * Build a ranked diagnosis from the structured inputs, then merge via
  * the Phase 5 diagnosisMerger (single symptom_wizard source → the merger
  * still dedups + assigns agreement + modelLimitations).
+ *
+ * `context` is OPTIONAL. When it is present it is a DiagnosisContext built
+ * by buildDiagnosisContext() (crop database + live location + weather risk)
+ * and its priors — the district, the current Bangla month and the risk
+ * radar's top disease — nudge the candidate confidences. The priors are
+ * conservative by construction: a matching candidate gains a few points,
+ * a NON-matching candidate is NEVER penalised, and a candidate whose
+ * taxonomy is unknown is never touched at all.
+ *
+ * When no context is passed the result is exactly what it was before the
+ * context layer existed — the diagnosis never depends on the network.
+ *
+ * @param {{cropId?:string, partId?:string, symptomTypeId?:string,
+ *   observation?:Object, context?:Object}} input
  */
-export function diagnose({ cropId, partId, symptomTypeId, observation }) {
+export function diagnose({ cropId, partId, symptomTypeId, observation, context }) {
   // ── Layer 1: cause-group triage (the field guide's upstream screen) ──
   // Answers "what KIND of cause is this?" before the app commits to a
   // disease name. The triage also carries the field-verification checks.
@@ -196,8 +217,14 @@ export function diagnose({ cropId, partId, symptomTypeId, observation }) {
   });
   const triage = triageCauses(triageObservation);
 
-  // ── Layer 2: species candidates (diseaseEngine) ───────────────────────
-  const candidates = getDiseasesByCrop(cropId);
+  // ── Layer 2: candidates (species engine ∪ crop disease database) ───────
+  // The crop identity comes from the crop database: a canonical id when the
+  // context resolved one, otherwise the id the farmer picked.
+  const contextCropId = context && context.crop && context.crop.ok ? context.crop.canonicalId : null;
+  const selection = resolveCropSelection(contextCropId || cropId);
+  const canonicalId = selection.ok ? selection.canonicalId : cropId;
+  const pool = buildCandidatePool({ canonicalId, cropDbKey: selection.cropDbKey });
+  const candidates = pool.candidates;
   const coverage = groupSpeciesCoverage(triage, candidates);
   // When the top cause group has NO species-level entry in this crop (e.g.
   // nutrition, water, weather), the disease name cannot be the answer — so
@@ -205,17 +232,40 @@ export function diagnose({ cropId, partId, symptomTypeId, observation }) {
   // field checks stay the primary output.
   const groupPenalty = coverage.hasSpecies ? 0 : 8;
 
+  // The crop disease database scores with its own matcher (IDF-weighted
+  // symptom overlap), on top of the wizard's symptom rules.
+  const userSymptoms = [
+    SYMPTOM_TYPES.find((s) => s.id === symptomTypeId)?.bn,
+    PARTS.find((p) => p.id === partId)?.bn,
+  ].filter(Boolean);
+  const dbScores = scoreCropDbCandidates(selection.cropDbKey, userSymptoms);
+
   const matches = candidates
     .map((d) => {
-      const base = scoreDisease(d, symptomTypeId, partId);
+      const rulesBase = scoreDisease(d, symptomTypeId, partId);
+      const dbMatch = dbScores.get(diseaseNameKey(d.name));
+      const dbBase = dbMatch ? cropDbConfidence(dbMatch) : null;
+      // Two independent heuristics — the more confident one is used.
+      const base = dbBase === null ? rulesBase : Math.max(rulesBase, dbBase);
       const prior = applyTriagePrior(d, triage, base, { boost: 6 });
-      const confidence = Math.max(40, Math.min(92, prior.confidence - groupPenalty));
+      let confidence = Math.max(40, Math.min(92, prior.confidence - groupPenalty));
+      let contextPrior = null;
+      if (context) {
+        // The context priors only ever ADD confidence (never subtract), and
+        // the ceiling keeps the wizard's own 92% cap.
+        contextPrior = applyContextPriors(d, context, { baseConfidence: confidence, ceiling: 92 });
+        confidence = contextPrior.confidence;
+      }
       const evidence = [
         `${d.nameBn} — ${SYMPTOM_TYPES.find((s) => s.id === symptomTypeId)?.bn || "লক্ষণ"}`,
         `ক্ষতিগ্রস্ত অংশ: ${PARTS.find((p) => p.id === partId)?.bn || ""}`,
+        `উৎস: ${d.sourceLabelBn || "প্রজাতি ডেটাবেস"}`,
       ];
       if (triage.top) {
         evidence.push(`কারণগোষ্ঠী স্ক্রিনিং: ${triage.top.nameBn} (${triage.top.score}টি মিলের সূত্র)`);
+      }
+      if (contextPrior && contextPrior.aligned) {
+        evidence.push("প্রেক্ষাপট মিলেছে (জেলা / মাস / ঝুঁকি)");
       }
       return {
         diseaseId: d.id,
@@ -244,10 +294,26 @@ export function diagnose({ cropId, partId, symptomTypeId, observation }) {
     candidatesCount: candidates.length,
     triage,
     triageCoverage: coverage,
+    // The context travels with the result so the UI can render exactly the
+    // crop / location / risk the diagnosis was made against.
+    context: context || null,
+    crop: selection,
+    pool: {
+      speciesCount: pool.speciesCount,
+      cropDbCount: pool.cropDbCount,
+      mergedCount: pool.mergedCount,
+    },
   };
 }
 
-/** Bengali display label for a crop id (falls back to the id). */
+/**
+ * Bengali display label for a crop id. The quick-pick list answers first;
+ * anything else is resolved through the crop database. An unknown crop keeps
+ * its own text — no other crop is ever substituted for it.
+ */
 export function cropLabelBn(cropId) {
-  return CROPS.find((c) => c.id === cropId)?.bn || cropId;
+  const quick = CROPS.find((c) => c.id === cropId);
+  if (quick) return quick.bn;
+  const resolved = resolveCropSelection(cropId);
+  return resolved.labelBn || cropId;
 }
