@@ -10,7 +10,7 @@
 //   - docs/integration/model-coverage-v1.json — modelCoverageRef values.
 //     Crop identity is NOT model eligibility; routing checks coverage separately
 //     (see src/offline/visionRouter.js).
-//   - src/data/cropRegistry.js — the 205 selectable display strings. The
+//   - src/data/cropRegistry.js — the 203 selectable display strings. The
 //     display-string -> ID map is DERIVED at module init with deterministic
 //     rules (base name -> snake_case; "X - Variant" -> variant attribute;
 //     explicit OVERRIDES for the identity-critical rows). The mapping is
