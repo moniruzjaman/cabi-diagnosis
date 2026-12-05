@@ -1,6 +1,29 @@
 import { useState, useRef, useEffect, useCallback } from "react";
 
 import { diagnoseOffline, enrichDiagnosisWithImages } from "./offline/index";
+import { lightThemeFull, darkThemeFull, getPreferredTheme } from './data/themes';
+import { CROP_CALENDAR, getCurrentRiskAlerts } from './data/cropCalendar';
+import { CROP_DISEASES, matchDiseasesBySymptoms, resolveCropKey, estimateInoculumPressure, getVarietySusceptibility } from './data/cropDiseases';
+import CropCalendarDashboard from './components/CropCalendarDashboard';
+import WeatherDecisionSummary from './components/WeatherDecisionSummary';
+import TodayDecisionView from './components/TodayDecisionView';
+import OnboardingFlow from './components/OnboardingFlow';
+import { FloatingLeaves, StaggerContainer, ShimmerText } from './components/HomeAnimations';
+import { useConfetti } from './hooks/useWow';
+import Confetti from './components/ui/Confetti';
+import DiagnosisScanner from './components/DiagnosisScanner';
+import Skeleton from './components/ui/Skeleton';
+import OutbreakList from './components/OutbreakList';
+import VisualDiagnosisLibrary from './components/VisualDiagnosisLibrary';
+import { computeEnsembleScore } from './data/agronomicEngine';
+import './styles/accessibility.css';
+
+const SymptomSpotter = React.lazy(() => import('./games/SymptomSpotter'));
+const CauseDetective = React.lazy(() => import('./games/CauseDetective'));
+const DiseaseTriangle = React.lazy(() => import('./games/DiseaseTriangle'));
+const FieldScout = React.lazy(() => import('./games/FieldScout'));
+const IPMCommander = React.lazy(() => import('./games/IPMCommander'));
+import useTTS from "./games/useTTS";
 import VitSuggestions from "./offline/VitSuggestions";
 import { lightThemeFull, darkThemeFull, getPreferredTheme } from "./data/themes";
 import { resolveShellPosition, toDiagnosisPosition } from "./utils/locationPosition.js";
@@ -119,6 +142,8 @@ const GLOBAL_STYLE = `
     --c-font-scale: 1;
   }
   *{box-sizing:border-box;margin:0;padding:0}
+  html{scroll-behavior:smooth;scroll-padding-top:80px}
+  body{font-family:var(--c-font-sans);background:var(--c-bg);color:var(--c-text);overflow-x:hidden;-webkit-tap-highlight-color:transparent;padding-bottom:calc(var(--c-nav-height) + 8px)}
   html{scroll-behavior:smooth}
   body{font-family:var(--c-font-sans);background:var(--c-bg);color:var(--c-text);overflow-x:hidden;-webkit-tap-highlight-color:transparent;padding-bottom:calc(var(--c-nav-height) + 8px);font-size:calc(16px * var(--c-font-scale))}
   @keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
@@ -134,15 +159,17 @@ const GLOBAL_STYLE = `
   ::-webkit-scrollbar{width:3px;height:3px}
   ::-webkit-scrollbar-thumb{background:var(--c-scrollbar);border-radius:4px}
   input,select,textarea,button{font-family:inherit}
+  button{transition:transform 0.15s, box-shadow 0.2s, background-color 0.2s, border-color 0.2s, color 0.2s}
   button:active{transform:scale(0.97)}
   .ud-headline{font-family:var(--c-font-headline)}
   .ud-editorial-shadow{box-shadow:var(--c-shadow-md)}
   .bottom-nav{position:fixed;bottom:0;left:0;right:0;z-index:200;background:var(--c-bg-header);border-top:1px solid var(--c-border);display:flex;justify-content:space-around;align-items:center;height:var(--c-nav-height);padding:0 4px;box-shadow:0 -2px 12px rgba(0,0,0,0.06)}
-  .bottom-nav-item{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;flex:1;padding:6px 4px;border:none;background:none;cursor:pointer;border-radius:12px;transition:all .2s;color:var(--c-text-light);font-size:10px;font-weight:500;position:relative}
+  .bottom-nav-item{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;flex:1;padding:6px 4px;border:none;background:none;cursor:pointer;border-radius:12px;transition:all .2s;color:var(--c-text-light);font-size:10px;font-weight:500;position:relative;-webkit-tap-highlight-color:transparent}
+  .bottom-nav-item:active{transform:scale(0.93)}
   .bottom-nav-item.active{color:var(--c-primary);font-weight:700}
-  .bottom-nav-item .nav-icon{font-size:22px;transition:transform .2s}
+  .bottom-nav-item .nav-icon{font-size:22px;transition:transform .15s}
   .bottom-nav-item.active .nav-icon{transform:scale(1.1)}
-  .bottom-nav-item.active::before{content:'';position:absolute;top:-1px;left:50%;transform:translateX(-50%);width:32px;height:3px;background:var(--c-primary);border-radius:0 0 4px 4px}
+  .bottom-nav-item.active::before{content:'';position:absolute;top:-1px;left:50%;transform:translateX(-50%);width:32px;height:3px;background:var(--c-primary);border-radius:0 0 4px 4px;animation:pulseRing 2s ease-out infinite}
   .hero-leaf{position:absolute;font-size:80px;opacity:.07;animation:leafFloat 6s ease-in-out infinite}
 
   /* Reduced motion support (Accessibility §8) */
@@ -174,6 +201,688 @@ const GLOBAL_STYLE = `
       border-radius: 16px 16px 0 0;
       box-shadow: 0 -4px 20px rgba(0,0,0,0.1);
     }
+    return null;
+  })();
+
+  _signingTokenPromise.finally(() => { _signingTokenPromise = null; });
+  return _signingTokenPromise;
+}
+
+async function postJson(url, payload){
+  const token = await getSigningToken();
+  const headers = { "Content-Type": "application/json" };
+  if (token) headers["X-Request-Signature"] = token;
+  const res = await fetch(url, {
+    method: "POST",
+    headers,
+    body: JSON.stringify(payload),
+  });
+  return res.json().catch(() => ({}));
+}
+
+async function signedFetch(url, options = {}) {
+  const token = await getSigningToken();
+  const headers = { "Content-Type": "application/json", ...(options.headers || {}) };
+  if (token) headers["X-Request-Signature"] = token;
+  return fetch(url, { ...options, headers });
+}
+
+// ─── CABI Guide data ──────────────────────────────────────────────────────────
+const CABI_GUIDE={
+  protocol:{
+    title:"CABI Plantwise রোগ নির্ণয় প্রোটোকল",subtitle:"5-Step Diagnostic Framework",
+    steps:[
+      {num:"১",icon:"👁️",title:"লক্ষণ পর্যবেক্ষণ",en:"Observe Symptoms",color:"#2563eb",bgKey:"bgInfo",borderKey:"borderInfo",desc:"ফসলের পাতা, কান্ড, ফুল ও ফলে বাহ্যিক লক্ষণ পর্যবেক্ষণ করুন।",points:["পাতার উপরে ও নিচে পরীক্ষা করুন","দাগের আকার, রং ও সীমানা লক্ষ্য করুন","পোকার উপস্থিতি বা মলের চিহ্ন খুঁজুন","আক্রান্ত গাছের বয়স নির্ধারণ করুন","সুস্থ গাছের সাথে তুলনা করুন"]},
+      {num:"২",icon:"🔬",title:"CABI বর্জন পদ্ধতি",en:"CABI Exclusion",color:"#7c3aed",bgKey:"bgPurple",borderKey:"borderPurple",desc:"সম্ভাব্য কারণগুলো একে একে বাদ দিন।",points:["অপুষ্টি: N হলে পুরনো পাতা, Fe হলে নতুন পাতা হলুদ","পোকা: ছিদ্র, কামড়ের দাগ, পোকা বা ডিম দেখুন","ছত্রাক: দাগের গঠন, স্পোর লক্ষ্য করুন","ব্যাকটেরিয়া: পানিভেজা দাগ, দুর্গন্ধ","ভাইরাস: মোজেইক, বিকৃতি, বামনতা"]},
+      {num:"৩",icon:"🔺",title:"রোগ ত্রিভুজ",en:"Disease Triangle",color:"#d97706",bgKey:"bgWarning",borderKey:"borderWarning",desc:"রোগের জন্য তিনটি উপাদান একসাথে থাকতে হয়।",points:["পোষক: ফসলের প্রতিরোধ ক্ষমতা কম","রোগজীবাণু: ছত্রাক/ব্যাকটেরিয়া/ভাইরাস","পরিবেশ: তাপমাত্রা, আর্দ্রতা, বৃষ্টি","সময়: তিনটি একসাথে থাকলেই রোগ","যেকোনো একটি বদলালে নিয়ন্ত্রণ সম্ভব"]},
+      {num:"৪",icon:"🧪",title:"মাঠ নিশ্চিতকরণ",en:"Field Confirmation",color:"#16a34a",bgKey:"bgSuccess",borderKey:"borderSuccess",desc:"নমুনা সংগ্রহের মাধ্যমে প্রাথমিক নির্ণয় নিশ্চিত করুন।",points:["W-pattern-এ ১০টি স্থান থেকে নমুনা নিন","আক্রান্তের হার (%) গণনা করুন","ETL-এর সাথে তুলনা করুন","৩-৫ দিন রোগের অগ্রগতি দেখুন","DAE ল্যাবে নমুনা পাঠান প্রয়োজনে"]},
+      {num:"৫",icon:"🌿",title:"IPM সিদ্ধান্ত",en:"IPM Decision",color:"#0891b2",bgKey:"bgTeal",borderKey:"borderTeal",desc:"IPM পিরামিড: প্রতিরোধ → সাংস্কৃতিক → জৈব → রাসায়নিক।",points:["প্রতিরোধী জাত ব্যবহার করুন","সুষম সার, সেচ, পরিষ্কার মাঠ","জৈব: ট্রাইকোকার্ড, নিম তেল","ETL অতিক্রমে সঠিক কীটনাশক","FRAC/IRAC রোটেশন মেনে চলুন"]},
+    ]
+  },
+  etl:[
+    {pest:"ধানের মাজরা পোকা",en:"Rice Stem Borer",etl:"২০% মরা ডিল বা ১০% সাদা শীষ",stage:"কুশি থেকে গর্ভাবস্থা",monitor:"১০ স্থান × ১০ গাছ"},
+    {pest:"বাদামি গাছফড়িং",en:"Brown Planthopper",etl:"প্রতি গাছে ১০-১৫টি পোকা",stage:"সব পর্যায়",monitor:"২০ গাছ/বিঘা"},
+    {pest:"পাতামোড়া পোকা",en:"Rice Leaf Folder",etl:"৫০% মোড়ানো পাতা",stage:"শাখা-প্রশাখা",monitor:"ক্ষেতের মাঝে ও কিনারে"},
+    {pest:"জাব পোকা",en:"Aphid (Mustard)",etl:"৫০টির বেশি পোকা/গাছ",stage:"ফুল থেকে শুঁটি",monitor:"১০ গাছের উপরের ৩ পাতা"},
+    {pest:"ধানের ব্লাস্ট",en:"Rice Blast",etl:"পাতা: ২%; ঘাড়: যেকোনো দাগ",stage:"কুশি ও ফুল",monitor:"আবহাওয়া + মাঠ পরিদর্শন"},
+    {pest:"টমেটো আর্লি ব্লাইট",en:"Early Blight",etl:"১ম দাগ দেখলেই ব্যবস্থা",stage:"সব পর্যায়",monitor:"সাপ্তাহিক পরিদর্শন"},
+    {pest:"আলু লেট ব্লাইট",en:"Late Blight",etl:"যেকোনো দাগ দেখলেই ব্যবস্থা",stage:"সব পর্যায়",monitor:"৩ দিনে একবার"},
+    {pest:"ডায়মন্ড ব্যাক মথ",en:"Diamond Back Moth",etl:"৫টি লার্ভা/গাছ",stage:"সব পর্যায়",monitor:"১০ গাছ, সপ্তাহে ২বার"},
+  ],
+  nutrients:[
+    {name:"নাইট্রোজেন (N)",en:"Nitrogen",color:"#f59e0b",deficiency:"নিচের পাতা হলুদ, বৃদ্ধি কম",excess:"গাঢ় সবুজ, দেরিতে পাকা, রোগে সংবেদনশীল",fix:"ইউরিয়া ১০-১৫ কেজি/বিঘা ভাগে ভাগে",crops:["ধান","গম","ভুট্টা","সব সবজি"]},
+    {name:"ফসফরাস (P)",en:"Phosphorus",color:"#8b5cf6",deficiency:"পুরনো পাতায় বেগুনি-লাল, শিকড় কম",excess:"Zn ও Fe অভাব ঘটায়",fix:"TSP বা DAP বীজ বোনার সময়ে",crops:["ধান","আলু","ডাল ফসল"]},
+    {name:"পটাশিয়াম (K)",en:"Potassium",color:"#ef4444",deficiency:"পুরনো পাতার কিনারা পোড়া, ফল ছোট",excess:"Mg ও Ca শোষণ বাধা",fix:"MoP বা পটাশিয়াম সালফেট",crops:["আলু","কলা","টমেটো","ধান"]},
+    {name:"জিংক (Zn)",en:"Zinc",color:"#0891b2",deficiency:"বাদামি মরচে দাগ, খইরা রোগ, বৃদ্ধি থমকে",excess:"বিরল",fix:"জিংক সালফেট ৪-৫ কেজি/বিঘা",crops:["ধান","গম","সবজি"]},
+    {name:"আয়রন (Fe)",en:"Iron",color:"#f97316",deficiency:"নতুন পাতা হলুদ, শিরা সবুজ",excess:"পুরনো পাতায় বাদামি দাগ",fix:"ফেরাস সালফেট ০.৫% স্প্রে",crops:["ধান","সবজি","চিনাবাদাম"]},
+    {name:"বোরন (B)",en:"Boron",color:"#ec4899",deficiency:"ফুল ঝরা, ফল বিকৃত, কাণ্ডমাথা মরে",excess:"পাতার কিনারা পোড়া",fix:"বোরেক্স ০.২% ফুলের আগে স্প্রে",crops:["সরিষা","সূর্যমুখী","সবজি"]},
+  ],
+  ipm_pyramid:[
+    {level:1,label:"প্রতিরোধ",color:"#16a34a",items:["প্রতিরোধী জাত","সুস্থ বীজ","ফসল আবর্তন","সুষম সার","রোগমুক্ত চারা"]},
+    {level:2,label:"সাংস্কৃতিক",color:"#2563eb",items:["সঠিক সময়ে বপন","সঠিক দূরত্ব","পরিষ্কার মাঠ","সুষম সেচ","আক্রান্ত গাছ সরানো"]},
+    {level:3,label:"জৈব/ভৌত",color:"#7c3aed",items:["ট্রাইকোগ্রামা কার্ড","হলুদ/আলোক ফাঁদ","বিউভেরিয়া","নিম তেল স্প্রে","প্রাকৃতিক শত্রু"]},
+    {level:4,label:"রাসায়নিক (শেষ উপায়)",color:"#dc2626",items:["ETL অতিক্রমে","সঠিক মাত্রা","FRAC/IRAC রোটেশন","PPE পরিধান","PHI মেনে চলুন"]},
+  ],
+};
+
+// ─── Library data ─────────────────────────────────────────────────────────────
+const LIBRARY={
+  pests:[
+    {name:"ধানের মাজরা পোকা",en:"Rice Stem Borer",icon:"🐛",crops:["ধান"],symptoms:"মরা ডিল, সাদা শীষ, কান্ড কাটা",ipm:"ট্রাইকোকার্ড, আলোক ফাঁদ, পরজীবী পোকা",etl:"২০% মরা ডিল"},
+    {name:"বাদামি গাছফড়িং",en:"Brown Planthopper",icon:"🟤",crops:["ধান"],symptoms:"হপার বার্ন, গাছের গোড়ায় বাদামি পোকা",ipm:"ইমিডাক্লোপ্রিড, পাইমেট্রোজিন, প্রাকৃতিক শত্রু",etl:"প্রতি গাছে ১০-১৫টি"},
+    {name:"জাব পোকা / এফিড",en:"Aphid",icon:"🟢",crops:["সরিষা","সবজি"],symptoms:"পাতা কুঁকড়ানো, মধুরস, পিঁপড়া",ipm:"হলুদ ট্র্যাপ, নিম তেল, প্রাকৃতিক শত্রু",etl:"৫০টি পোকা/গাছ"},
+    {name:"সবজির থ্রিপস",en:"Thrips",icon:"🔸",crops:["বেগুন","মরিচ"],symptoms:"পাতায় রুপালি দাগ, পাতা কুঁকড়ানো",ipm:"নীল ট্র্যাপ, স্পিনোসাড, নিম তেল",etl:"প্রতি পাতায় ১০টি"},
+    {name:"ডায়মন্ড ব্যাক মথ",en:"Diamond Back Moth",icon:"🦋",crops:["বাঁধাকপি","ফুলকপি"],symptoms:"পাতায় অনিয়মিত ছিদ্র, লার্ভা",ipm:"Bt স্প্রে, ইমামেকটিন, ফেরোমন ট্র্যাপ",etl:"৫টি লার্ভা/গাছ"},
+    {name:"লাল মাকড়সা মাইট",en:"Red Spider Mite",icon:"🔴",crops:["বেগুন","মরিচ"],symptoms:"পাতায় সূক্ষ্ম জাল, হলুদ ও ঝরা",ipm:"আবামেকটিন, সালফার, পানি স্প্রে",etl:"১০টি মাইট/পাতা"},
+  ],
+  diseases:[
+    {name:"ধানের ব্লাস্ট",en:"Rice Blast",icon:"💥",crops:["ধান"],symptoms:"মাকু আকৃতির ধূসর দাগ, ঘাড় ব্লাস্ট",ipm:"ট্রাইসাইক্লাজোল, প্রতিরোধী জাত",etl:"২% পাতা আক্রান্ত"},
+    {name:"শিথ ব্লাইট",en:"Sheath Blight",icon:"🍂",crops:["ধান"],symptoms:"কান্ডে ডিম্বাকৃতি ধূসর দাগ",ipm:"হেক্সাকোনাজোল, ভ্যালিডামাইসিন",etl:"৫% আক্রমণ"},
+    {name:"ব্যাকটেরিয়াল লিফ ব্লাইট",en:"Bacterial Leaf Blight",icon:"🌊",crops:["ধান"],symptoms:"পাতার কিনারা হলুদ-বাদামি",ipm:"কপার অক্সিক্লোরাইড, BLB-প্রতিরোধী জাত",etl:"১০% পাতা আক্রান্ত"},
+    {name:"টমেটো আর্লি ব্লাইট",en:"Early Blight",icon:"🍅",crops:["টমেটো","আলু"],symptoms:"কালো বৃত্তাকার দাগ, হলুদ বলয়",ipm:"ম্যানকোজেব, ক্লোরোথ্যালোনিল",etl:"১ম দাগ দেখলেই"},
+    {name:"আলু লেট ব্লাইট",en:"Late Blight",icon:"🥔",crops:["আলু","টমেটো"],symptoms:"পানিভেজা দাগ দ্রুত কালো হয়",ipm:"মেটালাক্সিল+মানকোজেব",etl:"যেকোনো দাগ দেখলেই"},
+    {name:"পাউডারি মিলডিউ",en:"Powdery Mildew",icon:"⚪",crops:["শসা","টমেটো"],symptoms:"পাতায় সাদা গুঁড়া আবরণ",ipm:"সালফার, পটাশিয়াম বাইকার্বোনেট",etl:"১% পাতা আক্রান্ত"},
+  ],
+  deficiencies:[
+    {name:"নাইট্রোজেন অভাব",en:"Nitrogen Deficiency",icon:"🟡",crops:["সব ফসল"],symptoms:"নিচের পাতা হলুদ, বৃদ্ধি কম",fix:"ইউরিয়া ১০-১৫ কেজি/বিঘা",etl:"সার্বক্ষণিক"},
+    {name:"জিংক অভাব (খইরা রোগ)",en:"Zinc Deficiency",icon:"🔵",crops:["ধান"],symptoms:"বাদামি মরচে দাগ, বৃদ্ধি থমকে",fix:"জিংক সালফেট ৪ কেজি/বিঘা",etl:"লক্ষণ দেখলেই"},
+    {name:"আয়রন অভাব",en:"Iron Deficiency",icon:"🟠",crops:["ধান","সবজি"],symptoms:"নতুন পাতা হলুদ, শিরা সবুজ",fix:"ফেরাস সালফেট ০.৫% স্প্রে",etl:"লক্ষণ দেখলেই"},
+    {name:"পটাশিয়াম অভাব",en:"Potassium Deficiency",icon:"🟤",crops:["আলু","কলা"],symptoms:"পাতার কিনারা পোড়া বাদামি",fix:"MoP সার প্রয়োগ",etl:"লক্ষণ দেখলেই"},
+  ],
+};
+
+// ─── Weather helpers ──────────────────────────────────────────────────────────
+function assessWeatherRisks(w){
+  const r=[];if(!w)return r;
+  if(w.humidity>=80&&w.temp>=26&&w.temp<=36)r.push({level:"high",icon:"🔴",text:"Blast ও Sheath Blight ঝুঁকি বেশি"});
+  if(w.rain24h>=50)r.push({level:"high",icon:"🔴",text:"মাজরা পোকা ও শিকড় পচা ঝুঁকি বেশি"});
+  if(w.rain24h===0&&w.humidity<55)r.push({level:"medium",icon:"🟡",text:"মাইট ও থ্রিপস ঝুঁকি (শুষ্ক)"});
+  if(w.temp<20)r.push({level:"medium",icon:"🟡",text:"টুংরো ভাইরাস ঝুঁকি (ঠান্ডা)"});
+  if(w.humidity>=85)r.push({level:"high",icon:"🔴",text:"BLB ব্যাকটেরিয়াল ব্লাইট ঝুঁকি বেশি"});
+  if(r.length===0)r.push({level:"low",icon:"🟢",text:"আবহাওয়া স্বাভাবিক — চাপ কম"});
+  return r;
+}
+function getSprayingCondition(w){
+  if(!w)return null;
+  if(w.windSpeed>20)return{ok:false,reason:`বাতাসের গতি বেশি (${w.windSpeed}km/h)`,until:"বাতাস কমলে"};
+  if(w.rain24h>5)return{ok:false,reason:"বৃষ্টির সম্ভাবনা",until:"বৃষ্টি থামলে"};
+  if(w.temp>38)return{ok:false,reason:"তাপমাত্রা অতিরিক্ত",until:"বিকালে"};
+  if(w.uvIndex>8)return{ok:false,reason:"UV বেশি",until:"সন্ধ্যায়"};
+  return{ok:true,reason:"স্প্রে করার উপযুক্ত সময়",until:null};
+}
+function weatherPromptText(w,loc){
+  if(!w)return"";
+  return`REAL-TIME WEATHER:\nLocation:${loc||"Bangladesh"}\nTemp:${w.temp}°C | Humidity:${w.humidity}% | Rain24h:${w.rain24h}mm | Wind:${w.windSpeed}km/h | UV:${w.uvIndex}\nRisks:${assessWeatherRisks(w).map(x=>x.text).join("; ")}\nFactor this into diagnosis.`;
+}
+
+// ─── Markdown renderer ────────────────────────────────────────────────────────
+function renderTokens(text){
+  return text.split(/(\*\*[^*]+\*\*|\*[^*]+\*|`[^`]+`)/g).map((p,i)=>{
+    if(p.startsWith("**")&&p.endsWith("**"))return<strong key={i} style={{color:C.primaryDark}}>{p.slice(2,-2)}</strong>;
+    if(p.startsWith("*")&&p.endsWith("*"))return<em key={i} style={{color:C.warning}}>{p.slice(1,-1)}</em>;
+    if(p.startsWith("`")&&p.endsWith("`"))return<code key={i} style={{background:C.bgMuted,borderRadius:4,padding:"1px 6px",fontSize:12,color:C.primary}}>{p.slice(1,-1)}</code>;
+    return p;
+  });
+}
+function renderInline(text){
+  return text.split("\n").map((line,li)=>{
+    if(/^#{1,4}\s/.test(line)){const t=line.replace(/^#{1,4}\s/,"");return<div key={li} style={{fontWeight:700,color:C.primaryDark,fontSize:14,marginTop:10,marginBottom:4}}>{renderTokens(t)}</div>;}
+    if(/^[-•*]\s/.test(line))return<div key={li} style={{display:"flex",gap:8,marginTop:4}}><span style={{color:C.primary,flexShrink:0}}>▸</span><span>{renderTokens(line.replace(/^[-•*]\s/,""))}</span></div>;
+    if(line.trim()==="")return<div key={li} style={{height:8}}/>;
+    return<div key={li} style={{marginTop:3}}>{renderTokens(line)}</div>;
+  });
+}
+function parseIntoSections(text){
+  if(!text)return[];
+  const lines=text.split("\n"),sections=[];let current=null;
+  for(const line of lines){const h=line.match(/^#{1,2}\s+(.+)/);if(h){if(current)sections.push(current);current={title:h[1].replace(/^\d+\.\s*/,""),body:[]};}else if(current)current.body.push(line);}
+  if(current)sections.push(current);
+  if(sections.length===0)return[{title:null,body:text.split("\n")}];
+  return sections;
+}
+const SECTION_META_KEYS={
+  "সম্ভাব্য":{icon:"🦠",colorKey:"danger",bgKey:"bgDanger",borderKey:"borderDanger"},
+  "Diagnosis":{icon:"🦠",colorKey:"danger",bgKey:"bgDanger",borderKey:"borderDanger"},
+  "CABI":{icon:"🔬",colorKey:"blue",bgKey:"bgInfo",borderKey:"borderInfo"},
+  "Exclusion":{icon:"🔬",colorKey:"blue",bgKey:"bgInfo",borderKey:"borderInfo"},
+  "IPM":{icon:"🌿",colorKey:"success",bgKey:"bgSuccess",borderKey:"borderSuccess"},
+  "সমন্বিত":{icon:"🌿",colorKey:"success",bgKey:"bgSuccess",borderKey:"borderSuccess"},
+  "তীব্রতা":{icon:"📊",colorKey:"warning",bgKey:"bgWarning",borderKey:"borderWarning"},
+  "Severity":{icon:"📊",colorKey:"warning",bgKey:"bgWarning",borderKey:"borderWarning"},
+  "প্রতিরোধ":{icon:"🛡️",colorKey:"purple",bgKey:"bgPurple",borderKey:"borderPurple"},
+  "Prevention":{icon:"🛡️",colorKey:"purple",bgKey:"bgPurple",borderKey:"borderPurple"},
+  "DAE":{icon:"📞",colorKey:"teal",bgKey:"bgTeal",borderKey:"borderTeal"},
+  "Consult":{icon:"📞",colorKey:"teal",bgKey:"bgTeal",borderKey:"borderTeal"},
+  "মাঠে":{icon:"🧪",colorKey:"greenDark",bgKey:"bgSuccess",borderKey:"borderSuccess"},
+  "Field":{icon:"🧪",colorKey:"greenDark",bgKey:"bgSuccess",borderKey:"borderSuccess"},
+};
+const _SECTION_META_COLORS={danger:"#dc2626",blue:"#2563eb",success:"#16a34a",warning:"#d97706",purple:"#7c3aed",teal:"#0891b2",greenDark:"#065f46"};
+function getSectionMeta(){const out={};for(const[k,v]of Object.entries(SECTION_META_KEYS)){out[k]={icon:v.icon,color:C[v.colorKey]||_SECTION_META_COLORS[v.colorKey],bg:C[v.bgKey]||C.bgMuted,border:C[v.borderKey]||C.border};}return out;}
+function getMeta(t){for(const[k,v]of Object.entries(getSectionMeta()))if((t||"").includes(k))return v;return{icon:"📄",color:C.text,bg:C.bgMuted,border:C.border};}
+function SectionCard({title,bodyLines,defaultOpen}){
+  // Collapse Exclusion Gate by default — it's technical detail users rarely need open
+  const isExclusion=(title||'').includes('Exclusion')||(title||'').includes('বর্জন');
+  const effectiveDefault=isExclusion?false:(defaultOpen!==false);
+  const[open,setOpen]=useState(effectiveDefault);
+  const meta=getMeta(title);
+  const bodyText=simplifyFarmerText(bodyLines.join("\n").trim());
+  if(!bodyText&&!title)return null;
+  return(
+    <div style={{borderRadius:14,border:`1px solid ${meta.border}`,marginBottom:10,overflow:"hidden",animation:"fadeInUp 0.4s ease"}}>
+      {title&&<button onClick={()=>setOpen(o=>!o)} style={{width:"100%",display:"flex",alignItems:"center",gap:10,padding:"12px 16px",background:meta.bg,border:"none",cursor:"pointer",textAlign:"left"}}>
+        <span style={{fontSize:19}}>{meta.icon}</span>
+        <span style={{color:meta.color,fontWeight:700,fontSize:14,flex:1}}>{getFriendlySectionTitle(title)}</span>
+        <span style={{color:meta.color,fontSize:13,opacity:.7}}>{open?"▲":"▼"}</span>
+      </button>}
+      {open&&<div style={{padding:"14px 18px",background:C.bgCard,color:C.text,fontSize:13.5,lineHeight:1.85}}>{renderInline(bodyText)}</div>}
+    </div>
+  );
+}
+function InfoRow({icon,label,val}){
+  if(!val)return null;
+  return(
+    <div style={{display:"flex",gap:10,padding:"8px 0",borderBottom:`1px solid ${C.border}`}}>
+      <span style={{fontSize:16,flexShrink:0,marginTop:1}}>{icon}</span>
+      <div style={{flex:1}}>
+        <div style={{fontSize:10,color:C.textMuted,fontWeight:600,textTransform:"uppercase",letterSpacing:.5,marginBottom:2}}>{label}</div>
+        <div style={{fontSize:13,color:C.text,lineHeight:1.5}}>{val}</div>
+      </div>
+    </div>
+  );
+}
+
+// ─── Small UI components ──────────────────────────────────────────────────────
+function SprayingWidget({weather,weatherLoading}){
+  if(weatherLoading||!weather)return null;
+  const spray=getSprayingCondition(weather);
+  return(
+    <div style={{display:"flex",alignItems:"center",gap:10,padding:"10px 14px",background:spray.ok?C.bgSuccess:C.bgOrange,border:`1px solid ${spray.ok?C.borderSuccess:C.borderOrange}`,borderRadius:14,marginBottom:12}}>
+      <span style={{fontSize:20}}>{spray.ok?"✅":"⚠️"}</span>
+      <div style={{flex:1}}>
+        <div style={{fontWeight:700,fontSize:12,color:spray.ok?C.success:C.warning}}>স্প্রে: {spray.ok?"অনুকূল":"প্রতিকূল"}</div>
+        <div style={{fontSize:11,color:C.textMuted}}>{spray.reason}</div>
+      </div>
+      {!spray.ok&&spray.until&&<div style={{fontSize:11,color:C.warning,fontWeight:600,whiteSpace:"nowrap"}}>{spray.until}</div>}
+    </div>
+  );
+}
+function WeatherBar({weather,weatherLoading,locationName,locationSource,onRefresh}){
+  const risks=assessWeatherRisks(weather);const top=risks[0];
+  return(
+    <div style={{background:C.bgBlue,border:`1px solid ${C.borderBlue}`,borderRadius:14,overflow:"hidden",marginBottom:12}}>
+      <div style={{display:"flex",alignItems:"center",gap:8,padding:"9px 14px",background:"linear-gradient(90deg,#0ea5e9,#0284c7)",color:"#fff"}}>
+        <span style={{fontSize:15}}>🌦️</span>
+        <span style={{fontWeight:700,fontSize:12}}>আবহাওয়া {locationSource==="gps"?"📍":"🌐"}</span>
+        {locationName&&<span style={{fontSize:11,opacity:.85,flex:1,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>— {locationName}</span>}
+        <button onClick={onRefresh} style={{marginLeft:"auto",background:"rgba(255,255,255,0.2)",border:"none",borderRadius:8,color:"#fff",padding:"2px 10px",cursor:"pointer",fontSize:11,flexShrink:0}}>🔄</button>
+      </div>
+      {weatherLoading&&!weather&&<div style={{padding:"10px 14px",display:"flex",flexDirection:"column",gap:8}}><Skeleton variant="text" width="60%" height={14}/><Skeleton variant="text" width="40%" height={12}/></div>}
+      {weather&&(
+        <div style={{padding:"8px 14px"}}>
+          <div style={{display:"flex",gap:12,flexWrap:"wrap",marginBottom:5}}>
+            {[{icon:"🌡️",v:`${weather.temp}°C`},{icon:"💧",v:`${weather.humidity}%`},{icon:"🌧️",v:`${weather.rain24h}mm`},{icon:"💨",v:`${weather.windSpeed}km/h`},{icon:"☀️",v:`UV${weather.uvIndex}`}].map(({icon,v})=>(
+              <div key={v} style={{display:"flex",alignItems:"center",gap:3,fontSize:12,color:C.text}}><span>{icon}</span><span style={{fontWeight:600}}>{v}</span></div>
+            ))}
+          </div>
+          {top&&<div style={{fontSize:11,color:top.level==="high"?C.danger:top.level==="medium"?C.warning:C.success,fontWeight:600}}>{top.icon} {top.text}</div>}
+        </div>
+      )}
+    </div>
+  );
+}
+function QuickCropRow({onSelect,selected}){
+  return(
+    <div style={{display:"flex",gap:8,overflowX:"auto",paddingBottom:6,scrollbarWidth:"none"}}>
+      {QUICK_CROPS.map(crop=>{
+        const active=(selected||"").includes(crop.en);
+        return(
+          <button key={crop.id} onClick={()=>onSelect(crop.en+" / "+crop.label)} style={{flexShrink:0,display:"flex",flexDirection:"column",alignItems:"center",gap:4,background:"none",border:"none",cursor:"pointer",padding:"2px 4px"}}>
+            <div style={{width:54,height:54,borderRadius:"50%",border:`2.5px solid ${active?crop.color:C.border}`,background:active?crop.color+"18":C.bgCard,display:"flex",alignItems:"center",justifyContent:"center",fontSize:24,transition:"all .2s",boxShadow:active?`0 0 0 3px ${crop.color}33`:"none"}}>{crop.emoji}</div>
+            <span style={{fontSize:10,color:active?C.primaryDark:C.textMuted,fontWeight:active?700:400,whiteSpace:"nowrap"}}>{crop.label}</span>
+          </button>
+        );
+      })}
+      <button onClick={()=>onSelect("__more__")} style={{flexShrink:0,display:"flex",flexDirection:"column",alignItems:"center",gap:4,background:"none",border:"none",cursor:"pointer",padding:"2px 4px"}}>
+        <div style={{width:54,height:54,borderRadius:"50%",border:`2px dashed ${C.border}`,background:C.bgMuted,display:"flex",alignItems:"center",justifyContent:"center",fontSize:20}}>➕</div>
+        <span style={{fontSize:10,color:C.textMuted,whiteSpace:"nowrap"}}>আরও</span>
+      </button>
+    </div>
+  );
+}
+function DiagnosisHistory({history,onLoad}){
+  if(history.length===0)return null;
+  return(
+    <div style={{marginBottom:12}}>
+      <div style={{fontSize:11,color:C.textMuted,fontWeight:700,marginBottom:7,textTransform:"uppercase",letterSpacing:.5}}>📋 সাম্প্রতিক নির্ণয়</div>
+      <div style={{display:"flex",gap:8,overflowX:"auto",paddingBottom:4,scrollbarWidth:"none"}}>
+        {[...history].reverse().slice(0,4).map((h,i)=>(
+          <button key={i} onClick={()=>onLoad(h)} style={{flexShrink:0,padding:"7px 12px",borderRadius:20,border:`1px solid ${C.border}`,background:C.bgCard,cursor:"pointer",display:"flex",alignItems:"center",gap:7,boxShadow:C.shadow}}>
+            <span style={{fontSize:16}}>🌾</span>
+            <div style={{textAlign:"left"}}>
+              <div style={{fontWeight:700,fontSize:11,color:C.text}}>{h.crop?.split("/")[0]?.trim()||"Unknown"}</div>
+              <div style={{color:C.textMuted,fontSize:10}}>{h.date}</div>
+            </div>
+            <span style={{background:C.badgeSuccess,color:C.textSuccess,borderRadius:10,padding:"1px 7px",fontSize:9,fontWeight:700}}>✓</span>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+function SeverityBadge({severity,cause,affectedArea}){
+  // Auto-fill severity from diagnosis data or affected area
+  const autoLevel=((sev)=>{
+    if(sev==='severe'||sev==='high')return{label:'মারাত্মক',icon:'🔴',bg:C.bgDanger,border:C.borderDanger,color:C.danger};
+    if(sev==='moderate'||sev==='medium')return{label:'মাঝারি',icon:'🟡',bg:C.bgWarning,border:C.borderWarning,color:C.warning};
+    if(sev==='low'||sev==='mild')return{label:'সামান্য',icon:'🟢',bg:C.bgSuccess,border:C.borderSuccess,color:C.success};
+    // Infer from affected area chip
+    if(affectedArea){
+      const a=affectedArea.toLowerCase();
+      if(a.includes('৭৫%')||a.includes('সমস্ত'))return{label:'মারাত্মক',icon:'🔴',bg:C.bgDanger,border:C.borderDanger,color:C.danger};
+      if(a.includes('৫০%')||a.includes('অর্ধেক'))return{label:'মাঝারি',icon:'🟡',bg:C.bgWarning,border:C.borderWarning,color:C.warning};
+      return{label:'সামান্য',icon:'🟢',bg:C.bgSuccess,border:C.borderSuccess,color:C.success};
+    }
+    return{label:'অজানা',icon:'⚪',bg:C.bgMuted,border:C.border,color:C.textMuted};
+  })(severity);
+  const causeLabel=((c)=>{
+    if(!c)return '';
+    const cl=c.toLowerCase();
+    if(cl.includes('fungal')||cl.includes('ছত্রাক'))return'ছত্রাকজনিত';
+    if(cl.includes('bacterial')||cl.includes('ব্যাকটেরিয়া'))return'ব্যাকটেরিয়াজনিত';
+    if(cl.includes('viral')||cl.includes('ভাইরাস'))return'ভাইরাসজনিত';
+    if(cl.includes('insect')||cl.includes('পোকা'))return'পোকাজনিত';
+    if(cl.includes('nutrient')||cl.includes('পুষ্টি'))return'পুষ্টিজনিত';
+    return c;
+  })(cause);
+  const isSevere=severity==='severe'||severity==='high';
+  const isLow=severity==='low'||severity==='mild';
+  const sevAnim=isSevere?'pulse 2s infinite':'none';
+  const sevGlow=isLow?`0 0 12px ${C.borderSuccess}, 0 0 24px ${C.bgSuccess}`:'none';
+  return(
+    <div style={{display:'flex',alignItems:'center',gap:10,padding:"11px 14px",background:autoLevel.bg,border:`1px solid ${autoLevel.border}`,borderRadius:12,marginTop:10,animation:sevAnim,boxShadow:sevGlow}}>
+      <span style={{fontSize:18}}>{autoLevel.icon}</span>
+      <div style={{flex:1}}>
+        <div style={{fontWeight:700,fontSize:13,color:autoLevel.color}}>তীব্রতা: {autoLevel.label}</div>
+        {causeLabel&&<div style={{fontSize:11,color:C.textMuted,marginTop:2}}>কারণ: {causeLabel}</div>}
+      </div>
+    </div>
+  );
+}
+function ProductRecommendations({products,crop}){
+  const[selected,setSelected]=useState(null);
+  const typeColor=(t)=>({
+    insecticide:{bg:C.badgeWarning,border:C.borderWarning,color:C.textWarning,label:"কীটনাশক"},
+    fungicide:{bg:C.bgInfo,border:C.borderInfo,color:C.textInfo,label:"ছত্রাকনাশক"},
+    herbicide:{bg:C.bgPurple,border:C.borderPurple,color:C.textPurple,label:"আগাছানাশক"},
+    acaricide:{bg:C.bgOrange,border:C.borderOrange,color:C.textOrange,label:"মাকড়নাশক"},
+    bactericide:{bg:C.bgSuccess,border:C.borderSuccess,color:C.textSuccess,label:"ব্যাকটেরিয়ানাশক"},
+    trap:{bg:C.bgBlue,border:C.borderBlue,color:C.textBlue,label:"ফাঁদ"},
+    biocontrol:{bg:C.bgSuccess,border:C.borderSuccess,color:C.textSuccess,label:"জৈব নিয়ন্ত্রণ"},
+    biofungicide:{bg:C.bgSuccess,border:C.borderSuccess,color:C.textSuccess,label:"জৈব ছত্রাকনাশক"},
+    bioinsecticide:{bg:C.bgSuccess,border:C.borderSuccess,color:C.textSuccess,label:"জৈব কীটনাশক"},
+    botanical:{bg:C.bgWarning,border:C.borderWarning,color:C.textWarning,label:"উদ্ভিজ্জ"},
+    fertilizer:{bg:C.bgSuccess,border:C.borderSuccess,color:C.textSuccess,label:"সার"},
+    soil_amendment:{bg:C.bgMuted,border:C.border,color:C.text,label:"মাটি সংশোধন"},
+    pgr:{bg:C.bgPurple,border:C.borderPurple,color:C.textPurple,label:"বৃদ্ধি নিয়ন্ত্রক"},
+  }[t]||{bg:C.bgMuted,border:C.border,color:C.text,label:t});
+  const isBio=(t)=>["trap","biocontrol","bioinsecticide","biofungicide","botanical"].includes(t);
+  if(selected){
+    const tc=typeColor(selected.type);
+    return(
+      <div style={{background:C.bgCard,borderRadius:16,padding:18,marginTop:12,border:`1px solid ${C.border}`,boxShadow:C.shadow,animation:"fadeInUp 0.4s ease"}}>
+        <button onClick={()=>setSelected(null)} style={{background:"none",border:"none",color:C.primary,cursor:"pointer",fontSize:13,marginBottom:12,display:"flex",alignItems:"center",gap:4,fontWeight:600}}>← ফিরুন</button>
+        <div style={{marginBottom:14}}>
+          <div style={{fontWeight:800,fontSize:16,color:C.primaryDark}}>{selected.trade_name}</div>
+          <div style={{color:C.textMuted,fontSize:12,marginTop:2}}>{selected.company}</div>
+          {selected.dae_reg&&<div style={{fontSize:11,color:C.blue,marginTop:4}}>🏛️ DAE রেজি: {selected.dae_reg}</div>}
+          <span style={{display:"inline-block",background:tc.bg,border:`1px solid ${tc.border}`,color:tc.color,borderRadius:20,padding:"2px 10px",fontSize:11,fontWeight:700,marginTop:6}}>{tc.label}</span>
+        </div>
+        <div style={{display:"flex",flexDirection:"column"}}>
+          <InfoRow icon="🧪" label="সক্রিয় উপাদান" val={selected.active_ingredient}/>
+          <InfoRow icon="🎯" label="কার্যকর পোকা/রোগ" val={selected.target_bn?.join(", ")||selected.targets?.join(", ")}/>
+          <InfoRow icon="🌾" label="ফসল" val={selected.crops_bn?.join(", ")||selected.crops?.join(", ")}/>
+          <InfoRow icon="⚗️" label="প্রতি লিটারে মাত্রা" val={selected.dosage_per_litre}/>
+          <InfoRow icon="🌿" label="প্রতি বিঘায় মাত্রা" val={selected.dosage_per_bigha}/>
+          <InfoRow icon="📅" label="PHI (ফসল কাটার আগে)" val={`${selected.phi_days} দিন`}/>
+          <InfoRow icon="🔬" label="প্রয়োগ পদ্ধতি" val={selected.method}/>
+          {selected.frac_group&&<InfoRow icon="🧬" label="FRAC গ্রুপ" val={selected.frac_group}/>}
+          {selected.irac_group&&<InfoRow icon="🧬" label="IRAC গ্রুপ" val={selected.irac_group}/>}
+          {selected.resistance_risk&&<InfoRow icon="⚠️" label="প্রতিরোধ ঝুঁকি" val={selected.resistance_risk==="high"?"উচ্চ (রোটেশন বাধ্যতামূলক)":selected.resistance_risk==="medium"?"মাঝারি (রোটেশন সুপারিশ)":"কম (মাল্টিসাইট)"}/>}
+        </div>
+        {selected.ipm_note&&<div style={{marginTop:10,background:C.bgSuccess,borderRadius:10,padding:10}}><div style={{fontWeight:700,fontSize:11,color:C.success,marginBottom:3}}>🌿 IPM পরামর্শ</div><div style={{fontSize:12,color:C.text,lineHeight:1.6}}>{selected.ipm_note}</div></div>}
+        <div style={{marginTop:8,background:C.bgWarning,borderRadius:10,padding:10}}><div style={{fontWeight:700,fontSize:11,color:C.warning,marginBottom:3}}>⚠️ সতর্কতা</div><div style={{fontSize:12,color:C.text,lineHeight:1.6}}>{selected.caution_bn||selected.caution}</div></div>
+        <div style={{marginTop:10,padding:"8px 12px",background:C.bgDanger,borderRadius:8,fontSize:11,color:C.danger}}>⚠️ শুধুমাত্র একটি পণ্য ব্যবহার করুন। DAE কর্মকর্তার পরামর্শ নিন।</div>
+      </div>
+    );
+  }
+  return(
+    <div style={{background:C.bgCard,borderRadius:16,padding:14,marginTop:12,border:`1px solid ${C.border}`,boxShadow:C.shadow}}>
+      <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:10}}>
+        <span style={{fontSize:19}}>💊</span>
+        <div>
+          <div style={{fontWeight:800,fontSize:13,color:C.primaryDark}}>সুপারিশকৃত পণ্যসমূহ</div>
+          <div style={{fontSize:10,color:C.textMuted}}>{crop?.split("/")[0]?.trim()} · DAE নিবন্ধিত</div>
+        </div>
+      </div>
+      <div style={{background:C.bgWarning,border:`1px solid ${C.borderWarning}`,borderRadius:8,padding:"7px 10px",marginBottom:10,fontSize:11,color:C.warning,fontWeight:600}}>⚠️ শুধুমাত্র একটি পণ্য বেছে নিন</div>
+      <div style={{display:"flex",flexDirection:"column",gap:7}}>
+        {products.map((p,i)=>{
+          const tc=typeColor(p.type);
+          return(
+            <button key={p.id} onClick={()=>setSelected(p)} style={{display:"flex",alignItems:"center",gap:11,padding:"11px 12px",background:C.bgMuted,border:`1px solid ${C.border}`,borderRadius:12,cursor:"pointer",textAlign:"left",transition:"all .15s"}} onMouseEnter={e=>e.currentTarget.style.borderColor=C.primary} onMouseLeave={e=>e.currentTarget.style.borderColor=C.border}>
+              <div style={{width:30,height:30,borderRadius:"50%",background:tc.bg,border:`1.5px solid ${tc.border}`,display:"flex",alignItems:"center",justifyContent:"center",fontSize:13,fontWeight:700,color:tc.color,flexShrink:0}}>{i+1}</div>
+              <div style={{flex:1,minWidth:0}}>
+                <div style={{fontWeight:700,fontSize:13,color:C.text,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{p.trade_name}</div>
+                <div style={{color:C.textMuted,fontSize:11,marginTop:1}}>{p.active_ingredient?.split(" ").slice(0,4).join(" ")}</div>
+                <div style={{display:"flex",gap:5,marginTop:4,flexWrap:"wrap"}}>
+                  <span style={{background:tc.bg,border:`1px solid ${tc.border}`,color:tc.color,borderRadius:10,padding:"1px 7px",fontSize:10,fontWeight:700}}>{tc.label}</span>
+                  <span style={{background:C.bgSuccess,border:`1px solid ${C.borderSuccess}`,color:C.textSuccess,borderRadius:10,padding:"1px 7px",fontSize:10}}>PHI:{p.phi_days}d</span>
+                  {p.resistance_risk==="high"&&<span style={{background:C.bgDanger,border:`1px solid ${C.borderDanger}`,color:C.textDanger,borderRadius:10,padding:"1px 7px",fontSize:10}}>⚠️R</span>}
+                  {isBio(p.type)&&<span style={{background:C.bgSuccess,border:`1px solid ${C.borderSuccess}`,color:C.textSuccess,borderRadius:10,padding:"1px 7px",fontSize:10}}>🌿IPM</span>}
+                </div>
+              </div>
+              <span style={{color:C.textLight,fontSize:16,flexShrink:0}}>›</span>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+// ─── Library section ──────────────────────────────────────────────────────────
+function FeedbackPanel({context,summary,userEmail,onEmailChange,visitorStats,visitorId}){
+  const[open,setOpen]=useState(false);
+  const[rating,setRating]=useState(0);
+  const[feedback,setFeedback]=useState("");
+  const[status,setStatus]=useState("");
+  const quickNotes=["খুব কাজে লেগেছে","ভাষা আরও সহজ দরকার","আরও ছবি/ইনফোগ্রাফ চাই","এখানে বাগ আছে","নতুন ফসল যোগ করুন"];
+  const payload=buildFeedbackMessage({
+    context,
+    rating,
+    feedback,
+    email:userEmail,
+    summary,
+    visits:visitorStats?.visits,
+  });
+  const saveFeedback=async()=>{
+    try{
+      const items=JSON.parse(localStorage.getItem("ud-feedback-log")||"[]");
+      items.push({context,rating,feedback,email:userEmail,summary,date:new Date().toISOString()});
+      localStorage.setItem("ud-feedback-log",JSON.stringify(items.slice(-50)));
+    }catch{}
+    try{
+      await postJson("/api/feedback",{context,rating,feedback,email:userEmail,summary,visitorId});
+    }catch{}
+  };
+  const handleCopy=async()=>{
+    await saveFeedback();
+    try{
+      await navigator.clipboard.writeText(payload);
+      setStatus("কপি হয়েছে");
+    }catch{
+      setStatus("কপি করা যায়নি");
+    }
+  };
+  const mailto=`mailto:?subject=${encodeURIComponent(`Udbhid Goenda feedback - ${context}`)}&body=${encodeURIComponent(payload)}`;
+  return(
+    <div className="ud-editorial-shadow" style={{marginTop:16,background:`linear-gradient(135deg,${C.bgCard},${C.bgMuted})`,border:`1px solid ${C.border}`,borderRadius:28,padding:18,boxShadow:C.shadow}}>
+      <button onClick={()=>setOpen(o=>!o)} style={{width:"100%",display:"flex",alignItems:"center",justifyContent:"space-between",gap:10,flexWrap:"wrap",background:"none",border:"none",cursor:"pointer",padding:0}}>
+        <div style={{textAlign:"left"}}>
+          <div style={{fontWeight:800,fontSize:15,color:C.primaryDark}}>⭐ রেটিং ও মতামত</div>
+          <div style={{fontSize:12,color:C.textMuted}}>এই অংশ শেষে আপনার মতামত কপি করুন বা এক ক্লিকে পাঠান.</div>
+        </div>
+        <div style={{display:"flex",alignItems:"center",gap:8}}>
+          <span style={{fontSize:11,color:C.textMuted}}>This browser: {visitorStats?.visits||1} · Total: {visitorStats?.totalVisits||visitorStats?.visits||1}</span>
+          <span style={{color:C.primary,fontSize:13}}>{open?"▲":"▼"}</span>
+        </div>
+      </button>
+      {open&&<>
+      <div style={{marginTop:10}}>
+      <div style={{display:"flex",gap:6,flexWrap:"wrap",marginBottom:12}}>
+        {[1,2,3,4,5].map(star=>(
+          <button key={star} onClick={()=>setRating(star)} style={{width:44,height:44,borderRadius:14,border:`1px solid ${rating>=star?"#fbbf24":C.border}`,background:rating>=star?C.bgWarning:C.bgCard,cursor:"pointer",fontSize:22}}>
+            {rating>=star?"★":"☆"}
+          </button>
+        ))}
+      </div>
+      <div style={{display:"flex",gap:8,flexWrap:"wrap",marginBottom:10}}>
+        {quickNotes.map(note=>(
+          <button key={note} onClick={()=>setFeedback(prev=>prev?`${prev}${prev.includes(note)?"":"; "+note}`:note)} style={{padding:"7px 10px",borderRadius:999,border:`1px solid ${C.border}`,background:C.bgMuted,cursor:"pointer",fontSize:11}}>
+            {note}
+          </button>
+        ))}
+      </div>
+      <textarea value={feedback} onChange={e=>setFeedback(e.target.value)} placeholder="কি ভালো লেগেছে, কোথায় সমস্যা, কী নতুন চাই..." rows={3} style={{width:"100%",border:`1px solid ${C.border}`,borderRadius:12,padding:"10px 12px",resize:"vertical",marginBottom:10,fontSize:13}}/>
+      <input name="email" autoComplete="email" inputMode="email" value={userEmail} onChange={e=>onEmailChange(e.target.value)} placeholder="ইমেইল দিন (ব্রাউজার থাকলে নিজে ভরতে পারে)" style={{width:"100%",border:`1px solid ${C.border}`,borderRadius:12,padding:"10px 12px",marginBottom:10,fontSize:13}}/>
+      <div style={{fontSize:11,color:C.textLight,marginBottom:12}}>ব্রাউজার নিরাপত্তার কারণে ইমেইল সরাসরি পড়া যায় না। তবে `autocomplete=email` দেওয়া আছে, তাই সেভ করা ইমেইল থাকলে ব্রাউজার নিজে সাজেস্ট/অটোফিল করতে পারবে.</div>
+      <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
+        <button onClick={handleCopy} style={{padding:"10px 14px",borderRadius:12,border:"none",background:C.primary,color:"#fff",fontWeight:700,cursor:"pointer"}}>📋 কপি করুন</button>
+        <a href={mailto} onClick={()=>{saveFeedback();}} style={{padding:"10px 14px",borderRadius:12,border:`1px solid ${C.border}`,background:C.bgSuccess,color:C.primary,textDecoration:"none",fontWeight:700}}>✉️ ক্লিকে পাঠান</a>
+        {status&&<div style={{padding:"10px 0",fontSize:12,color:C.textMuted}}>{status}</div>}
+      </div>
+      </div>
+      </>}
+    </div>
+  );
+}
+// ─── Voice Diagnosis Component ────────────────────────────────────────────
+function VoiceDiagnosis({onResult,activeCrop:_activeCrop}){
+  const[listening,setListening]=useState(false);
+  const[transcript,setTranscript]=useState('');
+  const recRef=useRef(null);
+
+  const startListening=useCallback(()=>{
+    const SpeechRecognition=window.SpeechRecognition||window.webkitSpeechRecognition;
+    if(!SpeechRecognition){alert('আপনার ব্রাউজার ভয়েস সাপোর্ট করে না। Chrome ব্যবহার করুন।');return;}
+    const rec=new SpeechRecognition();
+    rec.lang='bn-BD';rec.continuous=false;rec.interimResults=false;
+    rec.onresult=(e)=>{const t=Array.from(e.results).map(r=>r[0].transcript).join('');setTranscript(t);setListening(false);onResult(t);};
+    rec.onerror=()=>{setListening(false);};
+    rec.onend=()=>{setListening(false);};
+    recRef.current=rec;
+    rec.start();setListening(true);
+  },[onResult]);
+
+  const stopListening=useCallback(()=>{recRef.current?.stop();setListening(false);},[]);
+
+  return(
+    <div style={{background:C.bgCard,border:`1px solid ${C.border}`,borderRadius:14,padding:14,marginTop:10}}>
+      <div style={{display:'flex',alignItems:'center',gap:8,marginBottom:8}}>
+        <span style={{fontSize:18}}>🎤</span>
+        <div style={{flex:1}}>
+          <div style={{fontWeight:700,fontSize:13,color:C.text}}>ভয়েসে লক্ষণ বলুন</div>
+          <div style={{fontSize:11,color:C.textMuted}}>বাংলায় বলুন — অটো ট্রান্সলেট হবে</div>
+        </div>
+      </div>
+      <button onClick={listening?stopListening:startListening} style={{width:'100%',padding:'10px',borderRadius:12,border:'none',background:listening?C.danger:`linear-gradient(135deg,${C.primary},${C.primaryLight})`,color:'#fff',fontWeight:700,fontSize:13,cursor:'pointer',display:'flex',alignItems:'center',justifyContent:'center',gap:6}}>
+        {listening?'⏹ থামান':'🎙️ শুনুন'}
+      </button>
+      {transcript&&<div style={{marginTop:8,padding:10,background:C.bgMuted,borderRadius:10,fontSize:12,color:C.text,lineHeight:1.6}}> "{transcript}" </div>}
+    </div>
+  );
+}
+
+// ─── Confidence Dashboard ──────────────────────────────────────────────
+// ─── Sprint 1: Structured Result Dashboard ────────────────────────────────────
+// Replaces the old 7-field ConfidenceDashboard with a full clinical result card.
+
+function UrgencyBanner({urgency,actionRequired,etlExceeded}){
+  const cfg={
+    immediate:{bg:'#fef2f2',border:'#fca5a5',text:'#991b1b',icon:'🚨',label:'এখনই ব্যবস্থা নিন',sub:'তাৎক্ষণিক হস্তক্ষেপ প্রয়োজন'},
+    within_3_days:{bg:'#fff7ed',border:'#fdba74',text:'#9a3412',icon:'⚠️',label:'৩ দিনের মধ্যে ব্যবস্থা নিন',sub:'দ্রুত সাড়া দিন'},
+    within_week:{bg:'#fefce8',border:'#fde047',text:'#854d0e',icon:'📋',label:'এক সপ্তাহের মধ্যে ব্যবস্থা নিন',sub:'নজর রাখুন'},
+    monitor:{bg:'#f0fdf4',border:'#86efac',text:'#14532d',icon:'👁️',label:'পর্যবেক্ষণ করুন',sub:'এখনই ব্যবস্থার দরকার নেই'},
+  };
+  const k=urgency||'monitor';
+  const c=cfg[k]||cfg.monitor;
+  const isImmediate=k==='immediate';
+  return(
+    <div style={{background:c.bg,border:`1px solid ${c.border}`,borderRadius:14,padding:'10px 14px',display:'flex',alignItems:'center',gap:12,marginBottom:10,animation:'fadeInUp 0.5s ease both',...isImmediate?{animation:'pulse 1.5s infinite, fadeInUp 0.5s ease both',boxShadow:'0 0 0 3px rgba(220,38,38,0.3), 0 0 12px rgba(220,38,38,0.25)'}:{}}}>
+      <span style={{fontSize:22,flexShrink:0}}>{c.icon}</span>
+      <div style={{flex:1}}>
+        <div style={{fontWeight:800,fontSize:13,color:c.text}}>{c.label}</div>
+        <div style={{fontSize:11,color:c.text,opacity:.8,marginTop:1}}>{c.sub}{etlExceeded?' · ETL অতিক্রান্ত':''}{actionRequired?'':' · ETL-এর নিচে'}</div>
+      </div>
+    </div>
+  );
+}
+
+function DifferentialCandidates({candidates}){
+  if(!candidates||candidates.length===0)return null;
+  const _causeIcon=t=>{const cl=(t||'').toLowerCase();if(cl.includes('fungal'))return'🍄';if(cl.includes('bacteria'))return'🦠';if(cl.includes('viral')||cl.includes('virus'))return'🔬';if(cl.includes('insect'))return'🐛';if(cl.includes('mite'))return'🕷️';if(cl.includes('nutrient'))return'🌿';return'❓';};
+  return(
+    <div style={{background:C.bgCard,border:`1px solid ${C.border}`,borderRadius:14,padding:14,marginBottom:10,boxShadow:C.shadow}}>
+      <div style={{display:'flex',alignItems:'center',gap:8,marginBottom:10}}>
+        <span style={{fontSize:16}}>🎯</span>
+        <div style={{fontWeight:800,fontSize:13,color:C.primaryDark}}>ডিফারেনশিয়াল ডায়াগনোসিস</div>
+        <span style={{fontSize:10,color:C.textLight,marginLeft:'auto'}}>সম্ভাবনার ক্রমানুযায়ী</span>
+      </div>
+      {candidates.slice(0,3).map((c2,i)=>{
+        const pct=Math.min(100,Math.max(0,c2.confidence_pct||0));
+        const barColor=i===0?C.success:i===1?C.warning:C.textLight;
+        return(
+          <div key={i} style={{marginBottom:i<candidates.length-1?10:0,paddingBottom:i<candidates.length-1?10:0,borderBottom:i<candidates.length-1?`1px solid ${C.border}`:'none'}}>
+            <div style={{display:'flex',alignItems:'flex-start',gap:8,marginBottom:4}}>
+              <div style={{width:22,height:22,borderRadius:'50%',background:i===0?C.primary:C.bgMuted,color:i===0?'#fff':C.textMuted,display:'flex',alignItems:'center',justifyContent:'center',fontSize:11,fontWeight:800,flexShrink:0}}>{i+1}</div>
+              <div style={{flex:1,minWidth:0}}>
+                <div style={{display:'flex',alignItems:'center',gap:6,flexWrap:'wrap'}}>
+                  <span style={{fontSize:13,fontWeight:i===0?800:600,color:C.text}}>{c2.name_bn||c2.name_en}</span>
+                  {c2.name_en&&c2.name_bn&&<span style={{fontSize:10,color:C.textMuted,fontStyle:'italic'}}>{c2.name_en}</span>}
+                  {c2.scientific_name&&c2.scientific_name!=='N/A'&&<span style={{fontSize:9,color:C.textLight,fontStyle:'italic'}}>{c2.scientific_name}</span>}
+                </div>
+                {c2.key_feature&&<div style={{fontSize:10,color:C.textMuted,marginTop:2,lineHeight:1.4}}>{c2.key_feature}</div>}
+              </div>
+              <div style={{flexShrink:0,textAlign:'right'}}>
+                <div style={{fontSize:14,fontWeight:800,color:barColor}}>{pct}%</div>
+              </div>
+            </div>
+            <div style={{height:6,borderRadius:3,background:C.bgMuted,overflow:'hidden',marginLeft:30}}>
+              <div style={{height:'100%',width:`${pct}%`,background:barColor,borderRadius:3,transition:'width .6s ease'}}/>
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function ExclusionGatesPanel({gateResults}){
+  if(!gateResults)return null;
+  const gates=[
+    {key:'a_insects',reasonKey:'a_reason',label:'গেট A',sub:'পোকা/মাইট',icon:'🐛'},
+    {key:'b_virus',reasonKey:'b_reason',label:'গেট B',sub:'ভাইরাস',icon:'🔬'},
+    {key:'c_bacteria',reasonKey:'c_reason',label:'গেট C',sub:'ব্যাকটেরিয়া',icon:'🦠'},
+    {key:'d_fungi',reasonKey:'d_reason',label:'গেট D',sub:'ছত্রাক',icon:'🍄'},
+  ];
+  const statusCfg={
+    excluded:{icon:'✅',color:'#14532d',bg:'#f0fdf4',border:'#86efac',label:'বাদ'},
+    confirmed:{icon:'🎯',color:'#1e40af',bg:'#eff6ff',border:'#bfdbfe',label:'নিশ্চিত'},
+    retained:{icon:'⚠️',color:'#92400e',bg:'#fffbeb',border:'#fcd34d',label:'সন্দেহভাজন'},
+    uncertain:{icon:'❓',color:'#5f6672',bg:'#f9fafb',border:'#e2e5ea',label:'অনিশ্চিত'},
+  };
+  return(
+    <div style={{background:C.bgCard,border:`1px solid ${C.border}`,borderRadius:14,padding:14,marginBottom:10,boxShadow:C.shadow}}>
+      <div style={{display:'flex',alignItems:'center',gap:8,marginBottom:10}}>
+        <span style={{fontSize:16}}>🔍</span>
+        <div style={{fontWeight:800,fontSize:13,color:C.primaryDark}}>CABI বর্জন গেট</div>
+      </div>
+      <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:8}}>
+        {gates.map(g=>{
+          const status=gateResults[g.key]||'uncertain';
+          const sc=statusCfg[status]||statusCfg.uncertain;
+          const reason=gateResults[g.reasonKey]||'';
+          return(
+            <div key={g.key} style={{background:sc.bg,border:`1px solid ${sc.border}`,borderRadius:10,padding:'8px 10px'}}>
+              <div style={{display:'flex',alignItems:'center',gap:6,marginBottom:reason?4:0}}>
+                <span style={{fontSize:14}}>{g.icon}</span>
+                <div style={{flex:1}}>
+                  <div style={{fontSize:10,fontWeight:700,color:sc.color}}>{g.label} — {g.sub}</div>
+                  <div style={{fontSize:10,color:sc.color,opacity:.85}}>{sc.icon} {sc.label}</div>
+                </div>
+              </div>
+              {reason&&<div style={{fontSize:9,color:sc.color,opacity:.75,lineHeight:1.4,marginTop:2}}>{reason}</div>}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function DiseaseTrianglePanel({triangle}){
+  if(!triangle)return null;
+  const bars=[
+    {label:'পোষক (Host)',score:triangle.host_score,note:triangle.host_note,color:'#7c3aed',bg:'#faf5ff',icon:'🌱'},
+    {label:'জীবাণু (Pathogen)',score:triangle.pathogen_score,note:triangle.pathogen_note,color:'#dc2626',bg:'#fef2f2',icon:'🦠'},
+    {label:'পরিবেশ (Environment)',score:triangle.environment_score,note:triangle.environment_note,color:'#2563eb',bg:'#eff6ff',icon:'🌤️'},
+  ];
+  const overall=triangle.overall_risk||(((triangle.host_score||5)+(triangle.pathogen_score||5)+(triangle.environment_score||5))/3>=7?'high':(((triangle.host_score||5)+(triangle.pathogen_score||5)+(triangle.environment_score||5))/3>=4?'medium':'low'));
+  const riskCfg={high:{label:'উচ্চ ঝুঁকি',color:'#991b1b',bg:'#fef2f2'},medium:{label:'মাঝারি ঝুঁকি',color:'#92400e',bg:'#fffbeb'},low:{label:'কম ঝুঁকি',color:'#14532d',bg:'#f0fdf4'}};
+  const rc=riskCfg[overall]||riskCfg.medium;
+  return(
+    <div style={{background:C.bgCard,border:`1px solid ${C.border}`,borderRadius:14,padding:14,marginBottom:10,boxShadow:C.shadow}}>
+      <div style={{display:'flex',alignItems:'center',gap:8,marginBottom:10}}>
+        <span style={{fontSize:16}}>🔺</span>
+        <div style={{fontWeight:800,fontSize:13,color:C.primaryDark}}>রোগ ত্রিভুজ মূল্যায়ন</div>
+        <span style={{marginLeft:'auto',padding:'2px 10px',borderRadius:999,background:rc.bg,color:rc.color,fontSize:10,fontWeight:700}}>{rc.label}</span>
+      </div>
+      {bars.map((b,i)=>{
+        const pct=Math.min(100,Math.max(0,(b.score||5)*10));
+        return(
+          <div key={i} style={{marginBottom:i<2?10:0}}>
+            <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:3}}>
+              <div style={{display:'flex',alignItems:'center',gap:5}}>
+                <span style={{fontSize:13}}>{b.icon}</span>
+                <span style={{fontSize:11,fontWeight:700,color:C.text}}>{b.label}</span>
+              </div>
+              <span style={{fontSize:11,fontWeight:700,color:b.color}}>{b.score||'?'}/10</span>
+            </div>
+            <div style={{height:7,borderRadius:4,background:C.bgMuted,overflow:'hidden',marginBottom:b.note?3:0}}>
+              <div style={{height:'100%',width:`${pct}%`,background:b.color,borderRadius:4,transition:'width .6s ease'}}/>
+            </div>
+            {b.note&&<div style={{fontSize:9.5,color:C.textMuted,lineHeight:1.4}}>{b.note}</div>}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function IPMRecommendations({recommendations}){
+  if(!recommendations||recommendations.length===0)return null;
+  const typeCfg={
+    cultural:{icon:'🌾',label:'কৃষি ব্যবস্থাপনা',color:'#065f46',bg:'#ecfdf5',border:'#6ee7b7'},
+    biological:{icon:'🌿',label:'জৈবিক নিয়ন্ত্রণ',color:'#1e40af',bg:'#eff6ff',border:'#93c5fd'},
+    chemical:{icon:'⚗️',label:'রাসায়নিক (শেষ উপায়)',color:'#92400e',bg:'#fffbeb',border:'#fcd34d'},
+    monitoring:{icon:'👁️',label:'পর্যবেক্ষণ',color:'#5f6672',bg:'#f9fafb',border:'#e2e5ea'},
+  };
+  const priorityOrder=['cultural','biological','monitoring','chemical'];
+  const sorted=[...recommendations].sort((a,b)=>priorityOrder.indexOf(a.type)-priorityOrder.indexOf(b.type));
+  return(
+    <div style={{background:C.bgCard,border:`1px solid ${C.border}`,borderRadius:14,padding:14,marginBottom:10,boxShadow:C.shadow}}>
+      <div style={{display:'flex',alignItems:'center',gap:8,marginBottom:10}}>
+        <span style={{fontSize:16}}>🛡️</span>
+        <div style={{fontWeight:800,fontSize:13,color:C.primaryDark}}>সমন্বিত বালাই ব্যবস্থাপনা (IPM)</div>
+      </div>
+      {sorted.map((r,i)=>{
+        const tc=typeCfg[r.type]||typeCfg.monitoring;
+        return(
+          <div key={i} style={{display:'flex',gap:10,padding:'8px 0',borderBottom:i<sorted.length-1?`1px solid ${C.border}`:'none',alignItems:'flex-start'}}>
+            <div style={{width:28,height:28,borderRadius:8,background:tc.bg,border:`1px solid ${tc.border}`,display:'flex',alignItems:'center',justifyContent:'center',fontSize:14,flexShrink:0}}>{tc.icon}</div>
+            <div style={{flex:1,minWidth:0}}>
+              <div style={{display:'flex',alignItems:'center',gap:6,marginBottom:2,flexWrap:'wrap'}}>
+                <span style={{fontSize:9,fontWeight:700,padding:'1px 7px',borderRadius:999,background:tc.bg,border:`1px solid ${tc.border}`,color:tc.color}}>{tc.label}</span>
+                {r.timing&&<span style={{fontSize:9,color:C.textLight}}>⏱ {r.timing}</span>}
+              </div>
+              <div style={{fontSize:12,color:C.text,lineHeight:1.5}}>{r.action_bn}</div>
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
     .bottom-nav-item {
       font-size: 11px;
       padding: 8px 6px;
@@ -215,6 +924,1165 @@ const GLOBAL_STYLE = `
       gap: 12px;
     }
   }
+
+  // Backward compat: if old 7-field schema, build minimal display
+  const hasRichData=!!(structuredResult.gate_results||structuredResult.top_candidates||structuredResult.ipm_recommendations);
+
+  // Primary candidate confidence (rich or legacy)
+  const confPct=structuredResult.confidence_pct||(structuredResult.confidence==='high'?85:structuredResult.confidence==='medium'?55:25);
+  const confColor=confPct>=70?C.success:confPct>=40?C.warning:C.danger;
+
+  // Build legacy top_candidates from old schema if needed
+  const candidates=structuredResult.top_candidates||[{
+    rank:1,
+    name_bn:structuredResult.disease_name_bn||'অজানা',
+    name_en:structuredResult.disease_name||'Unknown',
+    scientific_name:'',
+    confidence_pct:confPct,
+    key_feature:'',
+  }];
+
+  return(
+    <div style={{animation:'fadeInUp 0.4s ease'}}>
+      {/* Urgency banner */}
+      <UrgencyBanner urgency={structuredResult.urgency} actionRequired={structuredResult.action_required} etlExceeded={structuredResult.etl_exceeded}/>
+
+      {/* Differential diagnosis */}
+      <DifferentialCandidates candidates={candidates}/>
+
+      {/* Expandable detail panels */}
+      {hasRichData&&(
+        <>
+          <button onClick={()=>setExpanded(e=>!e)} style={{width:'100%',background:C.bgMuted,border:`1px solid ${C.border}`,borderRadius:10,padding:'8px 14px',cursor:'pointer',fontSize:12,fontWeight:700,color:C.textMuted,display:'flex',alignItems:'center',justifyContent:'space-between',marginBottom:10}}>
+            <span>🔬 বিস্তারিত বিশ্লেষণ (CABI গেট · রোগ ত্রিভুজ · IPM)</span>
+            <span style={{fontSize:14,transition:'transform .2s',transform:expanded?'rotate(180deg)':'none'}}>⌄</span>
+          </button>
+
+          {expanded&&(
+            <div style={{animation:'slideUp .25s ease'}}>
+              <ExclusionGatesPanel gateResults={structuredResult.gate_results}/>
+              <DiseaseTrianglePanel triangle={structuredResult.disease_triangle}/>
+              <IPMRecommendations recommendations={structuredResult.ipm_recommendations}/>
+              <ChemicalOptions chemicals={structuredResult.chemical_options}/>
+              <FieldConfirmation confirmation={structuredResult.field_confirmation}/>
+
+              {/* Ensemble scores from agronomic engine */}
+              {ensembleData&&ensembleData.length>0&&(
+                <div style={{background:C.bgCard,border:`1px solid ${C.border}`,borderRadius:14,padding:14,marginBottom:10,boxShadow:C.shadow}}>
+                  <div style={{fontWeight:800,fontSize:12,color:C.textMuted,marginBottom:8}}>🔢 এনসেম্বল স্কোর (লক্ষণ + মৌসুম + আবহাওয়া)</div>
+                  {ensembleData.slice(0,3).map((d,i)=>(
+                    <div key={i} style={{display:'flex',alignItems:'center',gap:8,padding:'5px 0',borderBottom:i<2?`1px solid ${C.border}`:'none'}}>
+                      <div style={{flex:1,fontSize:11,color:C.text,fontWeight:600}}>{d.disease.nameBn||d.disease.name}</div>
+                      <div style={{display:'flex',gap:3}}>
+                        <span style={{fontSize:9,padding:'1px 5px',borderRadius:6,background:C.bgSuccess,color:C.textSuccess}}>{Math.round(d.symptomScore*100)}%</span>
+                        <span style={{fontSize:9,padding:'1px 5px',borderRadius:6,background:C.bgInfo,color:C.textInfo}}>{Math.round(d.seasonScore*100)}%</span>
+                        <span style={{fontSize:9,padding:'1px 5px',borderRadius:6,background:C.bgWarning,color:C.textWarning}}>{Math.round(d.weatherScore*100)}%</span>
+                      </div>
+                      <div style={{minWidth:36,fontSize:12,fontWeight:800,color:confColor,textAlign:'right'}}>{Math.round(d.combinedScore*100)}%</div>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {/* Prevention + DAE consult */}
+              {(structuredResult.prevention_bn||structuredResult.dae_consult_bn)&&(
+                <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:8,marginBottom:10}}>
+                  {structuredResult.prevention_bn&&(
+                    <div style={{background:C.bgSuccess,border:`1px solid ${C.borderSuccess}`,borderRadius:10,padding:'10px 12px'}}>
+                      <div style={{fontWeight:700,fontSize:11,color:C.textSuccess,marginBottom:4}}>🛡️ প্রতিরোধ</div>
+                      <div style={{fontSize:10,color:C.textSuccess,lineHeight:1.5}}>{structuredResult.prevention_bn}</div>
+                    </div>
+                  )}
+                  {structuredResult.dae_consult_bn&&(
+                    <div style={{background:C.bgInfo,border:`1px solid ${C.borderInfo}`,borderRadius:10,padding:'10px 12px'}}>
+                      <div style={{fontWeight:700,fontSize:11,color:C.textInfo,marginBottom:4}}>📞 DAE পরামর্শ</div>
+                      <div style={{fontSize:10,color:C.textInfo,lineHeight:1.5}}>{structuredResult.dae_consult_bn}</div>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+        </>
+      )}
+
+      {/* Legacy fallback: simple confidence bar if no rich data */}
+      {!hasRichData&&(
+        <div style={{background:C.bgCard,border:`1px solid ${C.border}`,borderRadius:14,padding:14,marginBottom:10,boxShadow:C.shadow}}>
+          <div style={{display:'flex',justifyContent:'space-between',marginBottom:4}}>
+            <span style={{fontSize:11,color:C.textMuted}}>নিশ্চয়তা</span>
+            <span style={{fontSize:11,fontWeight:700,color:confColor}}>{confPct}%</span>
+          </div>
+          <div style={{height:8,borderRadius:4,background:C.bgMuted,overflow:'hidden'}}>
+            <div style={{height:'100%',width:`${confPct}%`,background:confColor,borderRadius:4,transition:'width .5s ease'}}/>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// Keep backward-compat alias used in some places
+function ConfidenceDashboard(props){ return <DiagnosisResultDashboard {...props}/>; }
+
+// ─── AI Copilot for Extension Officers ────────────────────────────────────
+function AICopilotTab({crop,district,weather,locationName:_locationName,signedFetch}){
+  const[query,setQuery]=useState('');
+  const[conversation,setConversation]=useState([]);
+  const[loading,setLoading]=useState(false);
+
+  const quickPrompts=[
+    {label:'রোগ প্রতিরোধী জাত',q:'বাংলাদেশের কোন জাতগুলো এই রোগের বিরুদ্ধে প্রতিরোধী?'},
+    {label:'FRAC/IRAC রোটেশন',q:'এই রোগের জন্য কীভাবে কীটনাশক/ছত্রাকনাশক রোটেশন করব? FRAC/IRAC গ্রুপ বলুন।'},
+    {label:'DAE রিপোর্ট',q:'এই রোগের জন্য DAE-তে রিপোর্ট লেখার ফরম্যাট দিন।'},
+    {label:'ফসল ক্যালেন্ডার',q:'এই ফসলের মৌসুম ক্যালেন্ডার ও ঝুঁকি সময় কখন?'},
+    {label:'IPM পিরামিড',q:'এই রোগের জন্য IPM পিরামিড বিস্তারিত বলুন।'},
+    {label:'ETL মাত্রা',q:'এই পোকার Economic Threshold Level কত? কখন ব্যবস্থা নেব?'},
+  ];
+
+  const askCopilot=async(question)=>{
+    if(!question.trim())return;
+    const userMsg={role:'user',text:question};
+    setConversation(prev=>[...prev,userMsg]);
+    setLoading(true);setQuery('');
+    try{
+      const systemPrompt=`You are an AI Copilot for Bangladesh DAE extension officers. Provide expert agronomic advice in simple Bangla with English technical terms in brackets. Be specific to Bangladesh conditions, reference BRRI/BARI/DAE recommendations. Keep responses practical and actionable. Crop context: ${crop||'N/A'}, District: ${district||'N/A'}, Weather: ${weather?`${weather.temp}°C, ${weather.humidity}% humidity`:'N/A'}.`;
+      const res=await signedFetch('/api/diagnose',{method:'POST',body:JSON.stringify({systemPrompt,messages:[{role:'user',content:question}]})});
+      const data=await res.json();
+      const text=data.content?.map(b=>b.text||'').join('\n')||'উত্তর পাওয়া যায়নি।';
+      setConversation(prev=>[...prev,{role:'assistant',text,provider:data.provider}]);
+    }catch(e){setConversation(prev=>[...prev,{role:'assistant',text:'ত্রুটি হয়েছে: '+e.message}]);}
+    finally{setLoading(false);}
+  };
+
+  return(
+    <div style={{display:'flex',flexDirection:'column',gap:12,animation:'fadeInUp 0.4s ease'}}>
+      <div style={{background:`linear-gradient(135deg,${C.primaryXDark},${C.primary})`,borderRadius:18,padding:16,color:'#fff'}}>
+        <div style={{fontWeight:800,fontSize:20,marginBottom:6}}>🤖 AI কোপাইলট</div>
+        <div style={{fontSize:13,opacity:.9,lineHeight:1.6}}>DAE কর্মকর্তাদের জন্য — রোগ নির্ণয়, IPM, FRAC/IRAC, জাত নির্বাচন ও রিপোর্টিং সহায়তা।</div>
+      </div>
+      {/* Quick prompts */}
+      <div style={{display:'flex',gap:6,flexWrap:'wrap'}}>
+        {quickPrompts.map(p=>(
+          <button key={p.label} onClick={()=>askCopilot(p.q)} style={{padding:'6px 10px',borderRadius:999,border:`1px solid ${C.border}`,background:C.bgCard,cursor:'pointer',fontSize:11,color:C.text,fontWeight:600}}>{p.label}</button>
+        ))}
+      </div>
+      {/* Conversation */}
+      <div style={{maxHeight:400,overflowY:'auto',display:'flex',flexDirection:'column',gap:10}}>
+        {conversation.map((msg,i)=>(
+          <div key={i} style={{background:msg.role==='user'?C.bgMuted:C.bgCard,border:`1px solid ${C.border}`,borderRadius:14,padding:12,fontSize:13,lineHeight:1.7,color:C.text}}>
+            <div style={{fontSize:10,color:C.textMuted,fontWeight:600,marginBottom:4}}>{msg.role==='user'?'👤 আপনি':'🤖 কোপাইলট'} {msg.provider&&<span style={{fontSize:9,color:C.textLight}}> · {msg.provider}</span>}</div>
+            <div style={{whiteSpace:'pre-wrap'}}>{msg.text}</div>
+          </div>
+        ))}
+        {loading&&<div style={{padding:12,textAlign:'center',color:C.textMuted,fontSize:12}}>⏳ কোপাইলট ভাবছে...</div>}
+      </div>
+      {/* Input */}
+      <div style={{display:'flex',gap:8}}>
+        <input value={query} onChange={e=>setQuery(e.target.value)} onKeyDown={e=>e.key==='Enter'&&!e.shiftKey&&askCopilot(query)} placeholder="প্রশ্ন করুন... (Enter পাঠান)" style={{flex:1,padding:'10px 14px',borderRadius:12,border:`1px solid ${C.border}`,fontSize:13,outline:'none'}}/>
+        <button onClick={()=>askCopilot(query)} disabled={loading||!query.trim()} style={{padding:'10px 16px',borderRadius:12,border:'none',background:query.trim()?C.primary:C.border,color:'#fff',fontWeight:700,cursor:query.trim()?'pointer':'not-allowed',fontSize:13}}>পাঠান</button>
+      </div>
+    </div>
+  );
+}
+
+function _HomeTab({setActiveTab,history,weather,locationName}){
+  const highlights=[
+    {icon:"🧠",title:"ছবি দেখে রোগ ধরা",desc:"গ্যালারি বা ক্যামেরা থেকে ছবি দিন, তারপর সহজ ভাষায় রিপোর্ট পান.",action:"নির্ণয়ে যান",tab:"diagnose"},
+    {icon:"📚",title:"তথ্যভাণ্ডার",desc:"স্লাইড, পড়ার PDF, আর অডিও পডকাস্ট এক জায়গায়.",action:"তথ্যভাণ্ডার খুলুন",tab:"library"},
+    {icon:"🌐",title:"আমাদের আরও অ্যাপ",desc:"Krishi AI, GAP Brinjal, GreenLoop সহ অন্য টুলগুলো দেখুন.",action:"অ্যাপস দেখুন",tab:"apps"},
+  ];
+  return(
+    <div style={{display:"flex",flexDirection:"column",gap:14,animation:"fadeInUp 0.4s ease"}}>
+       <div style={{background:`linear-gradient(135deg,${C.primaryXDark},${C.primary},${C.primaryLight})`,borderRadius:20,padding:"16px 12px",color:"#fff",position:"relative",overflow:"hidden"}}>
+        <div style={{position:"absolute",right:-24,top:-12,fontSize:110,opacity:.1}}>🌿</div>
+        <div style={{maxWidth:720,position:"relative"}}>
+          <div style={{fontWeight:800,fontSize:28,lineHeight:1.15,marginBottom:8}}>উদ্ভিদ গোয়েন্দা</div>
+          <div style={{fontSize:14,lineHeight:1.7,opacity:.92,marginBottom:14}}>কৃষকের জন্য সহজ রোগ-পোকা সহায়তা। ছবি, অবস্থান, মৌসুম আর মাঠের লক্ষণ মিলিয়ে রিপোর্ট দেখুন.</div>
+          <div style={{display:"flex",gap:10,flexWrap:"wrap"}}>
+            <button onClick={()=>setActiveTab("diagnose")} style={{background:C.bgCard,color:C.primaryDark,border:"none",borderRadius:14,padding:"10px 16px",fontWeight:800,cursor:"pointer"}}>🔬 এখনই নির্ণয়</button>
+            <button onClick={()=>setActiveTab("library")} style={{background:"rgba(255,255,255,0.14)",color:"#fff",border:"1px solid rgba(255,255,255,0.28)",borderRadius:14,padding:"10px 16px",fontWeight:700,cursor:"pointer"}}>📚 শেখার ঘর</button>
+          </div>
+        </div>
+      </div>
+      <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(230px,1fr))",gap:12}}>
+        {highlights.map(card=>(
+          <button key={card.title} onClick={()=>setActiveTab(card.tab)} className="ud-hover-lift" style={{background:C.bgCard,border:`1px solid ${C.border}`,borderRadius:18,padding:18,textAlign:"left",cursor:"pointer",boxShadow:C.shadowMd}}>
+            <div style={{fontSize:28,marginBottom:10}}>{card.icon}</div>
+            <div style={{fontWeight:800,fontSize:16,color:C.primaryDark,marginBottom:6}}>{card.title}</div>
+            <div style={{fontSize:12.5,color:C.textMuted,lineHeight:1.65,marginBottom:12}}>{card.desc}</div>
+            <div style={{fontSize:12,color:C.primary,fontWeight:700}}>{card.action} →</div>
+          </button>
+        ))}
+      </div>
+      <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(220px,1fr))",gap:12}}>
+        <div className="ud-hover-lift" style={{background:C.bgCard,border:`1px solid ${C.border}`,borderRadius:18,padding:16,boxShadow:C.shadow}}>
+          <div style={{fontSize:12,color:C.textMuted,marginBottom:6}}>📍 আপনার এলাকা</div>
+          <div style={{fontWeight:800,fontSize:16,color:C.text}}>{locationName||"অবস্থান সংগ্রহ হচ্ছে..."}</div>
+          <div style={{fontSize:12,color:C.textMuted,marginTop:6}}>জেলা স্বয়ংক্রিয়ভাবে ভরার চেষ্টা করা হয়.</div>
+        </div>
+        <div className="ud-hover-lift" style={{background:C.bgCard,border:`1px solid ${C.border}`,borderRadius:18,padding:16,boxShadow:C.shadow}}>
+          <div style={{fontSize:12,color:C.textMuted,marginBottom:6}}>🗓️ বর্তমান মৌসুম</div>
+          <div style={{fontWeight:800,fontSize:16,color:C.text}}>{getCurrentSeason().split("/")[0].trim()}</div>
+          <div style={{fontSize:12,color:C.textMuted,marginTop:6}}>তারিখ অনুযায়ী Detection tab-এ আগেই বসে যাবে.</div>
+        </div>
+        <div className="ud-hover-lift" style={{background:C.bgCard,border:`1px solid ${C.border}`,borderRadius:18,padding:16,boxShadow:C.shadow}}>
+          <div style={{fontSize:12,color:C.textMuted,marginBottom:6}}>🌦️ আজকের ঝুঁকি</div>
+          <div style={{fontWeight:800,fontSize:16,color:C.text}}>{weather?assessWeatherRisks(weather)[0]?.text:"আবহাওয়া আনা হচ্ছে..."}</div>
+        </div>
+      </div>
+      {history.length>0&&(
+        <div style={{background:C.bgCard,border:`1px solid ${C.border}`,borderRadius:18,padding:16,boxShadow:C.shadow}}>
+          <div style={{fontWeight:800,fontSize:15,color:C.primaryDark,marginBottom:10}}>🕘 সাম্প্রতিক রিপোর্ট</div>
+          <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(180px,1fr))",gap:10}}>
+            {[...history].reverse().slice(0,4).map((item,index)=>(
+              <div key={index} style={{background:C.bgMuted,border:`1px solid ${C.border}`,borderRadius:14,padding:12}}>
+                <div style={{fontWeight:700,fontSize:13,color:C.text,marginBottom:4}}>{item.crop?.split("/")[0]?.trim()||"ফসল"}</div>
+                <div style={{fontSize:11,color:C.textMuted}}>{item.district?.split("/")[0]?.trim()||"জেলা নেই"}</div>
+                <div style={{fontSize:11,color:C.textLight,marginTop:6}}>{item.date}</div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+function EnhancedHomeTab({setActiveTab,history,weather,locationName,coords}){
+  const { speak, stop, speaking, isSupported } = useTTS();
+  const risk = weather ? assessWeatherRisks(weather)[0] : null;
+  const season = getCurrentSeason();
+  const [pullProgress, setPullProgress] = useState(0);
+  const [isPulling, setIsPulling] = useState(false);
+  const touchStartY = useRef(0);
+
+  const handleTouchStart = (e) => {
+    touchStartY.current = e.touches[0].clientY;
+    setIsPulling(true);
+  };
+
+  const handleTouchMove = (e) => {
+    if (!isPulling) return;
+    const deltaY = e.touches[0].clientY - touchStartY.current;
+    if (deltaY > 0 && window.scrollY === 0) {
+      setPullProgress(Math.min(1, deltaY / 80));
+    }
+  };
+
+  const handleTouchEnd = () => {
+    setIsPulling(false);
+    if (pullProgress >= 1) {
+      setPullProgress(1);
+      setTimeout(() => setPullProgress(0), 800);
+    } else {
+      setPullProgress(0);
+    }
+  };
+
+  const hubCards = [
+    { icon: "📅", title: "ফসল ক্যালেন্ডার", desc: "আবহাওয়া ও মূল্য", color: "#f59e0b", bg: C.bgWarning, tab: "calendar" },
+    { icon: "📖", title: "CABI গাইড+গেম", desc: "শিখুন ও অনুশীলন", color: "#7c3aed", bg: C.bgPurple, tab: "learn" },
+    { icon: "🔍", title: "ছবি দিয়ে নির্ণয়", desc: "রোগ চিহ্নিত করুন", color: "#dc2626", bg: C.bgDanger, tab: "diagnose" },
+    { icon: "📚", title: "তথ্যভান্ডার", desc: "ভিডিও ও পড়ার উপকরণ", color: "#0891b2", bg: C.bgTeal, tab: "library" },
+  ];
+
+  return (
+    <div
+      onTouchStart={handleTouchStart}
+      onTouchMove={handleTouchMove}
+      onTouchEnd={handleTouchEnd}
+      style={{ display: "flex", flexDirection: "column", gap: 14, animation: "fadeInUp 0.4s ease", paddingBottom: 8 }}
+    >
+      {isPulling && pullProgress > 0 && (
+        <div style={{textAlign:'center',padding:'10px',animation:'fadeIn .2s ease'}}>
+          <span style={{display:'inline-block',animation:'spin 1s linear infinite',fontSize:16}}>⟳</span> রিফ্রেশ হচ্ছে...
+        </div>
+      )}
+
+      {/* ── Hero Banner ──────────────────────────────────────────── */}
+      <div style={{ background: C.heroGradient, borderRadius: 24, padding: "26px 22px", color: "#fff", position: "relative", overflow: "hidden", boxShadow: "0 8px 32px rgba(0,96,40,0.25)" }}>
+        <span className="hero-leaf" style={{right:-10,top:-15,fontSize:110}}>🍃</span>
+        <span className="hero-leaf" style={{left:-15,bottom:-20,fontSize:90,animationDelay:"2s"}}>🌿</span>
+        <FloatingLeaves count={7} />
+        <div style={{ position: "relative", zIndex: 1 }}>
+          <div style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "5px 12px", borderRadius: 999, background: "rgba(255,255,255,0.15)", border: "1px solid rgba(255,255,255,0.25)", fontSize: 11, fontWeight: 600, marginBottom: 14 }}>
+            🌾 CABI Plantwise
+          </div>
+          <h1 className="ud-headline" style={{ fontWeight: 800, fontSize: 26, lineHeight: 1.2, marginBottom: 8, letterSpacing: -0.5 }}>
+            আপনার ফসলের সমস্যা<br/>চিনে নিন সহজে
+          </h1>
+          <p style={{ fontSize: 13.5, lineHeight: 1.7, opacity: .92, marginBottom: 18, maxWidth: 420 }}>
+            CABI ৫-ধাপ প্রোটোকল অনুসারে ধাপে ধাপে শিখুন ফসলের রোগ ও পোকা চেনার পদ্ধতি। গাইড পড়ুন, গেম খেলুন, তারপর নিজেই নির্ণয় করুন।
+          </p>
+          <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+            <button onClick={() => setActiveTab("diagnose")} className="ud-headline" style={{ display: "inline-flex", alignItems: "center", gap: 8, background:C.bgCard, color: C.primaryDark, border: "none", borderRadius: 14, padding: "13px 20px", fontWeight: 800, cursor: "pointer", boxShadow: "0 4px 16px rgba(0,0,0,0.15)", fontSize: 14, transition: "transform 0.15s" }}>
+              <span style={{fontSize:18}}>🔍</span> নির্ণয় শুরু করুন
+            </button>
+            <button onClick={() => setActiveTab("learn")} className="ud-headline" style={{ display: "inline-flex", alignItems: "center", gap: 6, background: "rgba(255,255,255,0.12)", color: "#fff", border: "1.5px solid rgba(255,255,255,0.3)", borderRadius: 14, padding: "13px 18px", fontWeight: 700, cursor: "pointer", fontSize: 13, backdropFilter: "blur(6px)", transition: "transform 0.15s" }}>
+              📖 গাইড পড়ুন
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* ── Read aloud button ────────────────────────────────────── */}
+      {isSupported && (
+        <button onClick={() => { speaking ? stop() : speak("উদ্ভিদ গোয়েন্দায় স্বাগতম! এখানে আপনি ধাপে ধাপে শিখবেন কিভাবে ফসলের সমস্যা চেনেন। প্রথমে CABI গাইড পড়ুন, তারপর গেম খেলে চর্চা করুন, আর শেষে নিজে নির্ণয় করুন।", { prependFriendly: true }); }} style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 6, width: "100%", padding: "10px 14px", borderRadius: 14, border: `1.5px solid ${speaking ? C.success : C.border}`, background:C.bgCard, color: speaking ? C.success : C.textMuted, fontSize: 13, fontWeight: 600, cursor: "pointer", boxShadow: C.shadow, transition: "transform 0.15s" }}>
+          <span style={{ fontSize: 18 }}>{speaking ? "⏹️" : "🔊"}</span>
+          {speaking ? "বন্ধ করুন" : "হোম পেজ শুনুন"}
+        </button>
+      )}
+
+      {/* ── Local Conditions / Weather Card ──────────────────────── */}
+      <div style={{ background:C.bgCard, borderRadius: 18, padding: "18px 16px", boxShadow: C.shadow, border: `1px solid ${C.border}` }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
+          <div className="ud-headline" style={{ fontWeight: 800, fontSize: 16, color: C.text }}>🌦️ স্থানীয় অবস্থা</div>
+          <div style={{ fontSize: 12, color: C.textLight, fontWeight: 500 }}>{locationName || "অবস্থান নির্ণয় হচ্ছে..."}</div>
+        </div>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 10 }}>
+          <div className="weather-card" style={{ textAlign: "center", padding: "12px 8px", borderRadius: 14, background: `linear-gradient(135deg, ${C.bgInfo}, ${C.bgBlue})` }}>
+            <span className="weather-emoji-float" style={{ fontSize: 18, display: "block", marginBottom: 4 }}>🌡️</span>
+            <ShimmerText text={weather ? weather.temp + "°" : "--"} color="#2563eb" style={{ fontSize: 28, fontWeight: 800, lineHeight: 1 }} />
+            <div style={{ fontSize: 11, color: C.textMuted, marginTop: 4 }}>তাপমাত্রা</div>
+          </div>
+          <div className="weather-card" style={{ textAlign: "center", padding: "12px 8px", borderRadius: 14, background: `linear-gradient(135deg, ${C.bgSuccess}, ${C.bgMuted})` }}>
+            <span className="weather-emoji-float" style={{ fontSize: 18, display: "block", marginBottom: 4, animationDelay: "1.2s" }}>💧</span>
+            <div style={{ fontSize: 28, fontWeight: 800, color: "#16a34a", lineHeight: 1 }}>{weather ? weather.humidity + "%" : "--"}</div>
+            <div style={{ fontSize: 11, color: C.textMuted, marginTop: 4 }}>আর্দ্রতা</div>
+          </div>
+          <div className="weather-card" style={{ textAlign: "center", padding: "12px 8px", borderRadius: 14, background: `linear-gradient(135deg, ${C.bgWarning}, ${C.bgMuted})` }}>
+            <span className="weather-emoji-float" style={{ fontSize: 18, display: "block", marginBottom: 4, animationDelay: "2.4s" }}>🌧️</span>
+            <div style={{ fontSize: 28, fontWeight: 800, color: "#d97706", lineHeight: 1 }}>{weather ? weather.rain24h + "mm" : "--"}</div>
+            <div style={{ fontSize: 11, color: C.textMuted, marginTop: 4 }}>বৃষ্টি</div>
+          </div>
+        </div>
+        {risk && (
+          <div style={{ marginTop: 12, padding: "10px 14px", borderRadius: 12, background: risk.level === "high" ? C.bgDanger : risk.level === "medium" ? C.bgWarning : C.bgSuccess, border: `1px solid ${risk.level === "high" ? C.borderDanger : risk.level === "medium" ? C.borderWarning : C.borderSuccess}`, fontSize: 12, fontWeight: 600, color: risk.level === "high" ? C.danger : risk.level === "medium" ? C.warning : C.success, display: "flex", alignItems: "center", gap: 6 }}>
+            {risk.icon} {risk.text}
+          </div>
+        )}
+        <div style={{ marginTop: 12, fontSize: 12, color: C.textLight, display: "flex", justifyContent: "space-between" }}>
+          <span>🗓️ {season.split("/")[0].trim()}</span>
+        </div>
+      </div>
+
+      {/* ── Today's Decision Summary ─────────────────────────────── */}
+      <WeatherDecisionSummary
+        C={C}
+        coords={coords}
+        history={history}
+        onOpenDetail={() => setActiveTab("today")}
+      />
+
+      {/* ── Knowledge Hub ────────────────────────────────────────── */}
+      <div>
+        <div className="ud-headline" style={{ fontWeight: 800, fontSize: 17, color: C.text, marginBottom: 12, paddingLeft: 2 }}>📚 জ্ঞান কেন্দ্র</div>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: 10 }}>
+          {hubCards.map((card, i) => (
+            <div key={card.tab} style={{ animation: `staggerIn 0.5s ease ${i * 0.08}s both` }}>
+              <button
+                className="hub-card"
+                onClick={() => setActiveTab(card.tab)}
+                onMouseDown={(e) => { e.currentTarget.style.transform = 'scale(0.97)'; }}
+                onMouseUp={(e) => { e.currentTarget.style.transform = 'scale(1)'; }}
+                onMouseLeave={(e) => { e.currentTarget.style.transform = 'scale(1)'; }}
+                style={{ background:C.bgCard, border: `1px solid ${C.border}`, borderRadius: 18, padding: "18px 14px", textAlign: "left", cursor: "pointer", boxShadow: C.shadow, animation: `bounceIn 0.6s ease ${i * 0.08}s both`, display: "flex", flexDirection: "column", gap: 10, width: "100%", transition: "transform 0.15s, box-shadow 0.2s" }}
+              >
+              <div style={{ width: 44, height: 44, borderRadius: 13, background: card.bg, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 22, border: `1.5px solid ${card.color}18` }}>
+                {card.icon}
+              </div>
+              <div>
+                <div className="ud-headline" style={{ fontWeight: 800, fontSize: 14.5, color: C.text, lineHeight: 1.3 }}>{card.title}</div>
+                <div style={{ fontSize: 11.5, color: C.textMuted, marginTop: 3, lineHeight: 1.4 }}>{card.desc}</div>
+              </div>
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* ── Learning Path ────────────────────────────────────────── */}
+      <div style={{ background:C.bgCard, borderRadius: 18, padding: "18px 16px", boxShadow: C.shadow, border: `1px solid ${C.border}` }}>
+        <div className="ud-headline" style={{ fontWeight: 800, fontSize: 16, color: C.text, marginBottom: 14 }}>🎯 শেখার পথ</div>
+        <div style={{ display: "flex", flexDirection: "column", gap: 0, position: "relative" }}>
+          <div style={{ position: "absolute", left: 18, top: 28, bottom: 28, width: 2.5, background: `linear-gradient(to bottom, ${C.primary}, ${C.primaryLight}, ${C.accent})`, borderRadius: 4 }} />
+          {[
+            { step: "১", icon: "👁️", title: "পর্যবেক্ষণ", desc: "লক্ষণ ও লক্ষণ চিনুন", color: "#2563eb", bg: C.bgInfo, tab: "learn" },
+            { step: "২", icon: "🔬", title: "বর্জন পদ্ধতি", desc: "কারণ সংকুচিত করুন", color: "#7c3aed", bg: C.bgPurple, tab: "learn" },
+            { step: "৩", icon: "🔺", title: "রোগ ত্রিভুজ", desc: "রোগের শর্ত বুঝুন", color: "#d97706", bg: C.bgWarning, tab: "learn" },
+            { step: "৪", icon: "🧪", title: "নিশ্চিতকরণ", desc: "মাঠে যাচাই করুন", color: "#16a34a", bg: C.bgSuccess, tab: "learn" },
+            { step: "৫", icon: "🌿", title: "IPM সিদ্ধান্ত", desc: "ব্যবস্থাপনা পরিকল্পনা", color: "#0891b2", bg: C.bgTeal, tab: "library" },
+          ].map((item, i) => (
+            <button key={i} onClick={() => setActiveTab(item.tab)} style={{ display: "flex", alignItems: "center", gap: 14, padding: "10px 12px", border: "none", background:i % 2 === 0 ? C.bgCard : C.bgMuted, cursor: "pointer", borderRadius: 14, width: "100%", textAlign: "left", transition: "transform 0.15s" }}>
+              <div className={`learning-progress-dot ${i % 2 === 0 ? 'learning-progress-dot--completed' : ''} ${i === 1 ? 'learning-progress-dot--active' : ''}`} style={{ position: "relative", zIndex: 1, width: 36, height: 36, borderRadius: "50%", background: item.bg, border: `2px solid ${item.color}`, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 16, flexShrink: 0 }}>
+                {item.icon}
+              </div>
+              <div style={{ flex: 1 }}>
+                <div style={{ fontWeight: 700, fontSize: 13.5, color: C.text }}>{item.title}</div>
+                <div style={{ fontSize: 11.5, color: C.textMuted }}>{item.desc}</div>
+              </div>
+              <span style={{ fontSize: 14, color: C.textLight }}>›</span>
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* ── Recent Activity ──────────────────────────────────────── */}
+      {history.length > 0 && (
+        <div style={{ background:C.bgCard, borderRadius: 18, padding: "18px 16px", boxShadow: C.shadow, border: `1px solid ${C.border}` }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
+            <div className="ud-headline" style={{ fontWeight: 800, fontSize: 16, color: C.text }}>🕐 সাম্প্রতিক কার্যক্রম</div>
+            <button onClick={() => setActiveTab("history")} style={{ background: "none", border: "none", color: C.primary, fontWeight: 700, cursor: "pointer", fontSize: 12, transition: "transform 0.15s" }}>সব দেখুন →</button>
+          </div>
+          <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+            {[...history].reverse().slice(0, 3).map((item, index) => (
+              <div key={index} className="ud-hover-lift" style={{ display: "flex", alignItems: "center", gap: 12, padding: "12px", borderRadius: 14, background: C.bgMuted, border: `1px solid ${C.border}` }}>
+                <div style={{ width: 40, height: 40, borderRadius: 12, background: `linear-gradient(135deg, ${C.primary}18, ${C.primaryLight}18)`, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 20, flexShrink: 0 }}>🌿</div>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div className="ud-headline" style={{ fontWeight: 700, fontSize: 13.5, color: C.text, marginBottom: 2 }}>{item.crop?.split("/")[0]?.trim() || "ফসল"}</div>
+                  <div style={{ fontSize: 11, color: C.textMuted }}>{item.district?.split("/")[0]?.trim() || "জেলা নেই"} · {item.date}</div>
+                </div>
+                <span style={{ fontSize: 16, color: C.textLight }}>›</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function AppsHub(){
+  const{ speak: _speak, stop: _stop, speaking: _appsSpeaking, isSupported: _appsTts } = useTTS();
+  return(
+    <div style={{animation:"fadeInUp 0.4s ease"}}>
+      {/* YouTube Channel Section */}
+      <div style={{background:linearGradient("#1a1a2e","#16213e"),borderRadius:18,padding:20,marginBottom:16,overflow:"hidden",position:"relative"}}>
+        <div style={{position:"absolute",top:0,right:0,width:120,height:120,background:"radial-gradient(circle,rgba(255,0,0,0.15) 0%,transparent 70%)",borderRadius:"0 0 0 100%"}}/>
+        <div style={{display:"flex",alignItems:"center",gap:12,marginBottom:14}}>
+          <div style={{width:48,height:48,borderRadius:12,background:"linear-gradient(135deg,#ff0000,#cc0000)",display:"flex",alignItems:"center",justifyContent:"center",fontSize:24,boxShadow:"0 4px 12px rgba(255,0,0,0.3)",flexShrink:0}}>▶</div>
+          <div style={{flex:1}}>
+            <div style={{fontWeight:800,fontSize:16,color:"#fff",marginBottom:2}}>🎬 AgriWisdom BD</div>
+            <div style={{fontSize:12,color:"rgba(255,255,255,0.7)"}}>YouTube চ্যানেল — কৃষি শেখার ভিডিও</div>
+          </div>
+          <a href="https://www.youtube.com/@AgriWisdomBd" target="_blank" rel="noreferrer" style={{flexShrink:0,background:"rgba(255,255,255,0.15)",backdropFilter:"blur(8px)",border:"1px solid rgba(255,255,255,0.25)",borderRadius:10,padding:"8px 14px",color:"#fff",textDecoration:"none",fontSize:12,fontWeight:700,display:"flex",alignItems:"center",gap:6}}>↗ চ্যানেল খুলুন</a>
+        </div>
+        {/* Plant Detective Playlist — future playlist embed area */}
+        <div style={{background:"rgba(0,0,0,0.3)",borderRadius:14,padding:4,overflow:"hidden"}}>
+          <iframe
+            style={{width:"100%",height:240,border:"none",borderRadius:12}}
+            src="https://www.youtube.com/embed?listType=user_uploads&list=AgriWisdomBd"
+            title="AgriWisdom BD ভিডিও"
+            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+            allowFullScreen
+          />
+        </div>
+        <div style={{display:"flex",alignItems:"center",gap:8,marginTop:10,paddingTop:10,borderTop:"1px solid rgba(255,255,255,0.1)"}}>
+          <span style={{fontSize:14}}>📹</span>
+          <span style={{fontSize:12,color:"rgba(255,255,255,0.8)",flex:1}}>শীঘ্রই <strong style={{color:"#fff"}}>Plant Detective</strong> প্লেইলিস্ট আসছে — রোগ নির্ণয়ের ধাপে ধাপে ভিডিও গাইড!</span>
+        </div>
+      </div>
+
+      {/* Quick Info Cards */}
+      <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(140px,1fr))",gap:10,marginBottom:16}}>
+        <div style={{background:C.bgSuccess,borderRadius:14,padding:14,textAlign:"center"}}>
+          <div style={{fontSize:24,marginBottom:6}}>🔬</div>
+          <div style={{fontWeight:700,fontSize:12,color:C.primaryDark}}>CABI প্রোটোকল</div>
+          <div style={{fontSize:10,color:C.textMuted,marginTop:4}}>৫-ধাপ নির্ণয়</div>
+        </div>
+        <div style={{background:C.bgInfo,borderRadius:14,padding:14,textAlign:"center"}}>
+          <div style={{fontSize:24,marginBottom:6}}>🎮</div>
+          <div style={{fontWeight:700,fontSize:12,color:"#1d4ed8"}}>গেম হাব</div>
+          <div style={{fontSize:10,color:C.textMuted,marginTop:4}}>৫টি শেখার গেম</div>
+        </div>
+        <div style={{background:C.bgPurple,borderRadius:14,padding:14,textAlign:"center"}}>
+          <div style={{fontSize:24,marginBottom:6}}>📚</div>
+          <div style={{fontWeight:700,fontSize:12,color:"#7c3aed"}}>তথ্য ভান্ডার</div>
+          <div style={{fontSize:10,color:C.textMuted,marginTop:4}}>ভিডিও, পিডিএফ, অডিও</div>
+        </div>
+      </div>
+
+      {/* Apps Section */}
+      <div style={{fontWeight:700,fontSize:13,color:C.text,marginBottom:10}}>🌐 আমাদের অন্য অ্যাপ</div>
+      <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(220px,1fr))",gap:12}}>
+         {OTHER_APPS.map(app=>(
+           <a key={app.url} href={app.url} target="_blank" rel="noreferrer" className="ud-hover-lift" style={{background:C.bgCard,border:`1px solid ${C.border}`,borderRadius:16,padding:16,textDecoration:"none",boxShadow:C.shadow,display:"flex",alignItems:"center",gap:12}}>
+            <div style={{width:44,height:44,borderRadius:12,background:C.bgMuted,display:"flex",alignItems:"center",justifyContent:"center",fontSize:22,flexShrink:0}}>{app.icon}</div>
+            <div style={{flex:1,minWidth:0}}>
+              <div style={{fontWeight:700,fontSize:13,color:C.primaryDark,marginBottom:2}}>{app.name}</div>
+              <div style={{fontSize:11,color:C.textMuted,lineHeight:1.4,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{app.desc}</div>
+            </div>
+            <span style={{flexShrink:0,fontSize:16,color:C.primary}}>↗</span>
+          </a>
+        ))}
+      </div>
+    </div>
+  );
+}
+function linearGradient(a,b){return `linear-gradient(135deg,${a},${b})`;}
+function MediaFrame({title,src,height=520}){
+  return(
+    <div style={{background:C.bgCard,border:`1px solid ${C.border}`,borderRadius:24,padding:12,boxShadow:C.shadow}}>
+      <div className="ud-headline" style={{fontWeight:800,fontSize:14,color:C.primaryDark,marginBottom:10}}>{title}</div>
+      <iframe src={src} title={title} style={{width:"100%",height,border:"none",borderRadius:18,background:"#f8fafc"}} allow="autoplay" />
+    </div>
+  );
+}
+function AudioPodcastCard({title,id}){
+  const audioRef=useRef(null);
+  const[playing,setPlaying]=useState(false);
+  const[currentTime,setCurrentTime]=useState(0);
+  const[duration,setDuration]=useState(0);
+  useEffect(()=>{
+    const audio=audioRef.current;
+    if(!audio)return;
+    const onTime=()=>setCurrentTime(audio.currentTime||0);
+    const onMeta=()=>setDuration(audio.duration||0);
+    const onEnd=()=>setPlaying(false);
+    audio.addEventListener("timeupdate",onTime);
+    audio.addEventListener("loadedmetadata",onMeta);
+    audio.addEventListener("ended",onEnd);
+    return()=>{
+      audio.removeEventListener("timeupdate",onTime);
+      audio.removeEventListener("loadedmetadata",onMeta);
+      audio.removeEventListener("ended",onEnd);
+    };
+  },[]);
+  const toggle=async()=>{
+    const audio=audioRef.current;
+    if(!audio)return;
+    if(audio.paused){await audio.play();setPlaying(true);}else{audio.pause();setPlaying(false);}
+  };
+  const seek=(event)=>{
+    const audio=audioRef.current;
+    if(!audio||!duration)return;
+    const rect=event.currentTarget.getBoundingClientRect();
+    const ratio=Math.min(1,Math.max(0,(event.clientX-rect.left)/rect.width));
+    audio.currentTime=ratio*duration;
+  };
+  const skip=(seconds)=>{
+    const audio=audioRef.current;
+    if(!audio)return;
+    audio.currentTime=Math.max(0,Math.min((audio.duration||0),audio.currentTime+seconds));
+  };
+  const progress=duration?`${(currentTime/duration)*100}%`:"0%";
+  return(
+    <div style={{background:C.bgCard,border:`1px solid ${C.border}`,borderRadius:18,padding:16,boxShadow:C.shadow}}>
+      <audio ref={audioRef} preload="metadata" src={toDriveDownloadUrl(id)} />
+      <div style={{display:"flex",alignItems:"center",gap:12,marginBottom:14}}>
+        <div style={{width:46,height:46,borderRadius:14,background:C.bgTeal,display:"flex",alignItems:"center",justifyContent:"center",fontSize:22}}>🎙️</div>
+        <div style={{flex:1}}>
+          <div style={{fontWeight:800,fontSize:15,color:C.primaryDark}}>{title}</div>
+          <div style={{fontSize:11,color:C.textMuted}}>Google Drive podcast</div>
+        </div>
+        <button onClick={toggle} style={{width:46,height:46,borderRadius:"50%",border:"none",background:C.primary,color:"#fff",cursor:"pointer",fontSize:18}}>{playing?"⏸":"▶"}</button>
+      </div>
+      <div onClick={seek} style={{height:10,background:"#e5efe5",borderRadius:999,cursor:"pointer",overflow:"hidden",marginBottom:12}}>
+        <div style={{width:progress,height:"100%",background:`linear-gradient(90deg,${C.primary},${C.primaryLight})`}} />
+      </div>
+      <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",fontSize:12,color:C.textMuted,marginBottom:12}}>
+        <span>{formatTime(currentTime)}</span>
+        <span>{formatTime(duration)}</span>
+      </div>
+      <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
+        <button onClick={()=>skip(-10)} style={{padding:"8px 12px",borderRadius:12,border:`1px solid ${C.border}`,background:C.bgCard,cursor:"pointer"}}>⏪ 10s</button>
+        <button onClick={()=>skip(10)} style={{padding:"8px 12px",borderRadius:12,border:`1px solid ${C.border}`,background:C.bgCard,cursor:"pointer"}}>10s ⏩</button>
+        <a href={toDriveViewUrl(id)} target="_blank" rel="noreferrer" style={{padding:"8px 12px",borderRadius:12,border:`1px solid ${C.border}`,background:C.bgSuccess,cursor:"pointer",textDecoration:"none",color:C.primary,fontWeight:700}}>Drive লিংক</a>
+      </div>
+    </div>
+  );
+}
+/* eslint-disable react-hooks/rules-of-hooks */
+function _LibrarySection(){
+  const[section,setSection]=useState("slides");
+  const[currentSlide,setCurrentSlide]=useState(0);
+  const sections=[
+    {id:"slides",label:"স্লাইড ডেক",icon:"🖼️"},
+    {id:"read",label:"পড়ার ডকুমেন্ট",icon:"📖"},
+    {id:"audio",label:"অডিও পডকাস্ট",icon:"🎙️"},
+  ];
+  const slide=LIBRARY_MEDIA.slides[currentSlide];
+  return(
+    <div style={{display:"flex",flexDirection:"column",gap:14}}>
+      <div style={{background:"#f8fafc",border:`1px dashed ${C.border}`,borderRadius:18,padding:16}}>
+        <div style={{fontWeight:800,fontSize:15,color:C.primaryDark,marginBottom:4}}>🎬 ভিডিও সেকশন</div>
+        <div style={{fontSize:12.5,color:C.textMuted,lineHeight:1.7}}>
+          তথ্যভাণ্ডারে ভিডিও গাইড ট্যাবে ভিডিও দেখুন.
+        </div>
+        
+      </div>
+      <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
+        {sections.map(item=>(
+          <button key={item.id} onClick={()=>setSection(item.id)} style={{padding:"9px 14px",borderRadius:999,border:`1px solid ${section===item.id?C.primary:C.border}`,background:section===item.id?C.primary:C.bgCard,color:section===item.id?"#fff":C.text,fontWeight:700,cursor:"pointer"}}>{item.icon} {item.label}</button>
+        ))}
+      </div>
+      {section==="slides"&&(
+        <div style={{display:"flex",flexDirection:"column",gap:12}}>
+          <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
+            {LIBRARY_MEDIA.slides.map((item,index)=>(
+              <button key={item.id} onClick={()=>setCurrentSlide(index)} style={{padding:"8px 12px",borderRadius:12,border:`1px solid ${currentSlide===index?C.primary:C.border}`,background:currentSlide===index?C.bgSuccess:C.bgCard,color:currentSlide===index?C.primaryDark:C.text,cursor:"pointer",fontWeight:700}}>📄 {index+1}</button>
+            ))}
+          </div>
+          <div style={{display:"flex",justifyContent:"space-between",gap:8,flexWrap:"wrap"}}>
+            <button onClick={()=>setCurrentSlide(s=>Math.max(0,s-1))} disabled={currentSlide===0} style={{padding:"9px 14px",borderRadius:12,border:`1px solid ${C.border}`,background:C.bgCard,cursor:"pointer"}}>← আগেরটি</button>
+            <a href={toDriveViewUrl(slide.id)} target="_blank" rel="noreferrer" style={{padding:"9px 14px",borderRadius:12,border:`1px solid ${C.border}`,background:C.bgSuccess,textDecoration:"none",color:C.primary,fontWeight:700}}>Drive এ খুলুন</a>
+            <button onClick={()=>setCurrentSlide(s=>Math.min(LIBRARY_MEDIA.slides.length-1,s+1))} disabled={currentSlide===LIBRARY_MEDIA.slides.length-1} style={{padding:"9px 14px",borderRadius:12,border:`1px solid ${C.border}`,background:C.bgCard,cursor:"pointer"}}>পরেরটি →</button>
+          </div>
+          <MediaFrame title={slide.title} src={toDrivePreviewUrl(slide.id)} height={620}/>
+        </div>
+      )}
+      {section==="read"&&(
+        <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(320px,1fr))",gap:14}}>
+          {LIBRARY_MEDIA.readings.map(item=>(
+            <div key={item.id} style={{display:"flex",flexDirection:"column",gap:10}}>
+              <MediaFrame title={item.title} src={toDrivePreviewUrl(item.id)} height={560}/>
+              <a href={toDriveViewUrl(item.id)} target="_blank" rel="noreferrer" style={{alignSelf:"flex-start",padding:"9px 14px",borderRadius:12,background:C.bgSuccess,border:`1px solid ${C.border}`,textDecoration:"none",color:C.primary,fontWeight:700}}>পূর্ণ স্ক্রিনে পড়ুন</a>
+            </div>
+          ))}
+        </div>
+      )}
+      {section==="audio"&&(
+        <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(280px,1fr))",gap:14}}>
+          {LIBRARY_MEDIA.audio.map(item=><AudioPodcastCard key={item.id} title={item.title} id={item.id}/>)}
+        </div>
+      )}
+    </div>
+  );
+}
+function VideoGalleryCard({video,onPlay}){
+  return(
+    <div onClick={()=>onPlay(video)} className="ud-hover-lift video-card" style={{display:"flex",gap:14,alignItems:"center",padding:"14px 16px",background:C.bgCard,border:`1px solid ${C.border}`,borderRadius:18,cursor:"pointer",transition:"all 0.2s ease",boxShadow:C.shadow}}>
+      <div style={{width:52,height:52,borderRadius:14,background:"linear-gradient(135deg,"+C.primaryLight+","+C.primary+")",display:"flex",alignItems:"center",justifyContent:"center",fontSize:24,flexShrink:0}}>{video.emoji}</div>
+      <div style={{flex:1,minWidth:0}}>
+        <div style={{fontWeight:700,fontSize:14,color:C.text,lineHeight:1.3,marginBottom:3,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{video.title}</div>
+        <div style={{fontSize:11.5,color:C.textMuted,lineHeight:1.5,display:"-webkit-box",WebkitLineClamp:1,WebkitBoxOrient:"vertical",overflow:"hidden"}}>{video.desc}</div>
+        <div style={{fontSize:10,color:C.textLight,marginTop:3}}>📦 {video.size}</div>
+      </div>
+      <div style={{width:36,height:36,borderRadius:50,background:"linear-gradient(135deg,"+C.accent+","+C.accentDark+")",display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0,boxShadow:"0 4px 12px rgba(245,158,11,0.3)"}}>
+        <span style={{color:"#fff",fontSize:14,marginLeft:2}}>▶</span>
+      </div>
+    </div>
+  );
+}
+function EnhancedLibrarySection(){
+  const[section,setSection]=useState("video");
+  const[currentSlide,setCurrentSlide]=useState(0);
+  const[activeVideoCategory,setActiveVideoCategory]=useState("intro");
+  const[playingVideo,setPlayingVideo]=useState(null);
+  const sections=[
+    {id:"video",label:"\u{1F3AC} \u09AD\u09BF\u09A1\u09BF\u0993 \u0997\u09BE\u0987\u09A1",icon:"\u{1F3AC}"},
+    {id:"slides",label:"\u09B8\u09CD\u09B2\u09BE\u0987\u09A1 \u09A1\u09C7\u0995",icon:"\u{1F5BC}\uFE0F"},
+    {id:"read",label:"\u09AA\u09A1\u09BC\u09BE\u09B0 \u09A1\u0995\u09C1\u09AE\u09C7\u09A8\u09CD\u099F",icon:"\u{1F4D6}"},
+    {id:"audio",label:"\u0985\u09A1\u09BF\u0993 \u09AA\u09A1\u0995\u09BE\u09B8\u09CD\u099F",icon:"\u{1F3A4}"},
+  ];
+  const slide=LIBRARY_MEDIA.slides[currentSlide];
+  const allVideos=LIBRARY_MEDIA.videoCategories||[];
+  const currentCategory=allVideos.find(c=>c.id===activeVideoCategory)||allVideos[0];
+  const totalVideos=allVideos.reduce((sum,c)=>sum+c.videos.length,0);
+  return(
+    <div style={{display:"flex",flexDirection:"column",gap:16}}>
+      {section==="video"&&playingVideo&&(
+        <div style={{display:"flex",flexDirection:"column",gap:12,animation:"fadeInUp 0.4s ease"}}>
+          <div style={{display:"flex",justifyContent:"space-between",alignItems:"center"}}>
+            <div style={{display:"flex",alignItems:"center",gap:8}}>
+              <span style={{fontSize:20}}>{playingVideo.emoji}</span>
+              <div className="ud-headline" style={{fontWeight:800,fontSize:16,color:C.primaryDark}}>{playingVideo.title}</div>
+            </div>
+            <button onClick={()=>setPlayingVideo(null)} style={{padding:"8px 14px",borderRadius:12,border:`1px solid ${C.border}`,background:C.bgCard,cursor:"pointer",fontWeight:700,color:C.danger,fontSize:12}}>✕ বন্ধ করুন</button>
+          </div>
+          <div style={{fontSize:12.5,color:C.textMuted,lineHeight:1.6,padding:"0 4px"}}>{playingVideo.desc}</div>
+          <MediaFrame title={playingVideo.title} src={toDrivePreviewUrl(playingVideo.id)} height={420}/>
+          <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
+            <a href={toDriveViewUrl(playingVideo.id)} target="_blank" rel="noreferrer" style={{padding:"10px 16px",borderRadius:14,border:`1px solid ${C.border}`,background:C.bgSuccess,textDecoration:"none",color:C.primary,fontWeight:700,fontSize:13}}>🔗 Drive এ খুলুন</a>
+            <a href={toDriveDownloadUrl(playingVideo.id)} target="_blank" rel="noreferrer" style={{padding:"10px 16px",borderRadius:14,border:`1px solid ${C.accent}`,background:C.bgWarning,textDecoration:"none",color:C.accentDark,fontWeight:700,fontSize:13}}>📥 ডাউনলোড</a>
+          </div>
+        </div>
+      )}
+      {section==="video"&&!playingVideo&&(
+        <div style={{display:"flex",flexDirection:"column",gap:14,animation:"fadeInUp 0.4s ease"}}>
+          <div className="ud-editorial-shadow" style={{background:"linear-gradient(135deg,#d2e9d0,#f5fbf6)",border:`1px solid ${C.border}`,borderRadius:28,padding:18}}>
+            <div style={{display:"flex",justifyContent:"space-between",alignItems:"end",gap:12,flexWrap:"wrap",marginBottom:8}}>
+              <div>
+                <div style={{fontSize:11,color:C.primary,fontWeight:700,letterSpacing:.5,textTransform:"uppercase",marginBottom:6}}>🎬 ভিডিও গাইড</div>
+                <div className="ud-headline" style={{fontWeight:800,fontSize:28,color:C.primaryDark,lineHeight:1.1}}>দেখে শিখুন</div>
+              </div>
+              <div style={{padding:"8px 14px",borderRadius:999,background:C.bgCard,border:`1px solid ${C.border}`,fontSize:12,fontWeight:700,color:C.primary}}>🎬 {totalVideos}টি ভিডিও</div>
+            </div>
+            <div style={{fontSize:13,color:C.textMuted,lineHeight:1.7}}>ক্যাটাগরি থেকে বেছে নিন ও ভিডিও দেখুন — রোগ নির্ণয় থেকে পোকামাকড় দমন পর্যন্ত সব কিছু</div>
+          </div>
+          <div style={{display:"flex",gap:6,flexWrap:"wrap"}}>
+            {allVideos.map(cat=>(
+              <button key={cat.id} onClick={()=>setActiveVideoCategory(cat.id)} style={{padding:"9px 14px",borderRadius:999,border:`1px solid ${activeVideoCategory===cat.id?C.primary:C.border}`,background:activeVideoCategory===cat.id?C.primary:C.bgCard,color:activeVideoCategory===cat.id?"#fff":C.text,fontWeight:700,cursor:"pointer",fontSize:12.5,transition:"all 0.2s ease"}}>{cat.title}</button>
+            ))}
+          </div>
+          {currentCategory&&(
+            <div style={{padding:"10px 14px",background:C.bgMuted,borderRadius:14,borderLeft:`4px solid ${C.primary}`}}>
+              <div style={{fontWeight:700,fontSize:13,color:C.primaryDark,marginBottom:2}}>{currentCategory.title}</div>
+              <div style={{fontSize:12,color:C.textMuted}}>{currentCategory.desc} — {currentCategory.videos.length}টি ভিডিও</div>
+            </div>
+          )}
+          <div style={{display:"flex",flexDirection:"column",gap:10}}>
+            {currentCategory&&currentCategory.videos.map(video=>(
+              <VideoGalleryCard key={video.id} video={video} onPlay={setPlayingVideo}/>
+            ))}
+          </div>
+          <div style={{marginTop:4}}>
+            <div style={{fontWeight:700,fontSize:13,color:C.textMuted,marginBottom:10}}>⚡ সব ভিডিও একসাথে:</div>
+            <div style={{display:"flex",gap:6,flexWrap:"wrap"}}>
+              {allVideos.flatMap(c=>c.videos).map(video=>(
+                <button key={video.id} onClick={()=>setPlayingVideo(video)} style={{padding:"7px 12px",borderRadius:12,border:`1px solid ${C.border}`,background:C.bgCard,cursor:"pointer",fontSize:11.5,fontWeight:600,color:C.text,transition:"all 0.2s ease"}}>{video.emoji} {video.title.length>25?video.title.substring(0,25)+"…":video.title}</button>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+      <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
+        {sections.map(item=>(
+          <button key={item.id} onClick={()=>{setSection(item.id);setPlayingVideo(null);}} className="ud-headline" style={{padding:"11px 16px",borderRadius:999,border:`1px solid ${section===item.id?C.primary:C.border}`,background:section===item.id?C.primary:C.bgCard,color:section===item.id?"#fff":C.text,fontWeight:700,cursor:"pointer"}}>{item.icon} {item.label}</button>
+        ))}
+      </div>
+      {section==="slides"&&(
+        <div style={{display:"flex",flexDirection:"column",gap:12}}>
+          <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
+            {LIBRARY_MEDIA.slides.map((item,index)=>(
+              <button key={item.id} onClick={()=>setCurrentSlide(index)} style={{padding:"8px 12px",borderRadius:14,border:`1px solid ${currentSlide===index?C.primary:C.border}`,background:currentSlide===index?C.bgSuccess:C.bgCard,color:currentSlide===index?C.primaryDark:C.text,cursor:"pointer",fontWeight:700}}>📄 {index+1}</button>
+            ))}
+          </div>
+          <div style={{display:"flex",justifyContent:"space-between",gap:8,flexWrap:"wrap"}}>
+            <button onClick={()=>setCurrentSlide(s=>Math.max(0,s-1))} disabled={currentSlide===0} style={{padding:"10px 14px",borderRadius:14,border:`1px solid ${C.border}`,background:C.bgCard,cursor:"pointer"}}>← আগেরটি</button>
+            <a href={toDriveViewUrl(slide.id)} target="_blank" rel="noreferrer" style={{padding:"10px 14px",borderRadius:14,border:`1px solid ${C.border}`,background:C.bgSuccess,textDecoration:"none",color:C.primary,fontWeight:700}}>Drive এ খুলুন</a>
+            <button onClick={()=>setCurrentSlide(s=>Math.min(LIBRARY_MEDIA.slides.length-1,s+1))} disabled={currentSlide===LIBRARY_MEDIA.slides.length-1} style={{padding:"10px 14px",borderRadius:14,border:`1px solid ${C.border}`,background:C.bgCard,cursor:"pointer"}}>পরেরটি →</button>
+          </div>
+          <MediaFrame title={slide.title} src={toDrivePreviewUrl(slide.id)} height={640}/>
+        </div>
+      )}
+      {section==="read"&&(
+        <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(320px,1fr))",gap:14}}>
+          {LIBRARY_MEDIA.readings.map(item=>(
+            <div key={item.id} style={{display:"flex",flexDirection:"column",gap:10}}>
+              <MediaFrame title={item.title} src={toDrivePreviewUrl(item.id)} height={560}/>
+              <a href={toDriveViewUrl(item.id)} target="_blank" rel="noreferrer" style={{alignSelf:"flex-start",padding:"10px 14px",borderRadius:14,border:`1px solid ${C.border}`,background:C.bgSuccess,textDecoration:"none",color:C.primary,fontWeight:700}}>পূর্ণ স্ক্রিনে পড়ুন</a>
+            </div>
+          ))}
+        </div>
+      )}
+      {section==="audio"&&(
+        <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(280px,1fr))",gap:14}}>
+          {LIBRARY_MEDIA.audio.map(item=><AudioPodcastCard key={item.id} title={item.title} id={item.id}/>)}
+        </div>
+      )}
+    </div>
+  );
+}
+function _LegacyLibrarySection(){
+  const[activeTab,setActiveTab]=useState("pests");
+  const[selected,setSelected]=useState(null);
+  const tabs=[{id:"pests",label:"পোকামাকড়",icon:"🐛"},{id:"diseases",label:"রোগ",icon:"🦠"},{id:"deficiencies",label:"পুষ্টি অভাব",icon:"🌿"}];
+  const items=LIBRARY[activeTab]||[];
+  return(
+    <div>
+      <div style={{display:"flex",gap:6,marginBottom:14}}>
+        {tabs.map(t=>(
+          <button key={t.id} onClick={()=>{setActiveTab(t.id);setSelected(null);}} style={{flex:1,padding:"9px 6px",borderRadius:10,border:`1px solid ${activeTab===t.id?C.primary:C.border}`,background:activeTab===t.id?C.primary:C.bgCard,cursor:"pointer",fontSize:12,fontWeight:600,color:activeTab===t.id?"#fff":C.text,transition:"all .15s"}}>{t.icon} {t.label}</button>
+        ))}
+      </div>
+      {selected?(
+        <div style={{animation:"fadeInUp 0.4s ease"}}>
+          <button onClick={()=>setSelected(null)} style={{background:"none",border:"none",color:C.primary,cursor:"pointer",fontSize:13,marginBottom:10,display:"flex",alignItems:"center",gap:4,fontWeight:600}}>← ফিরে যান</button>
+          <div style={{background:C.bgCard,borderRadius:14,border:`1px solid ${C.border}`,padding:18}}>
+            <div style={{fontSize:32,marginBottom:8}}>{selected.icon}</div>
+            <h3 style={{color:C.primaryDark,fontSize:17,marginBottom:3}}>{selected.name}</h3>
+            <div style={{color:C.textMuted,fontSize:12,marginBottom:14}}>{selected.en}</div>
+            <div style={{background:C.bgMuted,borderRadius:10,padding:12,marginBottom:10}}>
+              <div style={{fontWeight:700,fontSize:12,color:C.text,marginBottom:5}}>🔍 লক্ষণসমূহ</div>
+              <div style={{fontSize:13,color:C.text,lineHeight:1.7}}>{selected.symptoms}</div>
+            </div>
+            {(selected.ipm||selected.fix)&&<div style={{background:C.bgSuccess,borderRadius:10,padding:12,marginBottom:10}}><div style={{fontWeight:700,fontSize:12,color:C.success,marginBottom:5}}>{selected.ipm?"🌿 IPM ব্যবস্থাপনা":"💊 প্রতিকার"}</div><div style={{fontSize:13,color:C.text,lineHeight:1.7}}>{selected.ipm||selected.fix}</div></div>}
+            {selected.etl&&<div style={{background:C.bgWarning,borderRadius:10,padding:12,marginBottom:10}}><div style={{fontWeight:700,fontSize:12,color:C.warning,marginBottom:3}}>📊 ETL</div><div style={{fontSize:13,color:C.text}}>{selected.etl}</div></div>}
+            <div style={{padding:"7px 10px",background:C.bgInfo,borderRadius:8,fontSize:11,color:C.blue}}>🌾 ফসল: {Array.isArray(selected.crops)?selected.crops.join(", "):selected.crops}</div>
+          </div>
+        </div>
+      ):(
+        <div style={{display:"flex",flexDirection:"column",gap:7}}>
+          {items.map((item,i)=>(
+            <button key={i} onClick={()=>setSelected(item)} style={{display:"flex",alignItems:"center",gap:12,padding:"13px 14px",background:C.bgCard,border:`1px solid ${C.border}`,borderRadius:12,cursor:"pointer",textAlign:"left",transition:"all .15s",boxShadow:C.shadow}} onMouseEnter={e=>e.currentTarget.style.borderColor=C.primary} onMouseLeave={e=>e.currentTarget.style.borderColor=C.border}>
+              <div style={{fontSize:26,flexShrink:0}}>{item.icon}</div>
+              <div style={{flex:1}}>
+                <div style={{fontWeight:700,fontSize:13,color:C.text}}>{item.name}</div>
+                <div style={{color:C.textMuted,fontSize:11,marginTop:2}}>{item.en}</div>
+              </div>
+              <span style={{color:C.textLight,fontSize:16}}>›</span>
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+/* eslint-enable react-hooks/rules-of-hooks */
+
+// ─── CABI Guide tab ───────────────────────────────────────────────────────────
+function CABIGuideTab(){
+   const[section,setSection]=useState("protocol");
+   const[database,setDatabase]=useState(null);
+   const[loading,setLoading]=useState(true);
+   const{ speak: _speakGuide, stop: _stopGuide, speaking: _guideSpeaking, isSupported: guideTtsReady } = useTTS();
+   const[_activeStep, _setActiveStep] = useState(null);
+   
+   useEffect(()=>{
+     fetch('/database.json')
+       .then(res=>res.json())
+       .then(data=>{
+         setDatabase(data);
+         setLoading(false);
+       })
+       .catch(err=>{
+         console.error('Failed to load database:', err);
+         setLoading(false);
+       });
+   },[]);
+   
+   const sections=[{id:"protocol",label:"প্রোটোকল",icon:"📋"},{id:"etl",label:"ETL সীমা",icon:"📊"},{id:"nutrients",label:"পুষ্টি",icon:"🧪"},{id:"ipm",label:"IPM পিরামিড",icon:"🌿"},{id:"resistance",label:"প্রতিরোধ",icon:"🔄"}];
+   const resistanceData={
+     frac:[
+       {group:"FRAC 1 (MBC)",ai:"কার্বেন্ডাজিম, থিওফানেট",risk:"উচ্চ",rotate:"FRAC 3 বা 11 এর সাথে"},
+       {group:"FRAC 3 (Triazole)",ai:"ট্রাইসাইক্লাজোল, হেক্সাকোনাজোল",risk:"মাঝারি",rotate:"FRAC 11 বা 7 এর সাথে"},
+       {group:"FRAC 4 (PA)",ai:"মেটালাক্সিল-এম",risk:"উচ্চ",rotate:"FRAC M3 (মানকোজেব) মিশিয়ে"},
+       {group:"FRAC 11 (Strobilurin)",ai:"আজোক্সিস্ট্রোবিন, ট্রাইফ্লোক্সিস্ট্রোবিন",risk:"উচ্চ",rotate:"FRAC 3 এর সাথে, মৌসুমে ২ বার"},
+       {group:"FRAC M3 (Dithiocarbamate)",ai:"মানকোজেব, জিনেব",risk:"কম",rotate:"যেকোনো সিস্টেমিকের সাথে"},
+     ],
+      irac:[
+        {group:"IRAC 1A (Organophosphate)",ai:"ক্লোরপাইরিফস, ডাইমিথোয়েট",risk:"মাঝারি",rotate:"IRAC 3 বা 4 এর সাথে"},
+        {group:"IRAC 3 (Pyrethroid)",ai:"সাইপারমেথ্রিন, ডেলটামেথ্রিন",risk:"উচ্চ",rotate:"IRAC 1 বা 4 এর সাথে"},
+        {group:"IRAC 4A (Neonicotinoid)",ai:"ইমিডাক্লোপ্রিড, থিয়ামেথók্সাম",risk:"উচ্চ",rotate:"IRAC 22 বা 28; মৌমাছি সতর্কতা"},
+        {group:"IRAC 22 (Pymetrozine)",ai:"পাইমেট্রোজিন",risk:"কম",rotate:"নিম্যের বিকল্প"},
+        {group:"IRAC 28 (Diamide)",ai:"ক্লোরান্ট্রানিলিপ্রোল",risk:"মাঝারি",rotate:"মৌসুমে ২ বারের বেশি নয়"},
+      ]
+   };
+
+   // Function to get relevant images based on section
+   const getRelevantImages = (db, sectionId) => {
+     if (!db?.diagnostic_keys) return [];
+     
+     // Map section IDs to symptom categories in database
+     const sectionToSymptomMap = {
+       protocol: null, // Show general images for protocol
+       etl: ["Drying/necrosis/blight", "Leaf spot", "Wilt"],
+       nutrients: ["Yellowing of leaves", "Distortion of leaves"],
+       ipm: ["Leaf spot", "Wilt", "Galls"],
+       resistance: null
+     };
+     
+     const targetSymptoms = sectionToSymptomMap[sectionId];
+     if (!targetSymptoms) return [];
+     
+     return db.diagnostic_keys
+       .filter(page => 
+         targetSymptoms.some(symptom => 
+           page.symptom_category && 
+           page.symptom_category.toLowerCase().includes(symptom.toLowerCase())
+         )
+       )
+       .flatMap(page => page.images || [])
+       .slice(0, 3); // Return at most 3 images
+   };
+
+   return(
+     <div>
+       <div style={{display:"flex",gap:8,marginBottom:16,overflowX:"auto",paddingBottom:4,scrollbarWidth:"none"}}>
+         {sections.map(s=>(
+           <button key={s.id} onClick={()=>setSection(s.id)} className="ud-headline" style={{flexShrink:0,padding:"10px 15px",borderRadius:999,border:`1px solid ${section===s.id?C.primary:C.border}`,background:section===s.id?C.primary:C.bgCard,color:section===s.id?"#fff":C.text,cursor:"pointer",fontSize:12,fontWeight:800,whiteSpace:"nowrap",transition:"all .15s"}}>{s.icon} {s.label}</button>
+         ))}
+       </div>
+       {section==="protocol"&&(
+         <div>
+           <div className="ud-editorial-shadow" style={{background:`linear-gradient(135deg,${C.primaryXDark},${C.primary})`,borderRadius:24,padding:22,marginBottom:16,color:"#fff"}}>
+             <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",gap:10}}>
+               <div>
+                 <div style={{fontSize:24,marginBottom:8}}>🔬</div>
+                 <div style={{fontWeight:800,fontSize:17,marginBottom:3}}>{CABI_GUIDE.protocol.title}</div>
+                 <div style={{opacity:.8,fontSize:12}}>{CABI_GUIDE.protocol.subtitle}</div>
+               </div>
+               {guideTtsReady && (
+                 <button onClick={() => {
+                   const allSteps = CABI_GUIDE.protocol.steps.map(s => "ধাপ " + s.num + ": " + s.title + ". " + s.desc).join(". ");
+                   speak(CABI_GUIDE.protocol.title + ". " + allSteps, { prependFriendly: true });
+                 }} style={{flexShrink:0,width:38,height:38,borderRadius:10,background:"rgba(255,255,255,0.18)",border:"1.5px solid rgba(255,255,255,0.3)",display:"flex",alignItems:"center",justifyContent:"center",cursor:"pointer",fontSize:18}}>🔊</button>
+               )}
+             </div>
+           </div>
+           {CABI_GUIDE.protocol.steps.map((step,i)=>(
+              <div key={i} style={{background:C.bgCard,borderRadius:18,padding:18,marginBottom:12,border:`1px solid ${C[step.borderKey]||C.border}`,boxShadow:C.shadow,animation:`fadeInUp 0.4s ease ${i*.05}s both`}}>
+               <div style={{display:"flex",alignItems:"center",gap:12,marginBottom:12}}>
+                 <div style={{width:46,height:46,borderRadius:16,background:C[step.bgKey]||C.bgMuted,border:`2px solid ${C[step.borderKey]||C.border}`,display:"flex",alignItems:"center",justifyContent:"center",fontSize:19,flexShrink:0}}>{step.icon}</div>
+                 <div style={{flex:1}}>
+                   <div style={{fontWeight:800,fontSize:14,color:step.color}}>ধাপ {step.num}: {step.title}</div>
+                   <div style={{fontSize:11,color:C.textMuted}}>{step.en}</div>
+                 </div>
+                 {guideTtsReady && (
+                   <button onClick={() => speak("ধাপ " + step.num + ": " + step.title + ". " + step.desc, { prependFriendly: false })} style={{flexShrink:0,width:36,height:36,borderRadius:10,background:C[step.bgKey]||C.bgMuted,border:`1.5px solid ${C[step.borderKey]||C.border}`,display:"flex",alignItems:"center",justifyContent:"center",cursor:"pointer",fontSize:16}}>🔊</button>
+                 )}
+               </div>
+               <p style={{fontSize:13,color:C.text,lineHeight:1.7,marginBottom:10}}>{step.desc}</p>
+               {step.points.map((pt,j)=><div key={j} style={{display:"flex",gap:8,fontSize:12,color:C.text,padding:"3px 0"}}><span style={{color:step.color,fontWeight:700,flexShrink:0}}>✓</span><span>{pt}</span></div>)}
+             </div>
+           ))}
+           {/* Add reference images for protocol section */}
+           {!loading && database && (
+             <div style={{marginTop:20}}>
+               <div style={{fontWeight:700,fontSize:14,color:C.primaryDark,marginBottom:8}}>🔍 প্রোটোকল সম্পর্কিত ছবি</div>
+               <div style={{display:"flex",gap:10,overflowX:"auto",paddingBottom:8}}>
+                 {getRelevantImages(database, "protocol").map((img, index)=>( 
+                   <div key={index} style={{flexShrink:0,width:100,height:80,borderRadius:8,overflow:"hidden",border:`2px solid ${C.border}`}}>
+                     <img src={`/images/${img}`} alt={`Reference ${index+1}`} style={{width:"100%",height:"100%",objectFit:"cover"}}/>
+                   </div>
+                 ))}
+               </div>
+             </div>
+           )}
+         </div>
+       )}
+       {section==="etl"&&(
+         <div>
+           <div style={{background:C.bgWarning,borderRadius:12,padding:12,marginBottom:12,border:`1px solid ${C.borderWarning}`}}>
+             <div style={{display:"flex",alignItems:"center",gap:10}}>
+               <div style={{flex:1}}>
+                 <div style={{fontWeight:700,fontSize:13,color:C.warning,marginBottom:3}}>📊 ETL কী?</div>
+                 <div style={{fontSize:12,color:C.text,lineHeight:1.7}}>ETL হলো সেই মাত্রা যখন কীটনাশক ব্যবহারের অর্থনৈতিক ন্যায্যতা থাকে। নিচে থাকলে প্রাকৃতিক নিয়ন্ত্রণই যথেষ্ট।</div>
+               </div>
+               {guideTtsReady && (
+                 <button onClick={() => speak("ই টি এল হলো সেই মাত্রা যখন কীটনাশক ব্যবহারের অর্থনৈতিক ন্যায্যতা থাকে। নিচে থাকলে প্রাকৃতিক নিয়ন্ত্রণই যথেষ্ট।", { prependFriendly: true })} style={{flexShrink:0,width:36,height:36,borderRadius:10,background:C.bgCard,border:`1.5px solid ${C.borderWarning}`,display:"flex",alignItems:"center",justifyContent:"center",cursor:"pointer",fontSize:16}}>🔊</button>
+               )}
+             </div>
+           </div>
+           {CABI_GUIDE.etl.map((e,i)=>(
+             <div key={i} style={{background:C.bgCard,borderRadius:12,padding:14,marginBottom:9,border:`1px solid ${C.border}`,boxShadow:C.shadow}}>
+               <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",marginBottom:8}}>
+                 <div><div style={{fontWeight:700,fontSize:13,color:C.primaryDark}}>{e.pest}</div><div style={{color:C.textMuted,fontSize:11}}>{e.en}</div></div>
+                 <span style={{background:C.badgeWarning,border:`1px solid ${C.borderWarning}`,color:C.textWarning,borderRadius:8,padding:"2px 8px",fontSize:10,fontWeight:700,flexShrink:0,marginLeft:8}}>ETL</span>
+               </div>
+               <div style={{background:C.bgWarning,borderRadius:8,padding:"7px 10px",marginBottom:7}}><div style={{fontSize:11,fontWeight:700,color:C.warning,marginBottom:2}}>ব্যবস্থার সীমা:</div><div style={{fontSize:12,color:C.text}}>{e.etl}</div></div>
+               <div style={{display:"flex",gap:10,flexWrap:"wrap"}}>
+                 <div style={{fontSize:11,color:C.textMuted}}>📅 পর্যায়: <span style={{color:C.text,fontWeight:600}}>{e.stage}</span></div>
+                 <div style={{fontSize:11,color:C.textMuted}}>🔍 <span style={{color:C.text,fontWeight:600}}>{e.monitor}</span></div>
+               </div>
+             </div>
+           ))}
+           {/* Add reference images for ETL section */}
+           {!loading && database && (
+             <div style={{marginTop:20}}>
+               <div style={{fontWeight:700,fontSize:14,color:C.primaryDark,marginBottom:8}}>🖼️ ETL সম্পর্কিত संदर्भ ছবি</div>
+               <div style={{display:"flex",gap:10,overflowX:"auto",paddingBottom:8}}>
+                 {getRelevantImages(database, "etl").map((img, index)=>( 
+                   <div key={index} style={{flexShrink:0,width:100,height:80,borderRadius:8,overflow:"hidden",border:`2px solid ${C.border}`}}>
+                     <img src={`/images/${img}`} alt={`ETL Reference ${index+1}`} style={{width:"100%",height:"100%",objectFit:"cover"}}/>
+                   </div>
+                 ))}
+               </div>
+             </div>
+           )}
+         </div>
+       )}
+       {section==="nutrients"&&(
+         <div>
+           <div style={{background:C.bgSuccess,borderRadius:12,padding:12,marginBottom:12,border:`1px solid ${C.borderSuccess}`}}>
+            <div style={{display:"flex",alignItems:"center",gap:10}}>
+              <div style={{flex:1}}>
+                <div style={{fontWeight:700,fontSize:13,color:C.success,marginBottom:3}}>🧪 পুষ্টি উপাদান</div>
+                <div style={{fontSize:12,color:C.text,lineHeight:1.7}}>পুষ্টি অভাবের লক্ষণ প্রায়ই রোগের মতো দেখায়। CABI প্রোটোকলে এটি প্রথমেই বাদ দিতে হয়।</div>
+              </div>
+              {guideTtsReady && (
+                <button onClick={() => speak("পুষ্টি উপাদান। পুষ্টি অভাবের লক্ষণ প্রায়ই রোগের মতো দেখায়। সি এ বি আই প্রোটোকলে এটি প্রথমেই বাদ দিতে হয়।", { prependFriendly: true })} style={{ flexShrink:0, width:36, height:36, borderRadius:10, background:C.bgCard, border:`1.5px solid ${C.borderSuccess}`, display:"flex", alignItems:"center", justifyContent:"center", cursor:"pointer", fontSize:16 }}>🔊</button>
+              )}
+            </div>
+          </div>
+           {CABI_GUIDE.nutrients.map((n,i)=>(
+             <div key={i} style={{background:C.bgCard,borderRadius:12,padding:14,marginBottom:9,border:`1px solid ${C.border}`,borderLeft:`4px solid ${n.color}`,boxShadow:C.shadow}}>
+               <div style={{display:"flex",alignItems:"center",gap:10,marginBottom:10}}>
+                 <div style={{width:34,height:34,borderRadius:"50%",background:n.color+"20",display:"flex",alignItems:"center",justifyContent:"center",fontWeight:900,fontSize:13,color:n.color,flexShrink:0}}>{n.name.match(/\((.*?)\)/)?.[1]||n.name[0]}</div>
+                 <div><div style={{fontWeight:800,fontSize:14,color:C.text}}>{n.name}</div><div style={{fontSize:11,color:C.textMuted}}>{n.en}</div></div>
+               </div>
+               <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:7,marginBottom:9}}>
+                 <div style={{fontSize:11,color:C.textMuted}}>অভাবের লক্ষণ:</div><div style={{fontSize:12,color:C.text}}>{n.deficiency}</div>
+                 <div style={{fontSize:11,color:C.textMuted}}>অতিক্রমের লক্ষণ:</div><div style={{fontSize:12,color:C.text}}>{n.excess}</div>
+               </div>
+               <div style={{fontSize:11,color:C.textMuted}}>শ말로 পূরণ:</div><div style={{fontSize:12,color:C.text}}>{n.fix}</div>
+                  {n.crops && (
+                    <div>
+                      <div style={{fontSize:11,color:C.textMuted}}>প্রভাবিত ফসল:</div>
+                      <div style={{fontSize:12,color:C.text}}>{n.crops.join(", ")}</div>
+                    </div>
+                  )}
+             </div>
+           ))}
+           {/* Add reference images for nutrients section */}
+           {!loading && database && (
+             <div style={{marginTop:20}}>
+              <div style={{fontWeight:700,fontSize:14,color:C.primaryDark,marginBottom:8}}>🖼️ পুষ্টি অভাব সম্পর্কিত ছবি</div>
+               <div style={{display:"flex",gap:10,overflowX:"auto",paddingBottom:8}}>
+                 {getRelevantImages(database, "nutrients").map((img, index)=>( 
+                   <div key={index} style={{flexShrink:0,width:100,height:80,borderRadius:8,overflow:"hidden",border:`2px solid ${C.border}`}}>
+                     <img src={`/images/${img}`} alt={`Nutrient Reference ${index+1}`} style={{width:"100%",height:"100%",objectFit:"cover"}}/>
+                   </div>
+                 ))}
+               </div>
+             </div>
+           )}
+         </div>
+       )}
+       {section==="ipm"&&(
+         <div>
+           <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:12}}>
+             <div style={{fontWeight:700,fontSize:14,color:C.primaryDark}}>🌿 IPM পিরামিড — উদ্ভিদ সুরক্ষার পদ্ধতি</div>
+             {guideTtsReady && (
+               <button onClick={() => {
+                 const levels = CABI_GUIDE.ipm_pyramid.map(l => "লেভেল " + l.level + ": " + l.label).join(", ");
+                 speak("আই পি এম পিরামিড। উদ্ভিদ সুরক্ষার পদ্ধতি। " + levels + ".", { prependFriendly: true });
+               }} style={{flexShrink:0,width:36,height:36,borderRadius:10,background:C.bgSuccess,border:`1.5px solid ${C.borderSuccess}`,display:"flex",alignItems:"center",justifyContent:"center",cursor:"pointer",fontSize:16}}>🔊</button>
+             )}
+           </div>
+           <div style={{display:"flex",gap:10,marginBottom:12}}>
+             {[...CABI_GUIDE.ipm_pyramid].reverse().map((level,i)=>(
+               <div key={i} style={{flex:1,minWidth:0,background:level.color+"15",borderRadius:12,padding:12,position:"relative"}}>
+                 <div style={{position:"absolute",top:-6,left:12,background:level.color,color:"#fff",borderRadius:10,padding:"2px 6px",fontSize:10,fontWeight:700}}>LEVEL {level.level}</div>
+                 <div style={{fontWeight:800,fontSize:14,color:level.color,marginBottom:8}}>{level.label}</div>
+                 <div style={{fontSize:11,color:C.text,lineHeight:1.6,marginBottom:10}}>{level.items.map((item,j)=><div key={j} style={{display:"flex",alignItems:"start",gap:6,marginBottom:4}}><span style={{color:level.color,flexShrink:0}}>▸</span><span>{item}</span></div>)}</div>
+               </div>
+             ))}
+           </div>
+           {/* Add reference images for IPM section */}
+           {!loading && database && (
+             <div style={{marginTop:20}}>
+               <div style={{fontWeight:700,fontSize:14,color:C.primaryDark,marginBottom:8}}>🖼️ IPM পিরামিড সম্পর্কিত ছবি</div>
+               <div style={{display:"flex",gap:10,overflowX:"auto",paddingBottom:8}}>
+                 {getRelevantImages(database, "ipm").map((img, index)=>( 
+                   <div key={index} style={{flexShrink:0,width:100,height:80,borderRadius:8,overflow:"hidden",border:`2px solid ${C.border}`}}>
+                     <img src={`/images/${img}`} alt={`IPM Reference ${index+1}`} style={{width:"100%",height:"100%",objectFit:"cover"}}/>
+                   </div>
+                 ))}
+               </div>
+             </div>
+           )}
+         </div>
+       )}
+       {section==="resistance"&&(
+         <div>
+           <div style={{background:C.bgPurple,borderRadius:12,padding:12,marginBottom:12,border:`1px solid ${C.borderPurple}`}}>
+             <div style={{display:"flex",alignItems:"center",gap:10}}>
+               <div style={{flex:1}}>
+                 <div style={{fontWeight:700,fontSize:13,color:"#7c3aed",marginBottom:3}}>🔄 PRC/IRAC রোটেশন গাইড</div>
+                 <div style={{fontSize:12,color:C.text,lineHeight:1.7}}>FRAC ও IRAC গ্রুপ অনুযায়ী ভিন্ন গোত্রের কীটনাশক পরিবর্তন করে ব্যবহার করুন। এতে রোগ ও পোকার রোধ ক্ষমতা কমে।</div>
+               </div>
+               {guideTtsReady && (
+                 <button onClick={() => speak("এফ আর এসি ও আই আর এ সি গ্রুপ অনুযায়ী ভিন্ন গোত্রের কীটনাশক পরিবর্তন করে ব্যবহার করুন। এতে রোগ ও পোকার রোধ ক্ষমতা কমে।", { prependFriendly: true })} style={{flexShrink:0,width:36,height:36,borderRadius:10,background:C.bgCard,border:`1.5px solid ${C.borderPurple}`,display:"flex",alignItems:"center",justifyContent:"center",cursor:"pointer",fontSize:16}}>🔊</button>
+               )}
+             </div>
+           </div>
+           <div style={{display:"grid",gap:10,marginBottom:12}}>
+             <div>
+               <div style={{fontWeight:700,fontSize:13,color:"#7c3aed",marginBottom:4}}>FRAC (ছত্রাকনাশক)</div>
+               <div style={{background:C.bgCard,borderRadius:10,padding:12}}>
+                 {resistanceData.frac.map((f,i)=>(
+                   <div key={i} style={{display:"flex",justifyContent:"space-between",padding:"8px 0",borderBottom:i===resistanceData.frac.length-1?"none":`1px solid ${C.border}`}}>
+                     <div><div style={{fontSize:11,color:C.textMuted}}>{f.group}</div><div style={{fontSize:10,color:C.text}}>{f.ai}</div></div>
+                     <div style={{display:"flex",gap:6,alignItems:"center"}}>
+                       <span style={{background:C.bgOrange,borderRadius:4,padding:"1px 4px",fontSize:9,color:C.warning}}>{f.risk}</span>
+                       <span style={{fontSize:10,color:C.text}}>{f.rotate}</span>
+                     </div>
+                   </div>
+                 ))}
+               </div>
+             </div>
+             <div>
+               <div style={{fontWeight:700,fontSize:13,color:"#7c3aed",marginBottom:4}}>IRAC (কীটনাশক)</div>
+               <div style={{background:C.bgCard,borderRadius:10,padding:12}}>
+                 {resistanceData.irac.map((i,idx)=>( 
+                   <div key={idx} style={{display:"flex",justifyContent:"space-between",padding:"8px 0",borderBottom:idx===resistanceData.irac.length-1?"none":`1px solid ${C.border}`}}>
+                     <div><div style={{fontSize:11,color:C.textMuted}}>{i.group}</div><div style={{fontSize:10,color:C.text}}>{i.ai}</div></div>
+                     <div style={{display:"flex",gap:6,alignItems:"center"}}>
+                       <span style={{background:C.bgOrange,borderRadius:4,padding:"1px 4px",fontSize:9,color:C.warning}}>{i.risk}</span>
+                       <span style={{fontSize:10,color:C.text}}>{i.rotate}</span>
+                     </div>
+                   </div>
+                 ))}
+               </div>
+             </div>
+           </div>
+           {/* Add reference images for resistance section */}
+           {!loading && database && (
+             <div style={{marginTop:20}}>
+               <div style={{fontWeight:700,fontSize:14,color:C.primaryDark,marginBottom:8}}>🖼️ FRAC/IRAC রোটেশন সম্পর্কিত ছবি</div>
+               <div style={{display:"flex",gap:10,overflowX:"auto",paddingBottom:8}}>
+                 {getRelevantImages(database, "resistance").map((img, index)=>( 
+                   <div key={index} style={{flexShrink:0,width:100,height:80,borderRadius:8,overflow:"hidden",border:`2px solid ${C.border}`}}>
+                     <img src={`/images/${img}`} alt={`Resistance Reference ${index+1}`} style={{width:"100%",height:"100%",objectFit:"cover"}}/>
+                   </div>
+                 ))}
+               </div>
+             </div>
+           )}
+         </div>
+       )}
+    </div>
+  );
+}
+
+
+
+// ─── Award Crest Badge ────────────────────────────────────────────────
+function AwardCrest({ game }) {
+  const STORAGE_KEY = `game-${game.id}-high`;
+  const [highScore, setHighScore] = useState(() => {
+    try { return Number(localStorage.getItem(STORAGE_KEY)) || 0; } catch { return 0; }
+  });
+  
+  // Listen for storage changes (when game ends and saves new high score)
+  useEffect(() => {
+    const interval = setInterval(() => {
+      try {
+        const fresh = Number(localStorage.getItem(STORAGE_KEY)) || 0;
+        if (fresh !== highScore) setHighScore(fresh);
+      } catch {}
+    }, 1000);
+    return () => clearInterval(interval);
+  }, [highScore, STORAGE_KEY]);
+
+  const getTier = (score) => {
+    if (score >= 80) return { label: " platinum", emoji: "💎", color: "#8b5cf6", bg: "linear-gradient(135deg,#1e1b4b,#4c1d95)", border: "#7c3aed" };
+    if (score >= 60) return { label: " gold", emoji: "🏆", color: "#f59e0b", bg: "linear-gradient(135deg,#78350f,#d97706)", border: "#fbbf24" };
+    if (score >= 40) return { label: " silver", emoji: "🥈", color: "#6b7280", bg: "linear-gradient(135deg,#1f2937,#4b5563)", border: "#9ca3af" };
+    if (score >= 20) return { label: " bronze", emoji: "🥉", color: "#ea580c", bg: "linear-gradient(135deg,#7c2d12,#c2410c)", border: "#fb923c" };
+    return { label: "", emoji: "🏅", color: "#9ca3af", bg: "linear-gradient(135deg,#f3f4f6,#d1d5db)", border: "#e5e7eb" };
+  };
+  
+  const tier = getTier(highScore);
+  const hasPlayed = highScore > 0;
+  const isPlatinum = highScore >= 80;
+
+  return (
+    <div style={{
+      width: 48, height: 48, borderRadius: "50%", flexShrink: 0, position: "relative",
+      background: hasPlayed ? tier.bg : "linear-gradient(135deg,#f3f4f6,#e5e7eb)",
+      border: `2.5px solid ${hasPlayed ? tier.border : "#d1d5db"}`,
+      display: "flex", alignItems: "center", justifyContent: "center",
+      fontSize: hasPlayed ? 18 : 16, boxShadow: hasPlayed ? `0 0 12px ${tier.color}44` : "none",
+      transition: "all .3s ease",
+      animation: hasPlayed ? "bounceIn 0.5s ease" : "none",
+      ...(isPlatinum ? { animation: "bounceIn 0.5s ease, glowPulse 2s ease-in-out infinite" } : {}),
+    }}>
+      <span>{hasPlayed ? tier.emoji : "🎮"}</span>
+      {hasPlayed && (
+        <div style={{
+          position: "absolute", bottom: -4, right: -4,
+          background: tier.color, color: "#fff", borderRadius: 8,
+          fontSize: 8, fontWeight: 800, padding: "1px 4px", lineHeight: 1.2,
+          boxShadow: "0 1px 4px rgba(0,0,0,0.2)", minWidth: 16, textAlign: "center",
+        }}>
+          {highScore}
+        </div>
+      )}
+    </div>
+  );
+}
 
   /* Desktop (≥1100px) */
   @media (min-width: 1100px) {
@@ -354,6 +2222,21 @@ const GLOBAL_STYLE = `
       overflow-y: auto;
     }
 
+// ─── 🎮 GAME HUB ─────────────────────────────────────────────────────────────
+function GameHub(){
+  const[activeGame,setActiveGame]=useState(null);
+  const { speak, stop: _stopGame, speaking, isSupported } = useTTS();
+  const { triggerConfetti, ConfettiComponent } = useConfetti();
+  const[pressIndex,setPressIndex]=useState(null);
+  const[hoverIndex,setHoverIndex]=useState(null);
+
+  const CABI_GAMES=[
+    {id:"symptom-spotter",title:"লক্ষণ লক্ষ্য",en:"Symptom Spotter",step:1,icon:"👁️",color:"#2563eb",bg:"linear-gradient(135deg,#1e40af,#2563eb)",desc:"ফসলের লক্ষণ চিনুন — পাতার দাগ, রং ও আকৃতি থেকে রোগ শনাক্ত করুন",difficulty:"সহজ",duration:"৫-১০ মিনিট",Component:SymptomSpotter},
+    {id:"cause-detective",title:"কারণ খুঁজো",en:"Cause Detective",step:2,icon:"🔬",color:"#7c3aed",bg:"linear-gradient(135deg,#4c1d95,#7c3aed)",desc:"CABI বর্জন পদ্ধতি — ক্লু থেকে সঠিক কারণ নির্ণয় করুন",difficulty:"মধ্যম",duration:"১০-১৫ মিনিট",Component:CauseDetective},
+    {id:"disease-triangle",title:"রোগ ত্রিভুজ",en:"Disease Triangle",step:3,icon:"🔺",color:"#d97706",bg:"linear-gradient(135deg,#92400e,#d97706)",desc:"পোষক, রোগজীবাণু ও পরিবেশ — তিনটি উপাদান মেলান",difficulty:"মধ্যম",duration:"১০-১৫ মিনিট",Component:DiseaseTriangle},
+    {id:"field-scout",title:"মাঠ পরীক্ষক",en:"Field Scout",step:4,icon:"🧪",color:"#16a34a",bg:"linear-gradient(135deg,#065f46,#16a34a)",desc:"W-pattern স্যাম্পলিং ও ETL থ্রেশহোল্ড সিদ্ধান্ত",difficulty:"কঠিন",duration:"১০-১৫ মিনিট",Component:FieldScout},
+    {id:"ipm-commander",title:"IPM কমান্ডার",en:"IPM Commander",step:5,icon:"🌿",color:"#0891b2",bg:"linear-gradient(135deg,#0e7490,#0891b2)",desc:"IPM পিরামিড অনুসরণ করে সঠিক চিকিৎসা সিদ্ধান্ত নিন",difficulty:"কঠিন",duration:"১০-১৫ মিনিট",Component:IPMCommander},
+  ];
     /* Case manager two-column */
     .case-manager-layout {
       display: grid;
@@ -388,6 +2271,147 @@ const GLOBAL_STYLE = `
       overflow-y: auto;
     }
 
+  if(activeGame){
+    const game=CABI_GAMES.find(g=>g.id===activeGame);
+    if(!game)return null;
+    const GameComponent=game.Component;
+    return(
+      <div style={{animation:"fadeInUp 0.4s ease"}}>
+        <button onClick={()=>setActiveGame(null)} style={{display:"flex",alignItems:"center",gap:8,marginBottom:16,background:"none",border:"none",cursor:"pointer",padding:0,color:C.primary,fontSize:13,fontWeight:600}}>
+          <span style={{fontSize:18}}>←</span> গেম হাবে ফিরুন
+        </button>
+        <React.Suspense fallback={<div style={{textAlign:'center',padding:40,color:C.textMuted}}>লোড হচ্ছে...</div>}>
+          <GameComponent/>
+        </React.Suspense>
+      </div>
+    );
+  }
+
+  return(
+    <div style={{animation:"fadeInUp 0.4s ease",paddingBottom:20}}>
+      <ConfettiComponent />
+      {/* Section header */}
+      <div style={{marginBottom:20}}>
+        <div className="ud-headline" style={{fontWeight:800,fontSize:20,color:C.primaryDark,marginBottom:4}}>
+          <ShimmerText text="🎮 গেম হাব" color={C.primaryDark} style={{fontSize:20,fontWeight:800}} />
+        </div>
+        <div style={{fontSize:13,color:C.textLight}}>CABI Plantwise ৫-ধাপ প্রোটোকল অনুসারে খেলুন ও শিখুন</div>
+      </div>
+
+      {isSupported && (
+        <button onClick={() => speak("গেম হাবে স্বাগতম! এখানে পাঁচটি CABI গেম আছে। লক্ষণ লক্ষ্য, কারণ খুঁজো, রোগ ত্রিভুজ, মাঠ পরীক্ষক, এবং IPM কমান্ডার।", { prependFriendly: true })} style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 6, width: "100%", padding: "10px 14px", borderRadius: 12, border: `1.5px solid ${speaking ? C.success : C.border}`, background: speaking ? C.bgSuccess : C.bgMuted, color: speaking ? C.success : C.textMuted, fontSize: 13, fontWeight: 600, cursor: "pointer", marginBottom: 14, boxShadow: C.shadow }}>
+          <span style={{ fontSize: 18 }}>🔊</span>
+          {speaking ? "শুনছি..." : "গেম তালিকা শুনুন"}
+        </button>
+      )}
+
+      {/* CABI Step Games — inline playable */}
+      <div style={{marginBottom:8,fontSize:11,color:C.primary,fontWeight:700,textTransform:"uppercase",letterSpacing:.6}}>📖 CABI প্রোটোকল গেম</div>
+      <div style={{display:"flex",flexDirection:"column",gap:10,marginBottom:20}}>
+        {CABI_GAMES.map((game,i)=>(
+          <button
+            key={game.id}
+            onClick={()=>{ triggerConfetti(); setActiveGame(game.id); }}
+            onMouseDown={()=>setPressIndex(i)}
+            onMouseUp={()=>setPressIndex(null)}
+            onMouseEnter={()=>setHoverIndex(i)}
+            onMouseLeave={()=>setHoverIndex(null)}
+            style={{display:"flex",alignItems:"center",gap:14,background:C.bgCard,borderRadius:16,padding:"14px 16px",border:`1px solid ${C.border}`,boxShadow: hoverIndex===i?`0 8px 32px ${game.color}44`:C.shadow,cursor:"pointer",animation:`popIn .4s ease ${i*.06}s both`,transition:"all .2s ease",textAlign:"left",width:"100%",transform:pressIndex===i?"scale(0.97)":"scale(1)"}}
+          >
+            <div style={{display:"flex",alignItems:"center",gap:10,flexShrink:0}}>
+              <AwardCrest game={game}/>
+              <div style={{position:"relative",width:54,height:54}}>
+                <div style={{width:54,height:54,borderRadius:14,background:game.bg,display:"flex",alignItems:"center",justifyContent:"center",fontSize:24,boxShadow:"0 4px 12px rgba(0,0,0,0.12)"}}>
+                  {game.icon}
+                </div>
+                <div style={{position:"absolute",top:-4,right:-4,width:20,height:20,borderRadius:8,background:C.bgCard,border:`1.5px solid ${game.color}`,display:"flex",alignItems:"center",justifyContent:"center",fontSize:10,fontWeight:800,color:game.color,boxShadow:C.shadow}}>ধা.{game.step}</div>
+              </div>
+            </div>
+            <div style={{flex:1,minWidth:0}}>
+              <div style={{fontWeight:800,fontSize:14,color:C.text,marginBottom:1,lineHeight:1.3}}>{game.title}</div>
+              <div style={{fontSize:10.5,color:C.textMuted,marginBottom:5,lineHeight:1.4}}>{game.desc}</div>
+              <div style={{display:"flex",gap:8,alignItems:"center"}}>
+                <span style={{fontSize:10,color:C.textLight}}>⚡ {game.difficulty}</span>
+                <span style={{fontSize:10,color:C.textLight}}>⏱ {game.duration}</span>
+              </div>
+            </div>
+            {isSupported && (
+              <button
+                onClick={(e) => { e.stopPropagation(); speak(`${game.title}। ${game.desc}। ${game.difficulty} মাত্রা।`, { prependFriendly: true }); }}
+                style={{ flexShrink: 0, width: 38, height: 38, borderRadius: 12, background: C.bgMuted, border: `1.5px solid ${C.border}`, display: "flex", alignItems: "center", justifyContent: "center", boxShadow: C.shadow, cursor: "pointer", fontSize: 16 }}
+              >
+                🔊
+              </button>
+            )}
+            <div style={{flexShrink:0,width:38,height:38,borderRadius:12,background:`linear-gradient(135deg,${game.color},${game.color}bb)`,display:"flex",alignItems:"center",justifyContent:"center",boxShadow:"0 6px 16px rgba(0,0,0,0.15)"}}>
+              <span style={{color:"#fff",fontSize:16}}>▶</span>
+            </div>
+          </button>
+        ))}
+      </div>
+
+      {/* External simulation games */}
+      <div style={{marginBottom:8,fontSize:11,color:C.textLight,fontWeight:700,textTransform:"uppercase",letterSpacing:.6}}>🌐 সিমুলেশন গেম</div>
+      <div style={{display:"flex",flexDirection:"column",gap:10}}>
+        {EXTERNAL_GAMES.map((game,i)=>(
+          <a
+            key={game.id}
+            href={game.src}
+            target="_blank"
+            rel="noreferrer"
+            style={{display:"flex",alignItems:"center",gap:14,background:C.bgCard,borderRadius:16,padding:"14px 16px",border:`1px solid ${C.border}`,boxShadow:C.shadow,textDecoration:"none",animation:`popIn .4s ease ${(i+5)*.06}s both`,transition:"all .2s ease"}}
+          >
+            <div style={{width:54,height:54,borderRadius:14,background:game.bg,display:"flex",alignItems:"center",justifyContent:"center",fontSize:26,flexShrink:0,boxShadow:"0 4px 12px rgba(0,0,0,0.12)"}}>
+              {game.icon}
+            </div>
+            <div style={{flex:1,minWidth:0}}>
+              <div style={{fontWeight:800,fontSize:14,color:C.text,marginBottom:1,lineHeight:1.3}}>{game.title}</div>
+              <div style={{fontSize:10.5,color:C.textMuted,marginBottom:5,lineHeight:1.4}}>{game.desc}</div>
+              <div style={{display:"flex",gap:8,alignItems:"center"}}>
+                <span style={{fontSize:10,color:C.textLight}}>⚡ {game.difficulty}</span>
+                <span style={{fontSize:10,color:C.textLight}}>⏱ {game.duration}</span>
+              </div>
+            </div>
+            <div style={{flexShrink:0,width:38,height:38,borderRadius:12,background:`linear-gradient(135deg,${game.color},${game.color}bb)`,display:"flex",alignItems:"center",justifyContent:"center",boxShadow:"0 6px 16px rgba(0,0,0,0.15)"}}>
+              <span style={{color:"#fff",fontSize:16}}>↗</span>
+            </div>
+          </a>
+        ))}
+      </div>
+
+
+      {/* Award Showcase */}
+      <div style={{marginTop:16,padding:"14px 0",borderTop:"1px solid "+C.border}}>
+        <div style={{fontSize:11,color:C.textLight,fontWeight:700,marginBottom:10,textTransform:"uppercase",letterSpacing:.5}}>🏅 অর্জন ক্রেস্ট</div>
+        <div style={{display:"flex",gap:10,overflowX:"auto",paddingBottom:4,scrollbarWidth:"none"}}>
+          {CABI_GAMES.map((game,_i)=>{
+            const key=`game-${game.id}-high`;
+            let hs=0;try{hs=Number(localStorage.getItem(key))||0;}catch{}
+            const tier=hs>=80?{l:"platinum",e:"💎",c:"#8b5cf6"}:hs>=60?{l:"gold",e:"🏆",c:"#f59e0b"}:hs>=40?{l:"silver",e:"🥈",c:"#6b7280"}:hs>=20?{l:"bronze",e:"🥉",c:"#ea580c"}:{l:"",e:"🎮",c:"#9ca3af"};
+            return(
+              <div key={game.id} style={{flexShrink:0,textAlign:"center",minWidth:80,background:hs>0?tier.c+"10":"#f9fafb",borderRadius:14,padding:"10px 8px",border:"1px solid "+(hs>0?tier.c+"33":C.border)}}>
+                <div style={{fontSize:28,marginBottom:4}}>{tier.e}</div>
+                <div style={{fontWeight:700,fontSize:10,color:C.text}}>{game.title.split(" ")[0]}</div>
+                <div style={{fontSize:9,color:tier.c,fontWeight:800,marginTop:2}}>{hs>0?`⭐ ${hs}`:"অনলক"}</div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+      {/* Learning path */}
+      <div style={{marginTop:20,padding:"12px 0",borderTop:`1px solid ${C.border}`}}>
+        <div style={{fontSize:11,color:C.textLight,fontWeight:700,marginBottom:8,textTransform:"uppercase",letterSpacing:.5}}>📚 CABI শেখার ক্রম</div>
+        <div style={{display:"flex",gap:4,alignItems:"center",fontSize:10.5,color:C.textMuted,flexWrap:"wrap"}}>
+          {CABI_GAMES.map((game,i,arr)=>(
+            <span key={game.id} style={{display:"flex",alignItems:"center",gap:4}}>
+              <span style={{display:"inline-flex",alignItems:"center",gap:3,background:`${game.color}15`,borderRadius:10,padding:"3px 8px",color:game.color,fontWeight:700}}>{game.icon} ধাপ {game.step}</span>
+              {i<arr.length-1&&<span style={{color:C.border,fontSize:12}}>→</span>}
+            </span>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
     /* Modal adjustments */
     .modal-fullscreen {
       max-width: 600px;
@@ -597,6 +2621,18 @@ export default function UdbhidGoenda() {
   const [cropSearch, setCropSearch] = useState("");
   const [expandedGroup, setExpandedGroup] = useState(null);
   // Multi-image support (2-4 images)
+  const[images,setImages]=useState([]);       // array of data URLs for display
+  const[imageBase64s,setImageBase64s]=useState([]); // array of base64 for API
+  const[scanComplete,setScanComplete]=useState(false);
+  const[result,setResult]=useState(null);
+  const[showEnglish,setShowEnglish]=useState(false);
+  const[provider,setProvider]=useState(null);
+  const[loading,setLoading]=useState(false);
+  const[error,setError]=useState(null);
+  const[successFlash,setSuccessFlash]=useState(false);
+  const[history,setHistory]=useState(()=>{try{return JSON.parse(localStorage.getItem("ud-history")||"[]");}catch{return[];}});
+  const[pesticideDb,setPesticideDb]=useState(null);
+  const[recommendedProducts,setRecommendedProducts]=useState([]);
   const [images, setImages] = useState([]); // array of data URLs for display
   const [imageBase64s, setImageBase64s] = useState([]); // array of base64 for API
   const [result, setResult] = useState(null);
@@ -618,6 +2654,36 @@ export default function UdbhidGoenda() {
   // Symptom matches from offline engine (for ConfidenceDashboard)
   const [symptomMatches, setSymptomMatches] = useState(null);
   // CABI reference images (offline visual enrichment)
+  const[referenceImages,setReferenceImages]=useState(null);
+  const[showSevereConfetti,setShowSevereConfetti]=useState(false);
+  const[showSuccessConfetti,setShowSuccessConfetti]=useState(false);
+  // Follow-up questions
+  const[followUpQuestion,setFollowUpQuestion]=useState('');
+  const[followUpAnswer,setFollowUpAnswer]=useState('');
+  const[followUpLoading,setFollowUpLoading]=useState(false);
+
+  const fileRef=useRef();
+  const recognitionRef=useRef(null);
+  const resultRef=useRef(null);
+  const prevStepRef=useRef(1);
+  const prevImageCountRef=useRef(0);
+
+  const[isListening,setIsListening]=useState(false);
+  const[isSpeaking,setIsSpeaking]=useState(false);
+  const[voiceSupported,setVoiceSupported]=useState(false);
+  const[ttsSupported,setTtsSupported]=useState(false);
+
+  const[weather,setWeather]=useState(null);
+  const[weatherLoading,setWeatherLoading]=useState(false);
+  const[locationName,setLocationName]=useState(null);
+  const[coords,setCoords]=useState(null);
+  const[locationSource,setLocationSource]=useState(null);
+  const[analysingCrop,setAnalysingCrop]=useState(false);
+  const[viewportWidth,setViewportWidth]=useState(()=>typeof window!=="undefined"?window.innerWidth:1280);
+  const[navPressId,setNavPressId]=useState(null);
+  const[userEmail,setUserEmail]=useState(()=>{try{return localStorage.getItem("ud-user-email")||"";}catch{return"";}});
+  const[visitorStats,setVisitorStats]=useState(()=>({visits:1,sections:{}}));
+  const[visitorId,setVisitorId]=useState(()=>{try{return localStorage.getItem("ud-visitor-id")||"";}catch{return"";}});
   const [referenceImages, setReferenceImages] = useState(null);
   // Follow-up questions
   const [followUpQuestion, setFollowUpQuestion] = useState("");
@@ -674,6 +2740,9 @@ export default function UdbhidGoenda() {
       return false;
     }
   });
+  const C=darkMode?darkThemeFull:lightThemeFull;
+  setThemeTokens(C); // sync module-level bridge for child functions
+  const { trigger: triggerStandardConfetti, ConfettiComponent: StandardConfetti } = useConfetti();
   const C = darkMode ? darkThemeFull : lightThemeFull;
 
   // Phase 5 — structured intake wizard overlay (Diagnose tab)
@@ -779,6 +2848,45 @@ export default function UdbhidGoenda() {
       } catch {}
     }
   }, []);
+
+   // Persist form data (crop, district, season, duration, affectedArea) to localStorage
+   useEffect(()=>{
+     try{const toSave={crop:form.crop,district:form.district,season:form.season,growthStage:form.growthStage,duration:form.duration,affectedArea:form.affectedArea};localStorage.setItem('ud-form',JSON.stringify(toSave));}catch{}
+   },[form.crop,form.district,form.season,form.growthStage,form.duration,form.affectedArea]);
+
+   // Scan animation: reset when first image is uploaded, complete after 2s
+   useEffect(()=>{
+     if(images.length>0&&prevImageCountRef.current===0){
+       setScanComplete(false);
+       const timer=setTimeout(()=>setScanComplete(true),2000);
+       return()=>clearTimeout(timer);
+     }
+     if(images.length===0)setScanComplete(true);
+     prevImageCountRef.current=images.length;
+   },[images.length]);
+
+   // Success flash when loading completes and result appears
+   const prevLoadingRef=useRef(false);
+   useEffect(()=>{
+     if(prevLoadingRef.current===true&&loading===false&&result){
+       setSuccessFlash(true);
+       const timer=setTimeout(()=>setSuccessFlash(false),600);
+       return()=>clearTimeout(timer);
+     }
+     prevLoadingRef.current=loading;
+   },[loading,result]);
+
+   // Confetti burst when result first appears
+   useEffect(()=>{
+     if(step===2&&prevStepRef.current===1&&result){
+       triggerStandardConfetti();
+       const severity=structuredResult?.severity||'';
+       const confPct=structuredResult?.confidence_pct||(structuredResult?.confidence==='high'?85:structuredResult?.confidence==='medium'?55:25);
+       if(severity==='severe'||severity==='high')setShowSevereConfetti(true);
+       if(confPct>=70)setShowSuccessConfetti(true);
+     }
+     prevStepRef.current=step;
+   },[step,result,structuredResult,triggerStandardConfetti]);
 
   // Persist form data (crop, district, season, duration, affectedArea) to localStorage
   useEffect(() => {
@@ -1833,6 +3941,106 @@ ${offlineResult.ipmRecommendations.prevention.map((item, idx) => `${idx + 1}. ${
   return (
     <div style={{ minHeight: "100svh", background: C.bg, width: "100%", display: "flex", flexDirection: "column" }}>
       {/* Onboarding */}
+      {showOnboarding&&<OnboardingFlow onComplete={handleOnboardingComplete} C={C}/>}
+      {!showOnboarding&&(<>
+
+      {/* ══ HEADER ══════════════════════════════════════════════════════════ */}
+      <a href="#main-content" className="skip-to-content">মূল বিষয়বস্তুতে যান</a>
+      <div style={{background:C.bgHeader,padding:isGameTab?"8px 16px":"10px 16px",position:"sticky",top:0,zIndex:100,boxShadow:C.shadow,borderBottom:`1px solid ${C.border}`}}>
+        <div style={{maxWidth:1280,width:"100%",margin:"0 auto",display:"flex",alignItems:"center",gap:10}}>
+          {/* Home icon button — quick navigate to home */}
+          <button onClick={()=>setActiveTab("home")} aria-label="Home" style={{flexShrink:0,width:36,height:36,borderRadius:10,overflow:"hidden",border:"none",cursor:"pointer",padding:0,display:"flex",alignItems:"center",justifyContent:"center",background:activeTab!=="home"?C.bgMuted:"transparent",transition:"background .2s"}} title="হোম">
+            <img src="/cabi-logo.png" alt="CABI" style={{width:"100%",height:"100%",objectFit:"cover",borderRadius:10}}/>
+          </button>
+          <div style={{flex:1,minWidth:0,display:'flex',alignItems:'center',gap:8,whiteSpace:'nowrap',overflow:'hidden'}}>
+            <div className="ud-headline" style={{color:C.primary,fontWeight:800,fontSize:isGameTab?15:17,letterSpacing:-.5,lineHeight:1.2,flexShrink:0}}>উদ্ভিদ গোয়েন্দা</div>
+            {!isGameTab&&<span style={{color:C.textMuted,fontSize:10.5,letterSpacing:.2,fontWeight:500,overflow:'hidden',textOverflow:'ellipsis'}}>Plant Detective · CABI Plantwise</span>}
+          </div>
+          {/* Dark mode toggle */}
+          <button onClick={()=>setDarkMode(d=>!d)} aria-label={darkMode?"Switch to light mode":"Switch to dark mode"} style={{flexShrink:0,width:36,height:36,borderRadius:10,border:`1px solid ${C.border}`,background:C.bgMuted,cursor:"pointer",fontSize:16,display:"flex",alignItems:"center",justifyContent:"center"}}>
+            {darkMode?'☀️':'🌙'}
+          </button>
+          {activeTab!=="home"&&<button onClick={()=>setActiveTab("home")} aria-label="Go home" style={{flexShrink:0,display:"flex",alignItems:"center",gap:4,background:C.bgMuted,border:`1px solid ${C.border}`,borderRadius:10,color:C.primary,padding:"6px 10px",cursor:"pointer",fontSize:12,fontWeight:700}}><span style={{fontSize:14}}>🏠</span><span style={{fontSize:11}}>হোম</span></button>}
+          {step===2&&result&&<button onClick={reset} aria-label="New diagnosis" style={{flexShrink:0,background:C.bgMuted,border:`1px solid ${C.border}`,borderRadius:10,color:C.text,padding:"6px 10px",cursor:"pointer",fontSize:12,fontWeight:600}}>🔁 নতুন</button>}
+          {!isGameTab&&<ShareAndInstallBar/>}
+        </div>
+      </div>
+
+      {/* ══ CONTENT ═════════════════════════════════════════════════════════ */}
+      <div id="main-content" role="tabpanel" style={{flex:1,padding:activeTab==="game"?"10px 12px":"14px",overflowY:activeTab==="game"?"hidden":"auto",overflowX:"hidden"}}>
+        <div key={activeTab} style={{maxWidth:isDesktop?1280:1040,margin:"0 auto",width:"100%",animation:"fadeInUp 0.4s ease"}}>
+
+        {activeTab==="home"&&<EnhancedHomeTab setActiveTab={setActiveTab} history={history} weather={weather} locationName={locationName} coords={coords}/>}
+        {activeTab==="home"&&(()=>{
+          const alerts=getCurrentRiskAlerts();
+          if(alerts.length===0)return null;
+          return(
+            <div style={{background:C.bgDanger,borderRadius:12,padding:12,marginBottom:10,border:`1px solid ${C.borderDanger}`}}>
+              <div style={{fontWeight:700,fontSize:13,color:C.danger,marginBottom:6}}>⚠️ এই মৌসুমে ঝুঁকি</div>
+              {alerts.map((a,i)=>(
+                <div key={i} style={{fontSize:12,color:C.text,marginBottom:3}}>
+                  {a.icon} {a.crop}: {a.keyDiseases.join(', ')}
+                </div>
+              ))}
+            </div>
+          );
+        })()}
+
+        {/* ── TODAY tab (dedicated weather-decision page) ─────────── */}
+        {activeTab==="today"&&(
+          <TodayDecisionView
+            C={C}
+            coords={coords}
+            locationName={locationName}
+            history={history}
+            onBack={()=>setActiveTab("home")}
+          />
+        )}
+
+        {/* ── CALENDAR tab (Crop Calendar + Weather + Price) ──────────── */}
+        {activeTab==="calendar"&&(
+          <div style={{display:"flex",flexDirection:"column",gap:12,animation:"fadeInUp 0.4s ease"}}>
+            <CropCalendarDashboard C={C} weather={weather} coords={coords} locationName={locationName}/>
+            {/* Outbreak List */}
+            <div style={{background:C.bgCard,borderRadius:18,padding:18,border:`1px solid ${C.border}`,boxShadow:C.shadow}}>
+              <div style={{fontWeight:800,fontSize:16,color:C.primaryDark,marginBottom:8}}>🚨 রোগ প্রাদুর্ভাব</div>
+              <OutbreakList C={C} district={form.district||locationName} postJson={postJson}/>
+            </div>
+            {/* Quick links to apps & history */}
+            <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(160px,1fr))",gap:10}}>
+              <button onClick={()=>setActiveTab("apps")} className="ud-hover-lift" style={{background:C.bgCard,border:`1px solid ${C.border}`,borderRadius:14,padding:"14px 12px",textAlign:"left",cursor:"pointer",boxShadow:C.shadow}}>
+                <div style={{fontSize:22,marginBottom:4}}>🌐</div>
+                <div style={{fontWeight:700,fontSize:13,color:C.text}}>কৃষি অ্যাপস</div>
+                <div style={{fontSize:11,color:C.textMuted}}>আরও সেবা দেখুন</div>
+              </button>
+              <button onClick={()=>setActiveTab("history")} className="ud-hover-lift" style={{background:C.bgCard,border:`1px solid ${C.border}`,borderRadius:14,padding:"14px 12px",textAlign:"left",cursor:"pointer",boxShadow:C.shadow}}>
+                <div style={{fontSize:22,marginBottom:4}}>📋</div>
+                <div style={{fontWeight:700,fontSize:13,color:C.text}}>নির্ণয় ইতিহাস</div>
+                <div style={{fontSize:11,color:C.textMuted}}>আগের রিপোর্ট</div>
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* ── LEARN sub-view (Guide + Games) ────────────────────── */}
+        {activeTab==="learn"&&(
+          <div style={{display:"flex",flexDirection:"column",gap:14,animation:"fadeInUp 0.4s ease"}}>
+            <div style={{background:C.bgCard,borderRadius:18,padding:20,boxShadow:C.shadow,border:`1px solid ${C.border}`,textAlign:"center"}}>
+              <div style={{fontSize:40,marginBottom:8}}>📖</div>
+              <h2 className="ud-headline" style={{fontWeight:800,fontSize:22,color:C.text,marginBottom:6}}>শিখুন ও অনুশীলন করুন</h2>
+              <p style={{fontSize:13,color:C.textMuted,lineHeight:1.6,marginBottom:16,maxWidth:400,marginLeft:"auto",marginRight:"auto"}}>
+                CABI প্রোটোকল ধাপে ধাপে পড়ুন, তারপর গেম খেলে দক্ষ হন।
+              </p>
+            </div>
+            <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(260px,1fr))",gap:12}}>
+              <button onClick={()=>setActiveTab("guide")} style={{background:C.bgCard,border:`1px solid ${C.border}`,borderRadius:18,padding:"24px 18px",textAlign:"left",cursor:"pointer",boxShadow:C.shadow,animation:"popIn .4s ease both",display:"flex",flexDirection:"column",gap:12,width:"100%"}}>
+                <div style={{width:56,height:56,borderRadius:16,background:C.bgInfo,display:"flex",alignItems:"center",justifyContent:"center",fontSize:28,border:"1.5px solid #2563eb18"}}>📖</div>
+                <div>
+                  <div className="ud-headline" style={{fontWeight:800,fontSize:18,color:C.text,marginBottom:4}}>CABI গাইড</div>
+                  <div style={{fontSize:12.5,color:C.textMuted,lineHeight:1.6}}>CABI Plantwise ৫-ধাপ রোগ নির্ণয় প্রোটোকল ধাপে ধাপে পড়ুন ও বুঝুন। ETL সীমা, পুষ্টি তথ্য ও IPM পিরামিড সহ।</div>
+                </div>
+                <div style={{display:"inline-flex",alignItems:"center",gap:4,fontSize:12,fontWeight:700,color:"#2563eb",marginTop:4}}>
+                  গাইড পড়ুন <span style={{fontSize:14}}>→</span>
       {showOnboarding && <OnboardingFlow onComplete={handleOnboardingComplete} C={C} />}
       {!showOnboarding && (
         <>
@@ -2017,6 +4225,161 @@ ${offlineResult.ipmRecommendations.prevention.map((item, idx) => `${idx + 1}. ${
             </div>
           </div>
 
+        {activeTab==="apps"&&(
+          <div>
+            <AppsHub/>
+            <button onClick={()=>setActiveTab("library")} style={{marginTop:12,width:"100%",padding:"10px",borderRadius:12,border:`1px solid ${C.border}`,background:C.bgMuted,color:C.textMuted,cursor:"pointer",fontSize:12,fontWeight:600}}>← তথ্যভান্ডারে ফিরুন</button>
+          </div>
+        )}
+
+        {/* ── DIAGNOSE ─────────────────────────────────────────────── */}
+        {activeTab==="diagnose"&&(
+          <div>
+            <WeatherBar weather={weather} weatherLoading={weatherLoading} locationName={locationName} locationSource={locationSource} onRefresh={refreshWeather}/>
+            <SprayingWidget weather={weather} weatherLoading={weatherLoading}/>
+            <DiagnosisHistory history={history} onLoad={(h)=>setForm(f=>({...f,crop:h.crop||"",district:h.district||""}))}/>
+
+            {step===1&&(
+              <div>
+                {/* Leaf Frame Info Box with integrated image picker */}
+                <div className="ud-editorial-shadow" style={{background:C.bgCard,borderRadius:28,padding:18,marginBottom:12,border:`1px solid ${C.border}`,overflow:"hidden"}}>
+                  <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(260px,1fr))",gap:18,alignItems:"stretch"}}>
+                    {/* Left: Leaf frame + image picker */}
+                    <div style={{minHeight:280,borderRadius:26,background:"linear-gradient(135deg,#d2e9d0,#f5fbf6)",position:"relative",overflow:"hidden",display:"flex",flexDirection:"column"}}>
+                      <div style={{position:"absolute",inset:18,border:`2px solid ${C.primary}55`,borderRadius:20,pointerEvents:'none'}}>
+                        <div style={{position:"absolute",left:12,top:12,width:28,height:28,borderTop:`3px solid ${C.primary}`,borderLeft:`3px solid ${C.primary}`}} />
+                        <div style={{position:"absolute",right:12,top:12,width:28,height:28,borderTop:`3px solid ${C.primary}`,borderRight:`3px solid ${C.primary}`}} />
+                        <div style={{position:"absolute",left:12,bottom:12,width:28,height:28,borderBottom:`3px solid ${C.primary}`,borderLeft:`3px solid ${C.primary}`}} />
+                        <div style={{position:"absolute",right:12,bottom:12,width:28,height:28,borderBottom:`3px solid ${C.primary}`,borderRight:`3px solid ${C.primary}`}} />
+                        <div style={{position:"absolute",left:18,right:18,height:2,background:"#9bf7a8",top:"22%",boxShadow:"0 0 18px rgba(26,122,58,0.55)",animation:images.length===0?"scan 3.2s linear infinite":"none",opacity:images.length===0?1:0}} />
+                      </div>
+                      {/* Scan line overlay when images uploaded */}
+                      {images.length>0&&!scanComplete&&(
+                        <div style={{position:"absolute",left:18,right:18,height:2,background:"linear-gradient(90deg, transparent, #9bf7a8, #9bf7a8, transparent)",boxShadow:"0 0 20px rgba(26,122,58,0.6)",top:0,animation:"scan 2s linear forwards",zIndex:5}} />
+                      )}
+                      {/* Scan complete badge */}
+                      {scanComplete&&images.length>0&&(
+                        <div style={{position:"absolute",top:14,right:14,padding:"5px 10px",borderRadius:999,background:"rgba(0,96,40,0.88)",color:"#fff",fontSize:10,fontWeight:800,zIndex:6,animation:"fadeInUp 0.5s ease both"}}>
+                          ✅ ফসল চেনা শেষ
+                        </div>
+                      )}
+                      {/* Main image area */}
+                      <div style={{flex:1,position:"relative",display:"flex",alignItems:"center",justifyContent:"center",minHeight:160}}>
+                        {images.length>0?(
+                          <img src={images[0].url} alt="preview" style={{position:"absolute",inset:0,width:"100%",height:"100%",objectFit:"cover",borderRadius:"26px 26px 0 0"}}/>
+                        ):(
+                          <div style={{display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",gap:8,zIndex:1}}>
+                            <div style={{fontSize:62}}>🍃</div>
+                            <div className="ud-headline" style={{fontWeight:800,fontSize:22,color:C.primaryDark}}>পাতা ফ্রেমের মাঝে রাখুন</div>
+                            <div style={{fontSize:12,color:C.textMuted}}>ভালো আলো থাকলে ফল বেশি নির্ভুল হয়</div>
+                          </div>
+                        )}
+                        {images.length>0&&loading&&<DiagnosisScanner active={loading} onComplete={()=>{}} />}
+                        {images.length>0&&scanComplete&&!loading&&(
+                          <div style={{position:"absolute",top:14,right:14,padding:"5px 10px",borderRadius:999,background:"rgba(0,96,40,0.88)",color:"#fff",fontSize:10,fontWeight:800,zIndex:2}}>{images.length}টি ছবি</div>
+                        )}
+                      </div>
+                      {/* Thumbnail strip + upload controls INSIDE leaf frame */}
+                      <div style={{padding:"8px 10px",display:"flex",alignItems:"center",gap:6,background:"rgba(255,255,255,0.7)",backdropFilter:"blur(6px)",borderRadius:"0 0 26px 26px"}}>
+                        <input ref={fileRef} type="file" accept="image/*" onChange={handleImage} style={{display:"none"}}/>
+                        <input ref={galleryRef} type="file" accept="image/*" onChange={handleImage} style={{display:"none"}}/>
+                        <input ref={cameraRef} type="file" accept="image/*" capture="environment" onChange={handleImage} style={{display:"none"}}/>
+                        {images.length===0?(
+                          <>
+                            <button onClick={()=>cameraRef.current?.click()} style={{flex:1,padding:"8px 6px",borderRadius:12,border:"none",background:`linear-gradient(135deg,${C.primary},${C.primaryLight})`,color:"#fff",cursor:"pointer",fontWeight:700,fontSize:12,display:"flex",alignItems:"center",justifyContent:"center",gap:4}}>📸 ক্যামেরা</button>
+                            <button onClick={()=>galleryRef.current?.click()} style={{flex:1,padding:"8px 6px",borderRadius:12,border:`1px solid ${C.border}`,background:"rgba(255,255,255,0.8)",color:C.primaryDark,cursor:"pointer",fontWeight:700,fontSize:12,display:"flex",alignItems:"center",justifyContent:"center",gap:4}}>🖼️ গ্যালারি</button>
+                          </>
+                        ):(
+                          <>
+                            {images.map((img,idx)=>(
+                              <div key={idx} style={{position:"relative",flexShrink:0}}>
+                                <img src={img.url} alt={img.label} style={{width:40,height:40,objectFit:"cover",borderRadius:8,border:`2px solid ${idx===0?C.primary:C.border}`}}/>
+                                <button onClick={()=>removeImage(idx)} style={{position:"absolute",top:-3,right:-3,width:14,height:14,borderRadius:"50%",background:C.danger,color:"#fff",border:"none",cursor:"pointer",fontSize:8,display:"flex",alignItems:"center",justifyContent:"center",lineHeight:1}}>✕</button>
+                              </div>
+                            ))}
+                            {images.length<4&&(
+                              <button onClick={()=>galleryRef.current?.click()} style={{width:40,height:40,borderRadius:8,border:`2px dashed ${C.primary}`,background:"rgba(255,255,255,0.5)",color:C.primary,cursor:"pointer",fontSize:18,display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0}}>+</button>
+                            )}
+                          </>
+                        )}
+                      </div>
+                    </div>
+                    {/* Right: Info text + quick stats */}
+                    <div style={{display:"flex",flexDirection:"column",justifyContent:"center",gap:10}}>
+                      <div style={{fontSize:11,color:C.primary,fontWeight:700,letterSpacing:.5,textTransform:"uppercase"}}>নতুন নির্ণয়</div>
+                      <div className="ud-headline" style={{fontWeight:800,fontSize:28,color:C.primaryDark,lineHeight:1.08}}>পাতার ছবি দিন, বাকি তথ্য সহজে পূরণ করুন</div>
+                      <div style={{fontSize:13,color:C.textMuted,lineHeight:1.75}}>ফসল, জেলা, মৌসুম, লক্ষণ আর ছবি একসাথে দিলে ফল বেশি ভালো আসে। ছবি থাকলে সিস্টেম নিজে ফসল ধরারও চেষ্টা করবে.</div>
+                      {images.length>0&&(
+                        <div style={{display:"flex",gap:6,flexWrap:"wrap"}}>
+                          <span style={{fontSize:11,background:C.bgSuccess,padding:"4px 9px",borderRadius:8,color:C.success,fontWeight:700}}>✅ {images.length}টি ছবি যুক্ত</span>
+                          {analysingCrop&&<span style={{fontSize:11,background:C.bgInfo,padding:"4px 9px",borderRadius:8,color:C.blue}}>🔍 ফসল চিনে দেখছে...</span>}
+                        </div>
+                      )}
+                      {form.crop&&<div style={{fontSize:11,background:C.bgMuted,padding:"4px 9px",borderRadius:8,color:C.textMuted,alignSelf:"flex-start"}}>🌱 {form.crop}</div>}
+                    </div>
+                  </div>
+                </div>
+                {/* crop */}
+                <div style={{background:C.bgCard,borderRadius:16,padding:14,marginBottom:10,border:`1px solid ${C.border}`,boxShadow:C.shadow}}>
+                  <div style={{fontWeight:700,fontSize:13,color:C.text,marginBottom:10}}>🌱 ফসল নির্বাচন *</div>
+                  {!form.crop&&!showMoreCrops&&<QuickCropRow onSelect={handleCropQuickSelect} selected={form.crop}/>}
+                  {form.crop&&!showMoreCrops&&(
+                    <div style={{display:"flex",alignItems:"center",gap:10}}>
+                      <div style={{background:C.bgSuccess,border:`1.5px solid ${C.primary}`,borderRadius:12,padding:"8px 14px",color:C.primaryDark,fontWeight:700,fontSize:13,flex:1}}>✅ {form.crop}</div>
+                      <button onClick={()=>{setForm(f=>({...f,crop:""}));setShowMoreCrops(false);}} style={{background:C.bgDanger,border:`1px solid ${C.borderDanger}`,borderRadius:10,color:C.danger,padding:"7px 12px",cursor:"pointer",fontSize:12,fontWeight:600}}>পরিবর্তন</button>
+                    </div>
+                  )}
+                  {showMoreCrops&&(
+                    <div>
+                      <button onClick={()=>setShowMoreCrops(false)} style={{background:"none",border:"none",color:C.primary,cursor:"pointer",fontSize:13,marginBottom:8,fontWeight:600}}>← ফিরুন</button>
+                      {Object.keys(CROPS).map(group=>(
+                        <div key={group} style={{marginBottom:7}}>
+                          <button onClick={()=>setExpandedGroup(expandedGroup===group?null:group)} style={{width:"100%",background:expandedGroup===group?C.bgSuccess:C.bgMuted,border:`1px solid ${expandedGroup===group?C.primary:C.border}`,borderRadius:10,padding:"8px 12px",color:C.text,cursor:"pointer",textAlign:"left",fontSize:12,fontWeight:600}}>
+                            {group} {expandedGroup===group?"▲":"▼"}
+                          </button>
+                          {expandedGroup===group&&(
+                            <div style={{background:C.bgCard,border:`1px solid ${C.border}`,borderTop:"none",borderRadius:"0 0 10px 10px",padding:7,maxHeight:190,overflowY:"auto"}}>
+                              {CROPS[group].map(crop=>(
+                                <div key={crop} onClick={()=>{handleCropQuickSelect(crop);setExpandedGroup(null);}} style={{padding:"6px 10px",cursor:"pointer",fontSize:12,color:C.text,borderRadius:7}} onMouseEnter={e=>e.currentTarget.style.background=C.bgSuccess} onMouseLeave={e=>e.currentTarget.style.background="transparent"}>{crop}</div>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  
+                  {/* Diagnosis Mode Toggle */}
+                  <div style={{marginTop:16,paddingTop:12,borderTop:`1px solid ${C.border}`}}>
+                    <div style={{fontWeight:600,fontSize:13,color:C.text,marginBottom:8}}>নিদান মোড</div>
+                    <div style={{display:"flex",alignItems:"center",gap:16}}>
+                      <div style={{display:"flex",alignItems:"center",gap:4}}>
+                        <label style={{cursor:"pointer",userSelect:"none"}}>
+                          <input
+                            type="radio"
+                            name="diagnosisMode"
+                            value="online"
+                            checked={diagnosisMode==="online"}
+                            onChange={(e)=>setDiagnosisMode(e.target.value)}
+                            style={{margin:0,width:16,height:16}}
+                          />
+                          <span style={{fontSize:11,color:C.text}}>Online (AI-based)</span>
+                        </label>
+                        <div style={{width:1}}></div>
+                        <label style={{cursor:"pointer",userSelect:"none"}}>
+                          <input
+                            type="radio"
+                            name="diagnosisMode"
+                            value="offline"
+                            checked={diagnosisMode==="offline"}
+                            onChange={(e)=>setDiagnosisMode(e.target.value)}
+                            style={{margin:0,width:16,height:16}}
+                          />
+                          <span style={{fontSize:11,color:C.text}}>Offline (Rule-based)</span>
+                        </label>
+                      </div>
+                    </div>
+                  </div>
           {/* ══ CONTENT ═════════════════════════════════════════════════════════ */}
           <div
             id="main-content"
@@ -2991,6 +5354,23 @@ ${offlineResult.ipmRecommendations.prevention.map((item, idx) => `${idx + 1}. ${
                         </div>
                       </div>
 
+                {/* Image picker is now integrated inside the leaf frame info box above */}
+
+                {error&&<div style={{background:C.bgDanger,border:`1px solid ${C.borderDanger}`,borderRadius:12,padding:"12px 14px",color:C.danger,marginBottom:10,fontSize:13}}>⚠️ {error}</div>}
+
+                {symptomMatches && symptomMatches.length > 0 && (() => {
+                  return (
+                <div style={{background:C.bgCard,borderRadius:16,padding:14,marginBottom:10,border:`1px solid ${C.border}`,boxShadow:C.shadow,animation:"fadeInUp 0.5s ease both",animationDelay:"0.1s"}}>
+                      <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:8}}>
+                        <span style={{fontSize:16}}>🔬</span>
+                        <span style={{fontWeight:700,fontSize:13,color:C.primaryDark}}>সম্ভাব্য রোগ (প্রাথমিক)</span>
+                      </div>
+                      <div style={{display:"flex",flexWrap:"wrap",gap:6}}>
+                        {symptomMatches.slice(0, 3).map((m, i) => (
+                          <span key={i} style={{background:i===0?C.bgSuccess:C.bgMuted,border:`1px solid ${i===0?C.borderSuccess:C.border}`,borderRadius:20,padding:"4px 10px",fontSize:11,fontWeight:i===0?700:500,color:i===0?C.primaryDark:C.text}}>
+                            {m.disease.nameBn} {Math.round((m.matchRatio||0)*100)}%
+                          </span>
+                        ))}
                       {/* area */}
                       <div
                         style={{
@@ -3025,6 +5405,78 @@ ${offlineResult.ipmRecommendations.prevention.map((item, idx) => `${idx + 1}. ${
                         </div>
                       </div>
 
+                <button onClick={handleSubmit} disabled={loading} aria-label="Submit diagnosis" style={{width:"100%",padding:"15px",borderRadius:14,border:"none",background:loading?C.border:`linear-gradient(135deg,${C.primaryXDark},${C.primaryLight})`,color:"#fff",fontWeight:800,fontSize:15,cursor:loading?"not-allowed":"pointer",boxShadow:loading?"none":`0 4px 20px ${C.primary}55`,display:"flex",alignItems:"center",justifyContent:"center",gap:9,transition:"all .2s",...successFlash?{boxShadow:'0 0 24px rgba(22,163,74,0.5), 0 0 48px rgba(22,163,74,0.25)',border:`2px solid ${C.success}`}:{}}}>
+                  {loading?<><span style={{width:20,height:20,border:"2.5px solid transparent",borderTopColor:"currentColor",borderRadius:"50%",animation:"spin 0.7s linear infinite",display:"inline-block"}}></span><span style={{background:'linear-gradient(90deg, #fff 0%, #fff 40%, #9bf7a8 50%, #fff 60%, #fff 100%)',backgroundSize:'200% 100%',WebkitBackgroundClip:'text',WebkitTextFillColor:'transparent',backgroundClip:'text',animation:'shimmer 2s ease-in-out infinite',display:'inline-block'}}>বিশ্লেষণ হচ্ছে...</span></>:<><span style={{fontSize:18}}>🔍</span>রোগ নির্ণয় করুন</>}
+                </button>
+                {loading&&<div style={{marginTop:12,background:C.bgCard,borderRadius:16,padding:14,border:`1px solid ${C.border}`,boxShadow:C.shadow}}>
+                  <div style={{display:"flex",alignItems:"center",gap:10,marginBottom:12}}>
+                    <Skeleton variant="rectangular" width={38} height={38}/>
+                    <div style={{flex:1}}>
+                      <Skeleton variant="text" width="60%" height={14}/>
+                      <Skeleton variant="text" width="40%" height={10} style={{marginTop:4}}/>
+                    </div>
+                  </div>
+                  <div style={{display:"grid",gridTemplateColumns:"repeat(3,1fr)",gap:10}}>
+                    <Skeleton variant="rectangular" height={60}/>
+                    <Skeleton variant="rectangular" height={60}/>
+                    <Skeleton variant="rectangular" height={60}/>
+                  </div>
+                  <div style={{marginTop:10}}>
+                    <Skeleton variant="text" width="80%" height={12} style={{marginBottom:6}}/>
+                    <Skeleton variant="text" width="90%" height={10} style={{marginBottom:4}}/>
+                    <Skeleton variant="text" width="70%" height={10}/>
+                  </div>
+                </div>}
+              </div>
+            )}
+
+            {/* ── RESULT ──────────────────────────────────────────────── */}
+            {step===2&&result&&(
+              <>
+                <StandardConfetti />
+                <Confetti active={showSevereConfetti} onComplete={()=>setShowSevereConfetti(false)} colors={['#dc2626','#ef4444','#f59e0b','#fbbf24','#f97316','#7c3aed']} />
+                <Confetti active={showSuccessConfetti} onComplete={()=>setShowSuccessConfetti(false)} colors={['#16a34a','#22c55e','#f59e0b','#fbbf24','#3b82f6']} />
+                <div ref={resultRef} style={{animation:"slideUp .4s ease"}}>
+                {/* Leaf Frame — image + info + upload */}
+                <div className="ud-editorial-shadow" style={{background:C.bgCard,borderRadius:28,padding:18,marginBottom:12,border:`1px solid ${C.border}`,overflow:"hidden",animation:"scaleIn 0.5s ease both"}}>
+                  <div style={{display:"flex",gap:16,alignItems:"stretch",flexWrap:"wrap"}}>
+                    {/* Left: Leaf frame with image picker */}
+                    <div style={{flex:"1 1 220px",maxWidth:320,minHeight:260,borderRadius:22,background:"linear-gradient(135deg,#d2e9d0,#f5fbf6)",position:"relative",overflow:"hidden",display:"flex",flexDirection:"column"}}>
+                      {/* Main image */}
+                      <div style={{flex:1,position:"relative",minHeight:180,display:"flex",alignItems:"center",justifyContent:"center"}}>
+                        {images.length>0?<img src={images[0].url} alt="diagnosis preview" style={{position:"absolute",inset:0,width:"100%",height:"100%",objectFit:"cover"}}/>:<div style={{fontSize:64}}>🍃</div>}
+                        <div style={{position:"absolute",inset:14,border:"2px solid rgba(255,255,255,0.7)",borderRadius:18,pointerEvents:'none'}} />
+                        <div style={{position:"absolute",top:14,right:14,padding:"5px 10px",borderRadius:999,background:"rgba(0,96,40,0.88)",color:"#fff",fontSize:10,fontWeight:800}}>বিশ্লেষণ শেষ</div>
+                        {/* Structured result badges */}
+                        {structuredResult&&(
+                          <div style={{position:"absolute",bottom:14,left:14,display:"flex",gap:5}}>
+                            {structuredResult.severity&&<span style={{padding:"3px 9px",borderRadius:999,background:structuredResult.severity==='severe'||structuredResult.severity==='high'?'rgba(220,38,38,0.9)':structuredResult.severity==='moderate'||structuredResult.severity==='medium'?'rgba(217,119,6,0.9)':'rgba(22,163,74,0.9)',color:"#fff",fontSize:9,fontWeight:800}}>{structuredResult.severity}</span>}
+                            {structuredResult.confidence&&<span style={{padding:"3px 9px",borderRadius:999,background:"rgba(0,0,0,0.6)",color:"#fff",fontSize:9,fontWeight:700}}>{structuredResult.confidence}</span>}
+                          </div>
+                        )}
+                      </div>
+                      {/* Thumbnail strip + add more inside leaf frame */}
+                      <div style={{padding:"8px 10px",display:"flex",alignItems:"center",gap:6,background:"rgba(255,255,255,0.6)",backdropFilter:"blur(6px)"}}>
+                        {images.map((img,idx)=>(
+                          <div key={idx} style={{position:"relative",flexShrink:0}}>
+                            <img src={img.url} alt={img.label} style={{width:40,height:40,objectFit:"cover",borderRadius:8,border:`2px solid ${idx===0?C.primary:C.border}`,cursor:"pointer"}}/>
+                            <button onClick={()=>removeImage(idx)} style={{position:"absolute",top:-3,right:-3,width:14,height:14,borderRadius:"50%",background:C.danger,color:"#fff",border:"none",cursor:"pointer",fontSize:8,display:"flex",alignItems:"center",justifyContent:"center",lineHeight:1}}>✕</button>
+                          </div>
+                        ))}
+                        {images.length<4&&(
+                          <button onClick={()=>galleryRef.current?.click()} style={{width:40,height:40,borderRadius:8,border:`2px dashed ${C.primary}`,background:"rgba(255,255,255,0.5)",color:C.primary,cursor:"pointer",fontSize:18,display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0}}>+</button>
+                        )}
+                      </div>
+                    </div>
+                    {/* Right: Info */}
+                    <div style={{flex:"1 1 240px",display:"flex",flexDirection:"column",justifyContent:"center",gap:6}}>
+                      <div style={{fontSize:11,color:C.primary,fontWeight:700,letterSpacing:.5,textTransform:"uppercase",background:'linear-gradient(90deg, #fff 0%, #fff 40%, #9bf7a8 50%, #fff 60%, #fff 100%)',backgroundSize:'200% 100%',WebkitBackgroundClip:'text',WebkitTextFillColor:'transparent',backgroundClip:'text',animation:'shimmer 2s ease-in-out infinite',display:'inline-block'}}>নির্ণয় সম্পন্ন</div>
+                      <div className="ud-headline" style={{fontWeight:800,fontSize:26,color:C.primaryDark,lineHeight:1.1}}>{form.crop?.split("/")[0]?.trim()||"ফসল"} এর জন্য সহজ রিপোর্ট</div>
+                      <div style={{fontSize:13,color:C.textMuted,lineHeight:1.7}}>কোন সমস্যা বেশি মনে হচ্ছে, কী লক্ষণ দেখা গেছে, আর এখন কী করলে ক্ষতি কমবে তা নিচে কার্ড আকারে সাজানো আছে.</div>
+                      <div style={{display:"flex",gap:6,flexWrap:"wrap",marginTop:4}}>
+                        {form.district&&<span style={{fontSize:11,background:C.bgMuted,padding:"3px 8px",borderRadius:8,color:C.textMuted}}>📍 {form.district?.split("/")[0]?.trim()}</span>}
+                        {weather&&<span style={{fontSize:11,background:C.bgBlue,padding:"3px 8px",borderRadius:8,color:"#0369a1"}}>🌡️{weather.temp}°C · 💧{weather.humidity}%</span>}
+                        {provider&&<span style={{fontSize:11,background:C.bgInfo,padding:"3px 8px",borderRadius:8,color:C.blue}}>🤖 {provider}</span>}
                       {/* symptoms */}
                       <div
                         style={{
@@ -3304,6 +5756,20 @@ ${offlineResult.ipmRecommendations.prevention.map((item, idx) => `${idx + 1}. ${
                     </div>
                   )}
 
+                {(()=>{
+                  const text=simplifyFarmerText(showEnglish?(result.en||""):(result.bn||result.en||""));
+                  if(!text)return<div style={{color:C.textMuted,textAlign:"center",padding:20}}>ফলাফল পাওয়া যায়নি।</div>;
+                  const highlights=extractResultHighlights(text);
+                  const sections=parseIntoSections(text);
+                  if(sections.length<=1&&!sections[0]?.title)return<div style={{background:C.bgCard,borderRadius:14,padding:16,color:C.text,fontSize:13.5,lineHeight:1.85,border:`1px solid ${C.border}`,boxShadow:C.shadow}}>{renderInline(text)}</div>;
+                  if(highlights.length>0){
+                    return<>
+                      <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(180px,1fr))",gap:10,marginBottom:10,animation:"fadeInUp 0.5s ease both",animationDelay:"0.2s"}}>
+                        {highlights.map(item=>(
+                          <div key={item.label} className="ud-hover-lift" style={{background:C.bgCard,border:`1px solid ${C.border}`,borderRadius:14,padding:14,boxShadow:C.shadow}}>
+                            <div style={{fontSize:20,marginBottom:8}}>{item.icon}</div>
+                            <div style={{fontSize:11,color:C.textMuted,marginBottom:4}}>{item.label}</div>
+                            <div style={{fontWeight:700,fontSize:13,color:C.text,lineHeight:1.5}}>{item.value}</div>
                   {/* ── RESULT ──────────────────────────────────────────────── */}
                   {step === 2 && result && (
                     <div ref={resultRef} style={{ animation: "slideUp .4s ease" }}>
@@ -3571,6 +6037,35 @@ ${offlineResult.ipmRecommendations.prevention.map((item, idx) => `${idx + 1}. ${
                           </div>
                         </div>
                       </div>
+                      <div style={{animation:"fadeInUp 0.5s ease both",animationDelay:"0.3s"}}>
+                        {sections.map((sec,i)=><SectionCard key={i} title={sec.title} bodyLines={sec.body} defaultOpen={i<3}/>)}
+                      </div>
+                    </>;
+                  }
+                  return <div style={{animation:"fadeInUp 0.5s ease both",animationDelay:"0.3s"}}>{sections.map((sec,i)=><SectionCard key={i} title={sec.title} bodyLines={sec.body} defaultOpen={i<3}/>)}</div>;
+                })()}
+
+                {/* ─── CABI Reference Images (offline visual enrichment) ──────── */}
+                {referenceImages && referenceImages.overall && referenceImages.overall.length > 0 && (() => {
+                  const catColors = {
+                    'Wilt':{bg:'#fef3c7',fg:'#92400e'},'Leaf spot':{bg:'#fee2e2',fg:'#991b1b'},
+                    'Mosaic':{bg:'#dbeafe',fg:'#1e40af'},'Yellowing of leaves':{bg:'#fef9c3',fg:'#854d0e'},
+                    'Distortion of leaves':{bg:'#f3e8ff',fg:'#6b21a8'},'Little leaf':{bg:'#dcfce7',fg:'#166534'},
+                    'Witches\' broom':{bg:'#fce7f3',fg:'#9d174d'},'Canker':{bg:'#fed7aa',fg:'#9a3412'},
+                    'Galls':{bg:'#d1fae5',fg:'#065f46'},'Drying/necrosis/blight':{bg:'#fee2e2',fg:'#7f1d1d'},
+                  };
+                  const confStyle = referenceImages.visualConfidence==='high'
+                    ? {bg:'#dcfce7',fg:'#166534'}
+                    : referenceImages.visualConfidence==='medium'
+                      ? {bg:'#fef9c3',fg:'#854d0e'}
+                      : {bg:'#fee2e2',fg:'#991b1b'};
+                  return (
+                    <div style={{marginTop:10,background:C.bgCard,borderRadius:16,padding:14,border:`1px solid ${C.border}`,boxShadow:C.shadow,animation:"fadeInUp 0.5s ease both",animationDelay:"0.4s"}}>
+                      <div style={{display:'flex',alignItems:'center',gap:8,marginBottom:8,flexWrap:'wrap'}}>
+                        <div style={{width:32,height:32,borderRadius:10,background:`linear-gradient(135deg,${C.bgInfo},${C.borderInfo})`,display:'flex',alignItems:'center',justifyContent:'center',fontSize:16}}>📷</div>
+                        <div style={{flex:1}}>
+                          <div style={{fontWeight:800,fontSize:14,color:C.primaryDark}}>CABI রেফারেন্স ইমেজ</div>
+                          <div style={{fontSize:10,color:C.textMuted}}>CABI Plantwise Field Guide থেকে — সম্পূর্ণ অফলাইনে</div>
                       <div
                         style={{
                           background: C.bgCard,
@@ -4274,6 +6769,18 @@ ${offlineResult.ipmRecommendations.prevention.map((item, idx) => `${idx + 1}. ${
                         )}
                       </div>
                     </div>
+                  );
+                })()}
+
+                {recommendedProducts.length>0&&<div style={{animation:"fadeInUp 0.5s ease both",animationDelay:"0.5s"}}><ProductRecommendations products={recommendedProducts} crop={form.crop}/></div>}
+
+                <div style={{animation:"fadeInUp 0.5s ease both",animationDelay:"0.6s"}}>
+                  <SeverityBadge severity={structuredResult?.severity||structuredResult?.severity_level} cause={structuredResult?.cause_type||structuredResult?.biotic_abiotic} affectedArea={form.affectedArea}/>
+                </div>
+
+                <div style={{animation:"fadeInUp 0.5s ease both",animationDelay:"0.7s"}}>
+                  <ConfidenceDashboard structuredResult={structuredResult} cropKey={resolveCropKey(form.crop)} weather={weather} symptomMatches={symptomMatches}/>
+                </div>
                   )}
                 </div>
               )}
@@ -4446,6 +6953,8 @@ ${offlineResult.ipmRecommendations.prevention.map((item, idx) => `${idx + 1}. ${
                       💡 টিপ: বড় লেখা মোড আউটডোরে সূর্যের আলোতে পড়তে সাহায্য করে
                     </div>
                   </div>
+                  {followUpLoading&&<div style={{marginTop:8,fontSize:12,color:C.textMuted,display:'flex',alignItems:'center',gap:6}}><span style={{animation:'spin 1s linear infinite',display:'inline-block'}}>⟳</span> AI আপনার প্রশ্নের উত্তর দিচ্ছে...</div>}
+                  {followUpAnswer&&<div style={{marginTop:10,padding:14,background:C.bgMuted,borderRadius:12,fontSize:13,color:C.text,lineHeight:1.8,borderLeft:`3px solid ${C.primary}`,animation:'fadeInUp 0.4s ease'}}>{renderInline(followUpAnswer)}</div>}
                 </div>
               )}
 
@@ -4453,6 +6962,32 @@ ${offlineResult.ipmRecommendations.prevention.map((item, idx) => `${idx + 1}. ${
 
             </div>
           </div>
+        )}
+
+        {/* ── LIBRARY ──────────────────────────────────────────────── */}
+        {activeTab==="library"&&(
+          <div style={{display:"flex",flexDirection:"column",gap:12}}>
+            <div className="ud-editorial-shadow" style={{background:C.bgCard,borderRadius:18,padding:18,border:`1px solid ${C.border}`,boxShadow:C.shadowMd}}>
+              <div style={{fontWeight:800,fontSize:15,color:C.primaryDark,marginBottom:3}}>📚 তথ্যভান্ডার</div>
+              <div style={{color:C.textMuted,fontSize:12,marginBottom:14}}>পোকামাকড়, রোগ ও পুষ্টি অভাব</div>
+              <EnhancedLibrarySection/>
+            </div>
+            {/* CABI Visual Reference Library — 278 offline images */}
+            <div className="ud-editorial-shadow" style={{background:C.bgCard,borderRadius:18,padding:4,border:`1px solid ${C.border}`,boxShadow:C.shadowMd,overflow:'hidden'}}>
+              <VisualDiagnosisLibrary/>
+            </div>
+            {/* Quick links to Apps & History sub-views */}
+            <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(160px,1fr))",gap:10}}>
+              <button onClick={()=>setActiveTab("apps")} className="ud-hover-lift" style={{background:C.bgCard,border:`1px solid ${C.border}`,borderRadius:14,padding:"14px 12px",textAlign:"left",cursor:"pointer",boxShadow:C.shadow}}>
+                <div style={{fontSize:22,marginBottom:4}}>🌐</div>
+                <div style={{fontWeight:700,fontSize:13,color:C.text}}>কৃষি অ্যাপস</div>
+                <div style={{fontSize:11,color:C.textMuted}}>আরও সেবা দেখুন</div>
+              </button>
+              <button onClick={()=>setActiveTab("history")} className="ud-hover-lift" style={{background:C.bgCard,border:`1px solid ${C.border}`,borderRadius:14,padding:"14px 12px",textAlign:"left",cursor:"pointer",boxShadow:C.shadow}}>
+                <div style={{fontSize:22,marginBottom:4}}>📋</div>
+                <div style={{fontWeight:700,fontSize:13,color:C.text}}>নির্ণয় ইতিহাস</div>
+                <div style={{fontSize:11,color:C.textMuted}}>আগের রিপোর্ট</div>
+              </button>
 
           {!isGameTab && (
             <FeedbackPanel
@@ -4480,6 +7015,41 @@ ${offlineResult.ipmRecommendations.prevention.map((item, idx) => `${idx + 1}. ${
             </div>
           )}
 
+        {/* ── GAME HUB ─────────────────────────────────────────────── */}
+        {activeTab==="game"&&(
+          <div>
+            <GameHub/>
+            <button onClick={()=>setActiveTab("learn")} style={{marginTop:12,width:"100%",padding:"10px",borderRadius:12,border:`1px solid ${C.border}`,background:C.bgMuted,color:C.textMuted,cursor:"pointer",fontSize:12,fontWeight:600}}>← শিখুন পেজে ফিরুন</button>
+          </div>
+        )}
+
+        {/* ── HISTORY ──────────────────────────────────────────────── */}
+        {activeTab==="history"&&(
+          <div className="ud-editorial-shadow" style={{background:C.bgCard,borderRadius:18,padding:18,border:`1px solid ${C.border}`,boxShadow:C.shadowMd}}>
+            <div style={{fontSize:11,color:C.primary,fontWeight:700,letterSpacing:.5,textTransform:"uppercase",marginBottom:6}}>History</div>
+            <div style={{fontWeight:800,fontSize:15,color:C.primaryDark,marginBottom:14}}>📋 নির্ণয়ের ইতিহাস</div>
+             {history.length===0?(
+               <div style={{display:"flex",flexDirection:"column",gap:12,alignItems:"center",padding:"20px 0"}}>
+                 <div style={{fontSize:48,marginBottom:12,animation:"float 2s ease-in-out infinite"}}>🌾</div>
+                 <div style={{fontWeight:700,fontSize:15,color:C.text}}>এখনো কোনো নির্ণয় নেই</div>
+                 <div style={{fontSize:12,marginBottom:16,color:C.textMuted}}>প্রথম নির্ণয় করুন!</div>
+                 <div style={{display:"flex",gap:10,width:"100%",maxWidth:400}}>
+                   {[0,1,2].map(i=>(
+                     <div key={i} style={{flex:1,background:C.bgMuted,borderRadius:16,padding:14,display:"flex",flexDirection:"column",gap:8,alignItems:"center"}}>
+                       <Skeleton variant="circular" width={40} height={40}/>
+                       <Skeleton variant="text" width="80%" height={12}/>
+                       <Skeleton variant="text" width="50%" height={10}/>
+                     </div>
+                   ))}
+                 </div>
+               </div>
+            ):(
+              <div style={{display:"flex",flexDirection:"column",gap:9}}>
+                {[...history].reverse().map((h,i)=>(
+                  <div key={i} className="ud-hover-lift" style={{padding:"16px",background:C.bgMuted,borderRadius:20,border:`1px solid ${C.border}`,boxShadow:"0 6px 18px rgba(0,33,9,0.05)"}}>
+                    <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:5}}>
+                      <div className="ud-headline" style={{fontWeight:800,fontSize:17,color:C.text}}>{h.crop?.split("/")[0]?.trim()}</div>
+                      <span style={{background:C.badgeSuccess,color:C.textSuccess,borderRadius:10,padding:"2px 9px",fontSize:11,fontWeight:700}}>সম্পন্ন</span>
           {/* ══ BOTTOM NAVIGATION ═════════════════════════════════════ */}
           {!isGameTab && (
             <nav className="bottom-nav" aria-label="Main navigation">
@@ -4592,6 +7162,59 @@ ${offlineResult.ipmRecommendations.prevention.map((item, idx) => `${idx + 1}. ${
                     </div>
                   </div>
                 ))}
+                <button onClick={()=>{setHistory([]);try{localStorage.removeItem("ud-history");}catch{}}} style={{padding:"9px",borderRadius:10,border:"1px solid #fecaca",background:C.bgDanger,color:C.danger,cursor:"pointer",fontSize:12,fontWeight:600,marginTop:3}}>🗑️ সব ইতিহাস মুছুন</button>
+                <button onClick={()=>setActiveTab("library")} style={{marginTop:8,width:"100%",padding:"10px",borderRadius:10,border:`1px solid ${C.border}`,background:C.bgMuted,color:C.textMuted,cursor:"pointer",fontSize:12,fontWeight:600}}>← তথ্যভান্ডারে ফিরুন</button>
+              </div>
+            )}
+          </div>
+        )}
+        </div>
+      </div>
+
+        {!isGameTab&&<FeedbackPanel context={feedbackContext} summary={feedbackSummary} userEmail={userEmail} onEmailChange={setUserEmail} visitorStats={visitorStats} visitorId={visitorId}/>}
+       {!isGameTab&&<div style={{textAlign:"center",padding:"8px 4px",color:C.textLight,fontSize:10,borderTop:`1px solid ${C.border}`,background:C.bgCard,letterSpacing:0.5}}>
+         উদ্ভিদ গোয়েন্দা · CABI Plantwise · BRRI · BARI · DAE Bangladesh
+       </div>}
+
+      {/* ══ BOTTOM NAVIGATION ═════════════════════════════════════ */}
+      {!isGameTab&&<nav className="bottom-nav" aria-label="Main navigation">
+        {navTabs.map(t=>{
+          let isActive = activeTab === t.id;
+          if(t.id === "learn") isActive = activeTab === "learn" || activeTab === "guide" || activeTab === "game";
+          if(t.id === "library") isActive = activeTab === "library" || activeTab === "apps" || activeTab === "history";
+          const isPressed = navPressId === t.id;
+          return (
+            <button key={t.id} onClick={()=>{setNavPressId(t.id);setTimeout(()=>setNavPressId(null),150);setActiveTab(t.id);}} className={`bottom-nav-item ${isActive?"active":""}`} aria-label={`${t.label} tab`} style={{transform:isPressed?"scale(0.9)":"scale(1)",transition:"transform 0.15s"}}>
+              <span className="nav-icon" style={{display:"inline-block",transition:"transform 0.15s"}}>{t.icon}</span>
+              <span>{t.label}</span>
+            </button>
+          );
+        })}
+      </nav>}
+
+      {/* ══ FLOATING COPILOT FAB ═══════════════════════════════════ */}
+      {!isGameTab&&!copilotOpen&&(
+        <button
+          onClick={()=>setCopilotOpen(true)}
+          aria-label="AI Copilot"
+          style={{
+            position:'fixed',bottom:76,right:16,zIndex:300,
+            width:52,height:52,borderRadius:'50%',
+            background:`linear-gradient(135deg,${C.primaryXDark},${C.primary})`,
+            border:'none',cursor:'pointer',
+            boxShadow:'0 4px 20px rgba(0,96,40,0.4)',
+            display:'flex',alignItems:'center',justifyContent:'center',
+            animation:'float-gentle 3s ease-in-out infinite, popIn .3s ease both',
+            transition:'transform .2s, box-shadow .2s',
+          }}
+          onMouseEnter={e=>{e.currentTarget.style.transform='scale(1.08)';e.currentTarget.style.boxShadow='0 6px 28px rgba(0,96,40,0.55)';e.currentTarget.style.animation='none';}}
+          onMouseLeave={e=>{e.currentTarget.style.transform='scale(1)';e.currentTarget.style.boxShadow='0 4px 20px rgba(0,96,40,0.4)';e.currentTarget.style.animation='float-gentle 3s ease-in-out infinite';}}
+          onMouseDown={e=>{e.currentTarget.style.transform='scale(0.95)';e.currentTarget.style.boxShadow='0 2px 12px rgba(0,96,40,0.3)';}}
+          onMouseUp={e=>{e.currentTarget.style.transform='scale(1.08)';e.currentTarget.style.boxShadow='0 6px 28px rgba(0,96,40,0.55)';}}
+        >
+          <span style={{fontSize:24}}>🤖</span>
+        </button>
+      )}
               </section>
             </>
           )}
