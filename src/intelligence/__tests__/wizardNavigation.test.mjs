@@ -8,6 +8,9 @@ import {
   CROPS,
   PARTS,
   SYMPTOM_TYPES,
+  WIZARD_PARTS,
+  WIZARD_SYMPTOMS,
+  LEAF_LOCALIZATION_OPTIONS,
   STEP_REQUIRED,
   STEP_ERROR_BN,
   canAdvance,
@@ -160,6 +163,80 @@ for (const id of ["rice", "potato", "tomato", "brinjal", "chili", "mustard", "ju
 }
 assert(PARTS.length === 5 && SYMPTOM_TYPES.length === 8, "5 parts + 8 symptom types present");
 assert(cropLabelBn("rice") === "ধান", "cropLabelBn maps id → Bangla label");
+
+// ── Field-guide-native MULTI-select (unified question model) ───────────────
+// The wizard now asks the diagnostic-field-guide's own questions: the guide's
+// 6-part grid (কচি পাতা/ডগা = upper leaves, পুরোনো পাতা = lower leaves) with
+// multi-select, the guide's 13 canonical symptoms with multi-select, and the
+// পাতায়-কোথায় spatial follow-up (কিনারায় / শিরা বরাবর / শিরার মাঝে).
+assert(WIZARD_PARTS.length === 6 && WIZARD_SYMPTOMS.length === 13, "guide-native grids: 6 parts + 13 symptoms");
+assert(
+  LEAF_LOCALIZATION_OPTIONS.map((o) => o.id).join(",") === "margin,veins,interveinal,wholeblade",
+  "leaf-localization options follow the guide's edge/vein reasoning",
+);
+
+assert(canAdvance(2, { partIds: ["young"] }) === true, "multi part selection passes the step-2 gate");
+assert(canAdvance(2, { partIds: [] }) === false, "empty part selection is blocked");
+assert(canAdvance(3, { symptomIds: ["yellow"] }) === true, "multi symptom selection passes the step-3 gate");
+assert(canAdvance(3, {}) === false, "no symptom at all is blocked");
+assert(canAdvance(2, { partId: "leaf" }) === true, "legacy single partId still passes the gate");
+
+// "upper leaf or lower or both" — both IS a first-class answer: young + old
+// are the guide's own two leaf rows, and multi-select makes "both" native.
+const bothLeaves = diagnose({
+  cropId: "rice",
+  partIds: ["young", "old"],
+  symptomIds: ["yellow"],
+  leafPatterns: ["interveinal"],
+});
+assert(
+  bothLeaves.triage.top && bothLeaves.triage.top.id === "nutrition",
+  "yellowing across BOTH leaf ages with interveinal pattern screens nutrition",
+);
+assert(bothLeaves.triage.top.score >= 3, `nutrition accumulates its clue count (got ${bothLeaves.triage.top.score})`);
+assert(
+  bothLeaves.selections.partIds.join(",") === "young,old" &&
+    bothLeaves.selections.symptomIds.join(",") === "yellow" &&
+    bothLeaves.selections.leafPatterns.join(",") === "interveinal" &&
+    bothLeaves.selections.organParts.join(",") === "leaf",
+  "the result echoes the normalized guide-native selections (young+old → leaf)",
+);
+
+// কিনারায় (edge) maps onto the guide's canonical `margin` symptom — it is
+// NOT a separate pattern id, exactly like the guide models edge burn.
+const marginEdge = diagnose({
+  cropId: "rice",
+  partIds: ["old"],
+  symptomIds: ["yellow"],
+  leafPatterns: ["margin"],
+});
+assert(
+  marginEdge.selections.symptomIds.includes("margin") && !marginEdge.selections.leafPatterns.includes("margin"),
+  "edge localization becomes the canonical margin symptom",
+);
+assert(
+  marginEdge.triage.groups.find((g) => g.id === "nutrition").score >= 1 &&
+    marginEdge.triage.groups.find((g) => g.id === "weather").score >= 1,
+  "margin burn feeds the nutrition AND weather groups like the guide's rules",
+);
+assert(
+  marginEdge.merged.topDisease.evidence.some((e) => e.includes("পাতায় অবস্থান")),
+  "the leaf-localization answer reaches the farmer-facing evidence lines",
+);
+
+// শিরা বরাবর (veins) → viral leaf-pattern clue (mosaic viruses show vein
+// clearing/banding); unknown pattern ids are dropped, never guessed.
+const veinsObs = diagnose({ cropId: "rice", partIds: ["young"], symptomIds: [], leafPatterns: ["veins", "bogus"] });
+assert(veinsObs.triage.groups.find((g) => g.id === "viral").score >= 1, "vein-following symptoms give viral a clue");
+assert(veinsObs.selections.leafPatterns.join(",") === "veins", "unknown localization ids are dropped");
+
+// Multi-symptom species scoring works, and unknown/নিশ্চিত-নই inputs never
+// reach the engine as (bogus) symptom evidence.
+const multiSymptom = diagnose({ cropId: "rice", partIds: ["old"], symptomIds: ["spots", "webbing"] });
+assert(!!multiSymptom.top, "multi-symptom diagnosis still produces a top candidate");
+const bogusOnly = diagnose({ cropId: "rice", symptomIds: ["bogus", "not_sure"] });
+assert(!!bogusOnly.top, "bogus / নিশ্চিত-নই-only input still yields an honest low-confidence candidate");
+assert(bogusOnly.selections.symptomIds.length === 0, "bogus and not_sure never become symptom evidence");
 
 console.log(`\nwizardNavigation.test: ${pass} passed, ${fail} failed`);
 if (fail > 0) process.exit(1);

@@ -26,15 +26,19 @@ import {
   CAUSE_GROUP_RULES,
   CAUSE_GROUP_SIGNALS,
   TRIAGE_DISCLAIMER_BN,
+  TRIAGE_LEAF_PATTERNS,
   FIELD_GUIDE_SOURCE,
   symptomLabelBn,
   partLabelBn,
   distributionLabelBn,
   environmentLabelBn,
   onsetLabelBn,
+  leafPatternLabelBn,
   causeGroupById,
   fieldGuideCrop,
 } from "../data/fieldGuideCauseGroups.js";
+
+const LEAF_PATTERN_IDS = new Set(TRIAGE_LEAF_PATTERNS.map((p) => p.id));
 
 /**
  * The wizard's coarse 8-way symptom taxonomy → the field guide's 13
@@ -112,6 +116,17 @@ export function buildTriageObservation(input = {}) {
     for (const id of TRIAGE_LEAF_AGE_PARTS[input.leafAge]) parts.add(id);
   }
 
+  // Leaf localization (পাতার কোন অংশে) — কিনারায়/শিরা/শিরার মাঝে/পুরো পাতা.
+  // Unknown ids are dropped, never guessed. The কিনারায় answer is NOT a
+  // pattern: the wizard maps it onto the canonical `margin` SYMPTOM instead
+  // (see fieldGuideCauseGroups.js TRIAGE_LEAF_PATTERNS provenance note).
+  const leafPatterns = [];
+  if (Array.isArray(input.leafPatterns)) {
+    for (const id of input.leafPatterns) {
+      if (LEAF_PATTERN_IDS.has(id) && !leafPatterns.includes(id)) leafPatterns.push(id);
+    }
+  }
+
   const observation = {
     cropId: input.cropId || null,
     symptoms: [...symptoms],
@@ -119,6 +134,7 @@ export function buildTriageObservation(input = {}) {
     distribution: input.distribution || null,
     environment: input.environment || null,
     onset: input.onset || null,
+    leafPatterns,
   };
 
   observation.provided =
@@ -126,7 +142,8 @@ export function buildTriageObservation(input = {}) {
     (observation.parts.length ? 1 : 0) +
     (observation.distribution ? 1 : 0) +
     (observation.environment ? 1 : 0) +
-    (observation.onset ? 1 : 0);
+    (observation.onset ? 1 : 0) +
+    (observation.leafPatterns.length ? 1 : 0);
 
   return observation;
 }
@@ -210,6 +227,15 @@ function scoreGroup(group, observation) {
   if (rules.onsets && observation.onset && rules.onsets.includes(observation.onset)) {
     score += 1;
     matched.push({ dimension: "onset", value: observation.onset, labelBn: onsetLabelBn(observation.onset) });
+  }
+
+  if (intersectCount(observation.leafPatterns, rules.leafPatterns) > 0) {
+    score += 1;
+    for (const id of rules.leafPatterns) {
+      if (observation.leafPatterns.includes(id)) {
+        matched.push({ dimension: "leaf-pattern", value: id, labelBn: leafPatternLabelBn(id) });
+      }
+    }
   }
 
   const signals = CAUSE_GROUP_SIGNALS.filter((rule) => rule.cause === group.id && signalRuleMatches(rule, observation));
