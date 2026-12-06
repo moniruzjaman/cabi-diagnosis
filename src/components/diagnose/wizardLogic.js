@@ -9,6 +9,7 @@
 
 import { mergeDiagnoses } from "../../intelligence/diagnosisMerger.js";
 import { applyContextPriors } from "../../intelligence/diagnosisContext.js";
+import { buildVisionEvidence } from "../../intelligence/visionEvidence.js";
 import {
   buildCandidatePool,
   cropDbConfidence,
@@ -33,6 +34,36 @@ import {
   symptomLabelBn,
   leafPatternLabelBn,
 } from "../../data/fieldGuideCauseGroups.js";
+
+/**
+ * The wizard's published confidence ceiling. The species layer caps a
+ * candidate at 92 before the context priors run; the merger then averages
+ * the weighted sources. A photo source can push the merged number above
+ * that ceiling, so the merged output is capped too — the number on screen
+ * and the number in the data must be the same number.
+ */
+export const WIZARD_CONFIDENCE_CEILING = 92;
+
+/**
+ * Apply the wizard's ceiling to a merged result.
+ *
+ * Exported so the ceiling can be pinned directly: a photo source CAN push a
+ * merged number past 92 (0.5 weight at 0.95 plus 0.3 weight at 0.92), and
+ * the published ceiling must hold even then.
+ *
+ * @param {Object} merged
+ * @returns {Object}
+ */
+export function capMergedConfidence(merged) {
+  const cap = (v) => (typeof v === "number" ? Math.min(WIZARD_CONFIDENCE_CEILING, v) : v);
+  if (!merged || typeof merged !== "object") return merged;
+  return {
+    ...merged,
+    confidence: cap(merged.confidence),
+    topDisease: merged.topDisease ? { ...merged.topDisease, confidence: cap(merged.topDisease.confidence) } : null,
+    alternatives: (merged.alternatives || []).map((a) => ({ ...a, confidence: cap(a.confidence) })),
+  };
+}
 
 // Crops offered in Step 1. ids match diseaseEngine.js cropIds.
 export const CROPS = [
@@ -361,9 +392,20 @@ export function scoreDiseaseMulti(disease, symptomTypeIds = [], organPartIds = [
  *
  * @param {{cropId?:string, partId?:string, partIds?:string[],
  *   symptomTypeId?:string, symptomIds?:string[], leafPatterns?:string[],
- *   observation?:Object, context?:Object}} input
+ *   observation?:Object, context?:Object,
+ *   vision?:{prediction?:Object|null}|null}} input
  */
-export function diagnose({ cropId, partId, partIds, symptomTypeId, symptomIds, leafPatterns, observation, context }) {
+export function diagnose({
+  cropId,
+  partId,
+  partIds,
+  symptomTypeId,
+  symptomIds,
+  leafPatterns,
+  observation,
+  context,
+  vision,
+}) {
   // ── Layer 0: normalize the guide-native selections ─────────────────────
   // Unknown ids are dropped (never guessed); কিনারায় becomes the canonical
   // `margin` symptom; নিশ্চিত নই is an honest "no symptom evidence" and
@@ -467,7 +509,23 @@ export function diagnose({ cropId, partId, partIds, symptomTypeId, symptomIds, l
     })
     .sort((a, b) => b.confidence - a.confidence);
 
-  const merged = mergeDiagnoses([{ source: "symptom_wizard", matches }]);
+  // ── Layer 3: photo evidence (optional) ────────────────────────────
+  // The photo is a SECOND, weaker source. It may corroborate a candidate
+  // the knowledge base already offers, or contradict the candidates when
+  // the model saw a healthy leaf. It never introduces a new disease, and
+  // a photo the model could not read contributes nothing at all.
+  const visionEvidence =
+    vision && vision.prediction
+      ? buildVisionEvidence({ prediction: vision.prediction, candidates, cropId: canonicalId })
+      : null;
+  if (visionEvidence && visionEvidence.contradictions.length > 0) {
+    for (const m of matches) {
+      m.contradicts = [...(m.contradicts || []), ...visionEvidence.contradictions];
+    }
+  }
+  const sources = [{ source: "symptom_wizard", matches }];
+  if (visionEvidence && visionEvidence.source) sources.push(visionEvidence.source);
+  const merged = capMergedConfidence(mergeDiagnoses(sources));
   // Attach the full disease objects to each result for the UI.
   const byId = new Map(candidates.map((d) => [d.id, d]));
   const top = merged.topDisease ? byId.get(merged.topDisease.diseaseId) : null;
@@ -495,6 +553,9 @@ export function diagnose({ cropId, partId, partIds, symptomTypeId, symptomIds, l
     // The context travels with the result so the UI can render exactly the
     // crop / location / risk the diagnosis was made against.
     context: context || null,
+    // What the photo contributed — or why it contributed nothing. The UI
+    // renders this so a photo can never look like evidence it was not.
+    vision: visionEvidence,
     crop: selection,
     pool: {
       speciesCount: pool.speciesCount,

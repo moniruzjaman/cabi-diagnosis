@@ -293,8 +293,16 @@ function imageToTensor(img) {
 
 /**
  * Numerically stable softmax for a 1-D logits array.
+ *
+ * Returns a plain Array, not a Float32Array — see the note in
+ * onnxRuntime.js: the classifier ranks with `.map((p, idx) => ({ idx,
+ * confidence: p }))`, and a typed array's `.map()` coerces each of those
+ * records to NaN, which silently emptied the whole prediction list.
+ *
+ * @param {ArrayLike<number>} logits
+ * @returns {number[]}
  */
-function softmax(logits) {
+export function softmax(logits) {
   let max = -Infinity;
   for (let i = 0; i < logits.length; i++) if (logits[i] > max) max = logits[i];
   const exps = new Float32Array(logits.length);
@@ -304,7 +312,7 @@ function softmax(logits) {
     sum += exps[i];
   }
   for (let i = 0; i < exps.length; i++) exps[i] /= sum;
-  return exps;
+  return Array.from(exps);
 }
 
 /**
