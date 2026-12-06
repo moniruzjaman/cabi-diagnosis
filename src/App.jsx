@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, useCallback } from "react";
+import { useState, useRef, useEffect, useCallback, lazy, Suspense } from "react";
 import {
   Menu,
   X,
@@ -32,7 +32,7 @@ import {
 } from "./data/cropDiseases";
 import CropCalendarDashboard from "./components/CropCalendarDashboard";
 import OnboardingFlow from "./components/OnboardingFlow";
-import StructuredIntakeWizard from "./components/diagnose/StructuredIntakeWizard.jsx";
+const StructuredIntakeWizard = lazy(() => import("./components/diagnose/StructuredIntakeWizard.jsx"));
 import OutbreakList from "./components/OutbreakList";
 import UnifiedLearnResourceHub from "./components/UnifiedLearnResourceHub";
 import PesticideNextPortal from "./components/PesticideNextPortal.jsx";
@@ -46,8 +46,8 @@ import {
   SprayingWidget,
   WeatherBar,
 } from "./components/ui/index.js";
-import CaseManager from "./components/cases/CaseManager.jsx";
-import ProfileTab from "./components/ProfileTab.jsx";
+const CaseManager = lazy(() => import("./components/cases/CaseManager.jsx"));
+const ProfileTab = lazy(() => import("./components/ProfileTab.jsx"));
 import IdentificationWorkspace from "./components/IdentificationWorkspace.jsx";
 import PreventionPlan from "./components/cases/PreventionPlan.jsx";
 import RiskRadarWidget from "./components/cases/RiskRadarWidget.jsx";
@@ -2101,13 +2101,16 @@ ${offlineResult.ipmRecommendations.prevention.map((item, idx) => `${idx + 1}. ${
 
               {/* ── PROFILE tab — local profile + optional Google account consent ── */}
               {activeTab === "profile" && (
-                <ProfileTab C={C} onOpenCases={() => setActiveTab("case-management")} />
+                <Suspense fallback={<div role="status" style={{ padding: 24, color: C.textMuted }}>প্রোফাইল লোড হচ্ছে…</div>}>
+                  <ProfileTab C={C} onOpenCases={() => setActiveTab("case-management")} />
+                </Suspense>
               )}
 
               {/* ── CASE MANAGEMENT — MONITOR + EVALUATE ── */}
               {activeTab === "case-management" && (
                 <div style={{ animation: "fadeIn .3s ease" }}>
-                  <CaseManager
+                  <Suspense fallback={<div role="status" style={{ padding: 24, color: C.textMuted }}>কেস ব্যবস্থাপনা লোড হচ্ছে…</div>}>
+                    <CaseManager
                     C={C}
                     seedCase={caseSeed}
                     openCaseId={caseViewId}
@@ -2116,7 +2119,8 @@ ${offlineResult.ipmRecommendations.prevention.map((item, idx) => `${idx + 1}. ${
                       refreshCaseData();
                     }}
                     onInsightAdded={() => refreshCaseData()}
-                  />
+                    />
+                  </Suspense>
                 </div>
               )}
 
@@ -2190,7 +2194,8 @@ ${offlineResult.ipmRecommendations.prevention.map((item, idx) => `${idx + 1}. ${
                   <section style={{ background: C.bgCard, border: `1px solid ${C.border}`, borderRadius: 18, padding: 14, marginBottom: 14 }}>
                     <div style={{ fontSize: 17, fontWeight: 850, color: C.primaryDark, marginBottom: 4 }}>৬ ধাপে ফসলের সমস্যা নির্ণয়</div>
                     <p style={{ fontSize: 12, color: C.textMuted, lineHeight: 1.6, marginBottom: 10 }}>ফসল → গাছের অংশ → লক্ষণ → মাঠ পর্যবেক্ষণ → ছবি → ফলাফল। প্রতিটি ধাপ একই মূল নির্ণয় প্রবাহের অংশ; আলাদা পপ-আপের প্রয়োজন নেই।</p>
-                    <StructuredIntakeWizard
+                    <Suspense fallback={<div role="status" style={{ padding: 16, color: C.textMuted }}>নির্ণয় ফর্ম লোড হচ্ছে…</div>}>
+                      <StructuredIntakeWizard
                       C={C}
                       onCaseCreated={(caseId) => {
                         setCaseViewId(caseId || null);
@@ -2199,7 +2204,8 @@ ${offlineResult.ipmRecommendations.prevention.map((item, idx) => `${idx + 1}. ${
                       coords={coords}
                       locationName={locationName}
                       locationSource={locationSource}
-                    />
+                      />
+                    </Suspense>
                   </section>
                   <details style={{ background: C.bgCard, border: `1px solid ${C.border}`, borderRadius: 16, padding: 12, marginBottom: 14 }}>
                     <summary style={{ cursor: "pointer", fontWeight: 800, fontSize: 13, color: C.primary }}>বিকল্প: AI ছবি-ভিত্তিক নির্ণয় ও পুরনো রিপোর্ট</summary>
