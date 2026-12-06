@@ -74,6 +74,7 @@ export default function SyncStatusChip({ C }) {
 
   return (
     <div
+      className="sync-chip"
       style={{
         display: "inline-flex",
         alignItems: "center",
@@ -93,7 +94,11 @@ export default function SyncStatusChip({ C }) {
       {failed > 0 ? (
         <span style={{ ...CHIP_STYLE, background: "#fee2e2", color: C.danger }}>✗ {failed} ব্যর্থ</span>
       ) : null}
-      {!hasActivity ? <span style={{ fontSize: 10, color: C.textMuted }}>সিঙ্ক সারি খালি</span> : null}
+      {!hasActivity ? (
+        <span className="sync-idle" style={{ fontSize: 10, color: C.textMuted }}>
+          সিঙ্ক সারি খালি
+        </span>
+      ) : null}
 
       <button
         onClick={handleManualSync}

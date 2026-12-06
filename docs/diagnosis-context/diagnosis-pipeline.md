@@ -25,12 +25,9 @@ diagnosis (stage 5) predates both.
 | --- | --- |
 | `docs/diagnosis-context/diagnosis-pipeline.html` | The page itself. One file, ~383 KB, all CSS/JS/fonts inlined. |
 | `docs/diagnosis-context/diagnosis-pipeline.md` | This note. |
-The two full-page screenshots (1280 px and 390 px) are capture artifacts. They are attached
-to the pull request instead of being committed: the branch transport available for this
-change carries text only and would corrupt binary files.
-The two full-page screenshots (1280 px and 390 px) are capture artifacts. They are attached
-to the pull request instead of being committed: the branch transport available for this
-change carries text only and would corrupt binary files.
+The two full-page screenshots (1280 px and 390 px) — `diagnosis-pipeline-desktop.png` and
+`diagnosis-pipeline-mobile.png` — are capture artifacts, committed next to this note
+(alongside the `wizard-*.png` scenario captures).
 
 ## How to open it
 
@@ -72,7 +69,7 @@ modules (counts were computed by importing the real ES modules, not by reading c
 | 11 crops / 57 disease entries; causes fungal·bacterial·viral·insect | `src/data/cropDiseases.js` → `CROP_DISEASES` |
 | 64 districts with coordinates | `src/intelligence/districtCoords.js` → `DISTRICT_COORDS` |
 | GPS tiers high/medium/low/rejected; 25 m rejection threshold | `src/intelligence/gpsPrecision.js` → `getAccuracyTier`, `ACCURACY_REJECTION_THRESHOLD` |
-| Risk bands 0–25 / 26–50 / 51–75 / 76–100 | `src/intelligence/riskEngine.js` → `RISK_THRESHOLDS.levelBands`, `getRiskLevel` |
+| Risk bands 0–25 / 26–50 / 51–75 / 76–100 | `src/intelligence/riskEngine.js` → `RISK_THRESHOLDS` (`low`/`moderate`/`high` cut points), `getRiskLevel` |
 | 14 risk categories; confidence clamped 50–82 | `src/intelligence/riskEngine.js` → `computeRiskDashboard`, `deriveConfidenceWithLimitations` |
 | Safety gates (<25 info · 25–50 scouting · >50 alert) | `src/intelligence/riskRadar.js` header comment |
 | `riskLevel: unknown`, `score: null`, `current|stale|unavailable` | `src/intelligence/riskRadar.js` → `computeRiskRadar`, `assessFreshness` |
@@ -106,13 +103,12 @@ reading"). The real mechanism, now stated on the page, is:
 The "unavailable" claim therefore moved to the no-position case, where it is true. The
 honesty-contract card that repeated the same wrong sentence was corrected as well.
 
-### One discrepancy worth knowing about
+### The stale-crop-count comments are fixed
 
-`src/data/cropRegistry.js` ends with the comment *"205 crops across 19 groups"*, and
-`src/data/canonicalCrops.js` repeats *"the 205 selectable display strings"*. Importing the
-real modules and counting gives **203** crops in **19** groups (`CROP_FLAT.length === 203`).
-The page shows **203** and the source table calls out the stale comment, so the page never
-contradicts itself.
+`src/data/cropRegistry.js` and `src/data/canonicalCrops.js` used to carry comments saying
+*"205 crops"* / *"the 205 selectable display strings"*, while importing the real modules and
+counting gives **203** crops in **19** groups (`CROP_FLAT.length === 203`). Both comments now
+read **203**, so the source, this note and the page all agree.
 
 ## Design notes
 
@@ -160,11 +156,9 @@ Rendered in headless Chromium (Playwright) with **every http(s) request aborted*
 | Page size | ~383 KB, single file |
 
 Screenshots were taken after scrolling the full page so that every scroll-reveal section was
-triggered before capture, at 1280 px and 390 px. They are attached to the pull request
-rather than committed — the branch transport used for this change is text-only and would
-corrupt binary files.
+triggered before capture, at 1280 px and 390 px. They are committed next to this note.
 
 Every number that appears in the rendered page text was listed and reconciled:
 `0–25, 26–50, 51–75, 76–100, 0–100, 0.2, 0.3, 0.5, 1–5, 01–05, 2, 4, 6, 7, 11, 13, 14, 19,
-24, 25, 34, 40–92, 50, 50–82, 57, 64, 75, 177, 201, 203, 205 (the stale-comment note),
+24, 25, 34, 40–92, 50, 50–82, 57, 64, 75, 177, 201, 203,
 978-1-78064-676-3 (ISBN)` — all accounted for.

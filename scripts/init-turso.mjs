@@ -88,7 +88,9 @@ async function main() {
     "outbreak_reports",
     "market_prices",
     "users",
-    "crop_health_cases"
+    "crop_health_cases",
+    "cabi_users",
+    "cabi_user_devices"
   ];
 
   const tablesResult = await db.execute(
