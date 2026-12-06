@@ -340,7 +340,7 @@ export default function ProfileTab({ C, onOpenCases }) {
               <input
                 value={linkForm.userId}
                 onChange={(e) => setLinkForm((v) => ({ ...v, userId: e.target.value.toUpperCase() }))}
-                placeholder="CABI-XXXXXXXXXX"
+                placeholder="CABI-XXXXXXXXXXXXXXXX"
                 style={fieldStyle}
                 autoCapitalize="characters"
               />
