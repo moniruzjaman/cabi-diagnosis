@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { কপি করুন, KeyRound, MapPin, Save, ShieldCheck, UserRound, UsersRound } from "lucide-react";
+import { Copy, KeyRound, MapPin, Save, ShieldCheck, UserRound, UsersRound } from "lucide-react";
 
 const PROFILE_KEY = "cabi-user-profile-v1";
 const DEVICE_KEY = "cabi-device-token-v1";
