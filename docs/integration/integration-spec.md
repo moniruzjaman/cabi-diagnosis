@@ -134,6 +134,8 @@ If a later workflow requires transmitting additional data, it needs a separate e
 See `model-coverage-v1.json` for the source-backed crop-to-model-to-class mapping.
 
 - Crop registry membership never implies ML eligibility.
+- PlantVillage pepper labels refer to bell pepper only; canonical ID is `capsicum_bell`.
+- Chilli (`chili`), ornamental pepper, black pepper and brinjal must not route to the PlantVillage bell-pepper classes.
 - The ViT entry remains unverified until its exact ordered output labels and artifact provenance are inspected.
 - Unsupported crops must continue through the non-ML/manual diagnostic workflow with an explicit unavailable state.
 
