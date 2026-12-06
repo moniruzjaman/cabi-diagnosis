@@ -35,6 +35,21 @@ async function profileRequest(path, options = {}) {
   return data;
 }
 
+function profileErrorMessage(error) {
+  const message = String(error?.message || "").toLowerCase();
+  if (message.includes("turso") || message.includes("database") || message.includes("storage")) {
+    return "তথ্যভান্ডারের সঙ্গে সংযোগ করা যাচ্ছে না। কিছুক্ষণ পর আবার চেষ্টা করুন।";
+  }
+  if (message.includes("recovery") || message.includes("cabi id") || message.includes("incorrect")) {
+    return "CABI পরিচিতি নম্বর বা পুনরুদ্ধার কোড সঠিক নয়। আবার যাচাই করুন।";
+  }
+  if (message.includes("rate") || message.includes("too many")) {
+    return "অল্প সময়ে অনেকবার চেষ্টা করা হয়েছে। কিছুক্ষণ অপেক্ষা করে আবার চেষ্টা করুন।";
+  }
+  if (message.includes("name")) return "নাম লিখুন।";
+  return "কাজটি সম্পন্ন করা যায়নি। আবার চেষ্টা করুন।";
+}
+
 const emptyProfile = {
   name: "",
   email: "",
@@ -138,7 +153,7 @@ export default function ProfileTab({ C, onOpenCases }) {
       setRecoveryCode(data.recoveryCode || "");
       setMessage("আপনার CABI প্রোফাইল তৈরি হয়েছে। এই পৃষ্ঠা ছাড়ার আগে পুনরুদ্ধার কোডটি সংরক্ষণ করুন।");
     } catch (error) {
-      setMessage(error.message);
+      setMessage(profileErrorMessage(error));
     } finally {
       setSaving(false);
     }
@@ -174,7 +189,7 @@ export default function ProfileTab({ C, onOpenCases }) {
       setLinkForm({ userId: "", recoveryCode: "" });
       setMessage("এই ডিভাইসটি আপনার CABI প্রোফাইলের সঙ্গে যুক্ত হয়েছে।");
     } catch (error) {
-      setMessage(error.message);
+      setMessage(profileErrorMessage(error));
     } finally {
       setSaving(false);
     }
@@ -201,7 +216,7 @@ export default function ProfileTab({ C, onOpenCases }) {
       saveLocalProfile(next);
       setMessage("প্রোফাইল হালনাগাদ হয়েছে এবং যুক্ত অন্যান্য ডিভাইসের সঙ্গে সমন্বয় করা হয়েছে।");
     } catch (error) {
-      setMessage(error.message);
+      setMessage(profileErrorMessage(error));
     } finally {
       setSaving(false);
     }
@@ -385,8 +400,7 @@ export default function ProfileTab({ C, onOpenCases }) {
           >
             <div style={{ fontSize: 12, fontWeight: 850 }}>এখনই পুনরুদ্ধার কোড সংরক্ষণ করুন</div>
             <p style={{ fontSize: 11, lineHeight: 1.55, margin: "5px 0 10px" }}>
-              This code is shown only once. It lets you connect another device and access your profile. Anyone with both
-              this code and your CABI পরিচিতি নম্বর (ID) can link a device.
+              এই কোডটি শুধু একবার দেখানো হবে। এটি দিয়ে অন্য ডিভাইস যুক্ত করে আপনার প্রোফাইল ব্যবহার করতে পারবেন। আপনার CABI পরিচিতি নম্বর ও এই কোড—দুটিই যার কাছে থাকবে, সে নতুন ডিভাইস যুক্ত করতে পারবে।
             </p>
             <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
               <code style={{ flex: 1, minWidth: 150, overflowWrap: "anywhere", fontSize: 12, fontWeight: 800 }}>
@@ -404,7 +418,7 @@ export default function ProfileTab({ C, onOpenCases }) {
                   fontWeight: 800,
                 }}
               >
-                <কপি করুন size={14} style={{ verticalAlign: "middle", marginRight: 5 }} />
+                <Copy size={14} style={{ verticalAlign: "middle", marginRight: 5 }} />
                 কপি করুন
               </button>
               <button
@@ -477,7 +491,7 @@ export default function ProfileTab({ C, onOpenCases }) {
               autoComplete="tel"
               value={profile.phone}
               onChange={(e) => update("phone", e.target.value)}
-              placeholder="+880…"
+              placeholder="01XXXXXXXXX"
               style={fieldStyle}
             />
           </label>
