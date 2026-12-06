@@ -1750,7 +1750,7 @@ ${offlineResult.ipmRecommendations.prevention.map((item, idx) => `${idx + 1}. ${
       case "monitor":
       case "evaluate":
         setCaseSeed(null);
-        setActiveTab("cases");
+        setActiveTab("case-management");
         break;
       case "learn":
         setActiveTab("learn");
@@ -1806,7 +1806,7 @@ ${offlineResult.ipmRecommendations.prevention.map((item, idx) => `${idx + 1}. ${
       thumbnail: thumb,
       photoConsent: false, // explicit per-case consent is collected in CaseManager
     });
-    setActiveTab("cases");
+    setActiveTab("case-management");
   };
 
   // ─── Simplified navigation: 4 primary destinations in the bottom bar ───────
@@ -2093,7 +2093,7 @@ ${offlineResult.ipmRecommendations.prevention.map((item, idx) => `${idx + 1}. ${
                   onOpenCase={(id) => {
                     setCaseSeed(null);
                     setCaseViewId(id);
-                    setActiveTab("cases");
+                    setActiveTab("case-management");
                   }}
                   onOpenLearn={() => setActiveTab("learn")}
                 />
