@@ -82,7 +82,7 @@ export default function ProfileTab({ C, onOpenCases }) {
           localStorage.removeItem(DEVICE_KEY);
           setLinked(false);
         } else {
-          setMessage("Could not reach profile storage. Diagnosis remains available.");
+          setMessage("প্রোফাইলের তথ্যভান্ডারের সঙ্গে সংযোগ করা যাচ্ছে না। রোগ শনাক্তকরণ ব্যবহার করতে পারবেন।");
         }
       })
       .finally(() => {
@@ -136,7 +136,7 @@ export default function ProfileTab({ C, onOpenCases }) {
       saveLocalProfile(next);
       setLinked(true);
       setRecoveryCode(data.recoveryCode || "");
-      setMessage("Your CABI profile is ready. Save the recovery code before leaving this screen.");
+      setMessage("আপনার CABI প্রোফাইল তৈরি হয়েছে। এই পৃষ্ঠা ছাড়ার আগে পুনরুদ্ধার কোডটি সংরক্ষণ করুন।");
     } catch (error) {
       setMessage(error.message);
     } finally {
@@ -172,7 +172,7 @@ export default function ProfileTab({ C, onOpenCases }) {
       setLinked(true);
       setShowLink(false);
       setLinkForm({ userId: "", recoveryCode: "" });
-      setMessage("This device is now connected to your CABI profile.");
+      setMessage("এই ডিভাইসটি আপনার CABI প্রোফাইলের সঙ্গে যুক্ত হয়েছে।");
     } catch (error) {
       setMessage(error.message);
     } finally {
@@ -199,7 +199,7 @@ export default function ProfileTab({ C, onOpenCases }) {
       };
       setProfile(next);
       saveLocalProfile(next);
-      setMessage("Profile updated and synchronized with your other linked devices.");
+      setMessage("প্রোফাইল হালনাগাদ হয়েছে এবং যুক্ত অন্যান্য ডিভাইসের সঙ্গে সমন্বয় করা হয়েছে।");
     } catch (error) {
       setMessage(error.message);
     } finally {
@@ -210,9 +210,9 @@ export default function ProfileTab({ C, onOpenCases }) {
   const copyRecoveryCode = async () => {
     try {
       await navigator.clipboard.writeText(recoveryCode);
-      setMessage("Recovery code copied. Keep it somewhere private.");
+      setMessage("পুনরুদ্ধার কোড কপি হয়েছে। এটি নিরাপদ স্থানে রাখুন।");
     } catch {
-      setMessage("Please copy the recovery code manually and keep it somewhere private.");
+      setMessage("পুনরুদ্ধার কোডটি নিজে কপি করে নিরাপদ স্থানে সংরক্ষণ করুন।");
     }
   };
 
@@ -246,14 +246,14 @@ export default function ProfileTab({ C, onOpenCases }) {
               PLANT DETECTIVE · PROFILE
             </div>
             <h1 style={{ fontSize: 22, lineHeight: 1.25, fontWeight: 850, marginTop: 4 }}>
-              {profile.name || "Your CABI profile"}
+              {profile.name || "আপনার CABI প্রোফাইল"}
             </h1>
             <div style={{ fontSize: 12, opacity: 0.85, marginTop: 3 }}>
               {loading
-                ? "Checking this device…"
+                ? "এই ডিভাইস যাচাই করা হচ্ছে…"
                 : linked
                   ? `CABI ID: ${profile.userId || "Connected"}`
-                  : "Optional profile · No login required"}
+                  : "ঐচ্ছিক প্রোফাইল · লগইন প্রয়োজন নেই"}
             </div>
           </div>
           {linked && <ShieldCheck size={22} aria-label="Device linked" />}
@@ -305,7 +305,7 @@ export default function ProfileTab({ C, onOpenCases }) {
                 opacity: saving || loading || !profile.name.trim() ? 0.55 : 1,
               }}
             >
-              {saving ? "Please wait…" : "Create my CABI profile"}
+              {saving ? "অনুগ্রহ করে অপেক্ষা করুন…" : "CABI প্রোফাইল তৈরি করুন"}
             </button>
             <button
               type="button"
@@ -350,7 +350,7 @@ export default function ProfileTab({ C, onOpenCases }) {
               <input
                 value={linkForm.recoveryCode}
                 onChange={(e) => setLinkForm((v) => ({ ...v, recoveryCode: e.target.value }))}
-                placeholder="Enter your recovery code"
+                placeholder="আপনার পুনরুদ্ধার কোড লিখুন"
                 style={fieldStyle}
                 autoCapitalize="characters"
               />
@@ -435,7 +435,7 @@ export default function ProfileTab({ C, onOpenCases }) {
               autoComplete="name"
               value={profile.name}
               onChange={(e) => update("name", e.target.value)}
-              placeholder="Enter your name"
+              placeholder="আপনার নাম লিখুন"
               style={fieldStyle}
             />
           </label>
@@ -453,11 +453,11 @@ export default function ProfileTab({ C, onOpenCases }) {
           <label>
             <span style={labelStyle}>Role / পরিচয়</span>
             <select value={profile.role} onChange={(e) => update("role", e.target.value)} style={fieldStyle}>
-              <option value="farmer">Farmer</option>
-              <option value="extension">Extension worker</option>
-              <option value="student">Student</option>
-              <option value="researcher">Researcher</option>
-              <option value="other">Other</option>
+              <option value="farmer">কৃষক</option>
+              <option value="extension">কৃষি সম্প্রসারণকর্মী</option>
+              <option value="student">শিক্ষার্থী</option>
+              <option value="researcher">গবেষক</option>
+              <option value="other">অন্যান্য</option>
             </select>
           </label>
           <label>
@@ -466,7 +466,7 @@ export default function ProfileTab({ C, onOpenCases }) {
               autoComplete="address-level1"
               value={profile.district}
               onChange={(e) => update("district", e.target.value)}
-              placeholder="e.g. Kurigram"
+              placeholder="যেমন: কুড়িগ্রাম"
               style={fieldStyle}
             />
           </label>
@@ -503,7 +503,7 @@ export default function ProfileTab({ C, onOpenCases }) {
               }}
             >
               <Save size={16} />
-              {saving ? "Saving…" : "Save & sync profile"}
+              {saving ? "সংরক্ষণ হচ্ছে…" : "সংরক্ষণ ও সমন্বয় করুন"}
             </button>
             <span style={{ fontSize: 11, color: C?.textMuted || "#64748b" }}>Changes sync to your linked devices.</span>
           </div>
