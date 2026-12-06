@@ -60,30 +60,33 @@ export default function ProfileTab({ C, onOpenCases }) {
 
   const update = (field, value) => setProfile((current) => ({ ...current, [field]: value }));
 
-  const restoreSession = useCallback(async () => {
-    try {
-      const response = await fetch("/api/auth/me", { credentials: "include" });
-      if (!response.ok) throw new Error("Session check failed");
-      const data = await response.json();
-
-      if (data.user) {
+  useEffect(() => {
+    let active = true;
+    fetch("/api/auth/me", { credentials: "include" })
+      .then((response) => {
+        if (!response.ok) throw new Error("Session check failed");
+        return response.json();
+      })
+      .then((data) => {
+        if (!active || !data.user) return;
         setAccount(data.user);
         setProfile((current) => ({
           ...current,
           email: data.user.email || current.email,
           name: current.name || data.user.name || "",
         }));
-      }
-    } catch {
-      // Profile editing remains available offline and without an account.
-    } finally {
-      setAuthLoading(false);
-    }
-  }, []);
+      })
+      .catch(() => {
+        // Profile editing remains available offline and without an account.
+      })
+      .finally(() => {
+        if (active) setAuthLoading(false);
+      });
 
-  useEffect(() => {
-    restoreSession();
-  }, [restoreSession]);
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
