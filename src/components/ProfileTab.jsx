@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { BadgeCheck, Mail, MapPin, ShieldCheck, UserRound, LogOut, Save, LoaderCircle } from "lucide-react";
+import { BadgeCheck, MapPin, ShieldCheck, UserRound, LogOut, Save } from "lucide-react";
 
 const PROFILE_KEY = "cabi-user-profile-v1";
 const GIS_URL = "https://accounts.google.com/gsi/client";
