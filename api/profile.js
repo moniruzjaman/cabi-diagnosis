@@ -72,7 +72,9 @@ export default async function handler(req, res) {
   }
   if (limiter(req, res)) return;
   if (!hasTurso()) {
-    return res.status(503).json({ error: "Profile sync is temporarily unavailable. You can still use diagnosis offline." });
+    return res
+      .status(503)
+      .json({ error: "Profile sync is temporarily unavailable. You can still use diagnosis offline." });
   }
 
   try {
@@ -87,7 +89,9 @@ export default async function handler(req, res) {
       if (action === "create") {
         const name = clean(body.name, 100);
         if (!name) return res.status(400).json({ error: "Name is required" });
-        const role = ["farmer", "extension", "student", "researcher", "other"].includes(body.role) ? body.role : "farmer";
+        const role = ["farmer", "extension", "student", "researcher", "other"].includes(body.role)
+          ? body.role
+          : "farmer";
         const district = clean(body.district, 100);
         const phone = clean(body.phone, 32);
         const email = clean(body.email, 160).toLowerCase();
@@ -120,14 +124,18 @@ export default async function handler(req, res) {
       if (action === "link") {
         const publicId = clean(body.userId, 32).toUpperCase();
         const recoveryCode = clean(body.recoveryCode, 100).replace(/\s+/g, "").toUpperCase();
-        if (!publicId || !recoveryCode) return res.status(400).json({ error: "CABI ID and recovery code are required" });
+        if (!publicId || !recoveryCode)
+          return res.status(400).json({ error: "CABI ID and recovery code are required" });
         const result = await db.execute({
           sql: "SELECT * FROM cabi_users WHERE public_id = ? LIMIT 1",
           args: [publicId],
         });
         const user = result.rows[0];
         const suppliedHash = hash(recoveryCode);
-        if (!user || !crypto.timingSafeEqual(Buffer.from(user.recovery_code_hash, "hex"), Buffer.from(suppliedHash, "hex"))) {
+        if (
+          !user ||
+          !crypto.timingSafeEqual(Buffer.from(user.recovery_code_hash, "hex"), Buffer.from(suppliedHash, "hex"))
+        ) {
           return res.status(401).json({ error: "CABI ID or recovery code is incorrect" });
         }
         const token = issueDeviceToken();
@@ -160,7 +168,16 @@ export default async function handler(req, res) {
       sql: `UPDATE cabi_users
             SET display_name = ?, role = ?, district = ?, phone = ?, email = ?, updated_at = ?, last_seen_at = ?
             WHERE id = ?`,
-      args: [name, role, clean(body.district, 100), clean(body.phone, 32), clean(body.email, 160).toLowerCase(), now, now, device.id],
+      args: [
+        name,
+        role,
+        clean(body.district, 100),
+        clean(body.phone, 32),
+        clean(body.email, 160).toLowerCase(),
+        now,
+        now,
+        device.id,
+      ],
     });
     const updated = await db.execute({
       sql: "SELECT * FROM cabi_users WHERE id = ?",
