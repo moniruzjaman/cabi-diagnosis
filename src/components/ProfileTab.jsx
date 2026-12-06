@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Copy, KeyRound, MapPin, Save, ShieldCheck, UserRound, UsersRound } from "lucide-react";
+import { কপি করুন, KeyRound, MapPin, Save, ShieldCheck, UserRound, UsersRound } from "lucide-react";
 
 const PROFILE_KEY = "cabi-user-profile-v1";
 const DEVICE_KEY = "cabi-device-token-v1";
@@ -243,7 +243,7 @@ export default function ProfileTab({ C, onOpenCases }) {
           </div>
           <div style={{ minWidth: 0, flex: 1 }}>
             <div style={{ fontSize: 11, letterSpacing: 1.1, opacity: 0.8, fontWeight: 800 }}>
-              PLANT DETECTIVE · PROFILE
+              উদ্ভিদ গোয়েন্দা · প্রোফাইল
             </div>
             <h1 style={{ fontSize: 22, lineHeight: 1.25, fontWeight: 850, marginTop: 4 }}>
               {profile.name || "আপনার CABI প্রোফাইল"}
@@ -252,11 +252,11 @@ export default function ProfileTab({ C, onOpenCases }) {
               {loading
                 ? "এই ডিভাইস যাচাই করা হচ্ছে…"
                 : linked
-                  ? `CABI ID: ${profile.userId || "Connected"}`
+                  ? `CABI পরিচিতি নম্বর (ID): ${profile.userId || "যুক্ত"}`
                   : "ঐচ্ছিক প্রোফাইল · লগইন প্রয়োজন নেই"}
             </div>
           </div>
-          {linked && <ShieldCheck size={22} aria-label="Device linked" />}
+          {linked && <ShieldCheck size={22} aria-label="ডিভাইস যুক্ত হয়েছে" />}
         </div>
       </section>
 
@@ -271,22 +271,22 @@ export default function ProfileTab({ C, onOpenCases }) {
       >
         <div style={{ display: "flex", alignItems: "center", gap: 9, marginBottom: 6 }}>
           <UsersRound size={19} color={C?.primary || "#047857"} />
-          <h2 style={{ fontSize: 16, fontWeight: 800 }}>Your CABI identity</h2>
+          <h2 style={{ fontSize: 16, fontWeight: 800 }}>আপনার CABI পরিচিতি</h2>
         </div>
         <p style={{ fontSize: 12, lineHeight: 1.65, color: C?.textMuted || "#64748b", marginBottom: 14 }}>
-          Diagnosis is open to everyone. Create an optional profile to keep your identity and profile details
-          synchronized across devices. No Google account, email permission, password, or recurring sign-in is needed.
+          রোগ শনাক্তকরণ সবার জন্য উন্মুক্ত। চাইলে একটি প্রোফাইল তৈরি করে একাধিক ডিভাইসে আপনার পরিচিতি ও প্রোফাইলের তথ্য
+          একই রাখতে পারবেন। Google অ্যাকাউন্ট, ইমেইল অনুমতি, পাসওয়ার্ড বা বারবার লগইনের প্রয়োজন নেই।
         </p>
         {linked ? (
           <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
             <div style={{ flex: 1, minWidth: 180, padding: 12, borderRadius: 12, background: C?.bgMuted || "#f1f5f9" }}>
               <div style={{ fontSize: 10, color: C?.textMuted || "#64748b", fontWeight: 700 }}>
-                YOUR PERMANENT CABI ID
+                আপনার স্থায়ী CABI পরিচিতি নম্বর
               </div>
               <div style={{ fontSize: 17, fontWeight: 850, letterSpacing: 0.5, marginTop: 3 }}>{profile.userId}</div>
             </div>
             <span style={{ fontSize: 11, color: C?.textMuted || "#64748b" }}>
-              This device stays linked until you clear its app data or remove its device key.
+              অ্যাপের তথ্য মুছে ফেলা বা ডিভাইসের সংযোগ বাতিল না করা পর্যন্ত এই ডিভাইসটি যুক্ত থাকবে।
             </span>
           </div>
         ) : (
@@ -320,7 +320,7 @@ export default function ProfileTab({ C, onOpenCases }) {
               }}
             >
               <KeyRound size={14} style={{ verticalAlign: "middle", marginRight: 6 }} />
-              Link another device
+              অন্য ডিভাইস যুক্ত করুন
             </button>
           </div>
         )}
@@ -336,7 +336,7 @@ export default function ProfileTab({ C, onOpenCases }) {
             }}
           >
             <label>
-              <span style={labelStyle}>CABI ID</span>
+              <span style={labelStyle}>CABI পরিচিতি নম্বর (ID)</span>
               <input
                 value={linkForm.userId}
                 onChange={(e) => setLinkForm((v) => ({ ...v, userId: e.target.value.toUpperCase() }))}
@@ -346,7 +346,7 @@ export default function ProfileTab({ C, onOpenCases }) {
               />
             </label>
             <label>
-              <span style={labelStyle}>Recovery code</span>
+              <span style={labelStyle}>পুনরুদ্ধার কোড</span>
               <input
                 value={linkForm.recoveryCode}
                 onChange={(e) => setLinkForm((v) => ({ ...v, recoveryCode: e.target.value }))}
@@ -368,7 +368,7 @@ export default function ProfileTab({ C, onOpenCases }) {
                 fontWeight: 800,
               }}
             >
-              Connect this device
+              এই ডিভাইসটি যুক্ত করুন
             </button>
           </div>
         )}
@@ -383,10 +383,10 @@ export default function ProfileTab({ C, onOpenCases }) {
               color: "#78350f",
             }}
           >
-            <div style={{ fontSize: 12, fontWeight: 850 }}>Save your recovery code now</div>
+            <div style={{ fontSize: 12, fontWeight: 850 }}>এখনই পুনরুদ্ধার কোড সংরক্ষণ করুন</div>
             <p style={{ fontSize: 11, lineHeight: 1.55, margin: "5px 0 10px" }}>
               This code is shown only once. It lets you connect another device and access your profile. Anyone with both
-              this code and your CABI ID can link a device.
+              this code and your CABI পরিচিতি নম্বর (ID) can link a device.
             </p>
             <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
               <code style={{ flex: 1, minWidth: 150, overflowWrap: "anywhere", fontSize: 12, fontWeight: 800 }}>
@@ -404,15 +404,15 @@ export default function ProfileTab({ C, onOpenCases }) {
                   fontWeight: 800,
                 }}
               >
-                <Copy size={14} style={{ verticalAlign: "middle", marginRight: 5 }} />
-                Copy
+                <কপি করুন size={14} style={{ verticalAlign: "middle", marginRight: 5 }} />
+                কপি করুন
               </button>
               <button
                 type="button"
                 onClick={() => setRecoveryCode("")}
                 style={{ border: 0, background: "transparent", color: "#92400e", fontWeight: 700 }}
               >
-                I've saved it
+                সংরক্ষণ করেছি
               </button>
             </div>
           </div>
@@ -427,10 +427,10 @@ export default function ProfileTab({ C, onOpenCases }) {
           padding: 18,
         }}
       >
-        <h2 style={{ fontSize: 16, fontWeight: 800, marginBottom: 15 }}>Personal & field details</h2>
+        <h2 style={{ fontSize: 16, fontWeight: 800, marginBottom: 15 }}>ব্যক্তিগত ও মাঠপর্যায়ের তথ্য</h2>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(220px,1fr))", gap: 13 }}>
           <label>
-            <span style={labelStyle}>Name / নাম *</span>
+            <span style={labelStyle}>নাম *</span>
             <input
               autoComplete="name"
               value={profile.name}
@@ -440,7 +440,7 @@ export default function ProfileTab({ C, onOpenCases }) {
             />
           </label>
           <label>
-            <span style={labelStyle}>Email (optional)</span>
+            <span style={labelStyle}>ইমেইল (ঐচ্ছিক)</span>
             <input
               type="email"
               autoComplete="email"
@@ -451,7 +451,7 @@ export default function ProfileTab({ C, onOpenCases }) {
             />
           </label>
           <label>
-            <span style={labelStyle}>Role / পরিচয়</span>
+            <span style={labelStyle}>আপনার পরিচয়</span>
             <select value={profile.role} onChange={(e) => update("role", e.target.value)} style={fieldStyle}>
               <option value="farmer">কৃষক</option>
               <option value="extension">কৃষি সম্প্রসারণকর্মী</option>
@@ -461,7 +461,7 @@ export default function ProfileTab({ C, onOpenCases }) {
             </select>
           </label>
           <label>
-            <span style={labelStyle}>District / জেলা</span>
+            <span style={labelStyle}>জেলা</span>
             <input
               autoComplete="address-level1"
               value={profile.district}
@@ -471,7 +471,7 @@ export default function ProfileTab({ C, onOpenCases }) {
             />
           </label>
           <label>
-            <span style={labelStyle}>Phone (optional)</span>
+            <span style={labelStyle}>মোবাইল নম্বর (ঐচ্ছিক)</span>
             <input
               type="tel"
               autoComplete="tel"
@@ -505,12 +505,12 @@ export default function ProfileTab({ C, onOpenCases }) {
               <Save size={16} />
               {saving ? "সংরক্ষণ হচ্ছে…" : "সংরক্ষণ ও সমন্বয় করুন"}
             </button>
-            <span style={{ fontSize: 11, color: C?.textMuted || "#64748b" }}>Changes sync to your linked devices.</span>
+            <span style={{ fontSize: 11, color: C?.textMuted || "#64748b" }}>পরিবর্তনগুলো আপনার যুক্ত ডিভাইসগুলোতেও হালনাগাদ হবে।</span>
           </div>
         )}
         {!linked && (
           <p style={{ fontSize: 11, color: C?.textMuted || "#64748b", marginTop: 12 }}>
-            You can use diagnosis without saving these details or creating a profile.
+            এই তথ্য সংরক্ষণ বা প্রোফাইল তৈরি না করেও রোগ শনাক্তকরণ ব্যবহার করতে পারবেন।
           </p>
         )}
       </section>
@@ -528,7 +528,7 @@ export default function ProfileTab({ C, onOpenCases }) {
       >
         <MapPin size={18} color={C?.primary || "#047857"} />
         <div style={{ flex: 1, fontSize: 12, lineHeight: 1.55, color: C?.textMuted || "#64748b" }}>
-          Precise GPS is not stored in your profile. Location is requested only when a feature needs it.
+          আপনার প্রোফাইলে সুনির্দিষ্ট GPS অবস্থান সংরক্ষণ করা হয় না। কোনো সুবিধার জন্য প্রয়োজন হলেই শুধু অবস্থানের অনুমতি চাওয়া হয়।
         </div>
         {onOpenCases && (
           <button
@@ -543,7 +543,7 @@ export default function ProfileTab({ C, onOpenCases }) {
               whiteSpace: "nowrap",
             }}
           >
-            My cases →
+            আমার কেসসমূহ →
           </button>
         )}
       </section>
