@@ -46,7 +46,7 @@ const emptyProfile = {
 export default function ProfileTab({ C, onOpenCases }) {
   const [profile, setProfile] = useState(() => ({ ...emptyProfile, ...readLocalProfile() }));
   const [linked, setLinked] = useState(false);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => Boolean(localStorage.getItem(DEVICE_KEY)));
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
   const [recoveryCode, setRecoveryCode] = useState("");
@@ -56,10 +56,7 @@ export default function ProfileTab({ C, onOpenCases }) {
   useEffect(() => {
     let active = true;
     const token = localStorage.getItem(DEVICE_KEY);
-    if (!token) {
-      setLoading(false);
-      return () => { active = false; };
-    }
+    if (!token) return () => { active = false; };
     profileRequest("/api/profile")
       .then((data) => {
         if (!active || !data.user) return;
