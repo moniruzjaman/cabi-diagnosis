@@ -8,8 +8,6 @@ on:
 jobs:
   check:
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
     steps:
       - uses: actions/checkout@v4
 
@@ -24,20 +22,6 @@ jobs:
 
       - name: Install
         run: npm ci --no-audit --no-fund
-
-      - name: Format identity files
-        if: github.event_name == 'pull_request'
-        run: |
-          git fetch origin "${{ github.head_ref }}"
-          git checkout -B "${{ github.head_ref }}" FETCH_HEAD
-          npx prettier --write src/components/ProfileTab.jsx api/profile.js
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add src/components/ProfileTab.jsx api/profile.js
-          if ! git diff --cached --quiet; then
-            git commit -m "style: format portable CABI identity files"
-            git push origin HEAD:"${{ github.head_ref }}"
-          fi
 
       - name: Lint
         run: npx eslint src/ api/ --ext .js,.jsx --no-warn-ignored --max-warnings 50
