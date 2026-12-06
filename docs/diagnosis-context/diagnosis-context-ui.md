@@ -2,6 +2,11 @@
 
 Merged to `main` — engine via the PR #92 lineage, UI wiring and captures via PR #94.
 
+> **ক্যাপচার রিফ্রেশ (২০২৬-১২-০৬, `main` = `f27208c` / PR #99):** PR #96 অ্যাপের চেল বদলেছে — নিচে ফ্লাশ বটম-নেভিগেশন,
+> স্লাইড-ইন ড্রয়ার, আর ডায়াগনোসিস-ট্যাবে উইজার্ড এখন ইনলাইন (আগে ছিল একটি বাটনে খোলা প্যানেল)। ফলে PR #94-এ কমিট করা
+> ৩৫টি ক্যাপচার আর অ্যাপের বর্তমান রেন্ডারিং-এর সঙ্গে আর মেলে না। এই ডকুমেন্টের **সব ক্যাপচার** `f27208c`-এর বিল্ড
+> থেকে নতুন করে নেওয়া, আর টেক্সট যেখানে আগের রেন্ডারের সঙ্গে মেলত না সেখানে আসল DOM-আউটপুট বসানো হয়েছে।
+
 এই ডকুমেন্টটি **ইঞ্জিন → UI** সংযোগটি বর্ণনা করে: ফসল-ডিবেস, লাইভ জিওলোকেশন ও আবহাওয়া-ঝুঁকি — এই তিনটি
 ইনপুট এখন আসলেই নির্ণয় প্রক্রিয়ার ভেতরে কাজ করে এবং কৃষক তা দেখতে পায়।
 
@@ -81,6 +86,7 @@ Merged to `main` — engine via the PR #92 lineage, UI wiring and captures via P
 - `src/intelligence/__tests__/diagnosisContextWiring.test.mjs`
 - `docs/diagnosis-context/diagnosis-context-ui.md` (এই ফাইল)
 - `docs/diagnosis-context/wizard-*.png` (স্ক্রিনশট ক্যাপচার — এই ডিরেক্টরিতেই কমিট করা, নিচে তালিকা দেখুন)
+- `docs/diagnosis-context/diagnosis-pipeline-{desktop,mobile}.png` (ব্যাখ্যামূলক পাতার রেন্ডার)
 
 পরিবর্তিত:
 
@@ -104,8 +110,8 @@ Merged to `main` — engine via the PR #92 lineage, UI wiring and captures via P
   PASS offline/test-ensemble.mjs              —     —  exit=0
   PASS auditDb.test.mjs                     26p    0f  exit=0
   PASS canonicalCrops.test.mjs            1078p    0f  exit=0
-  PASS caseSyncApi.test.mjs                29p    0f  exit=0
-  PASS causeTriageEngine.test.mjs           88p    0f  exit=0
+  PASS caseSyncApi.test.mjs                 29p    0f  exit=0
+  PASS causeTriageEngine.test.mjs           93p    0f  exit=0
   PASS designTokens.test.mjs                74p    0f  exit=0
   PASS diagnosisContext.test.mjs           104p    0f  exit=0
   PASS diagnosisContextWiring.test.mjs      66p    0f  exit=0
@@ -113,10 +119,11 @@ Merged to `main` — engine via the PR #92 lineage, UI wiring and captures via P
   PASS diagnosisMergerEvidence.test.mjs     40p    0f  exit=0
   PASS diseaseEngine.test.mjs               16p    0f  exit=0
   PASS districtCoords.test.mjs              24p    0f  exit=0
-  PASS fieldGeofence.test.mjs                —     —  exit=0
+  PASS fieldGeofence.test.mjs                 —     —  exit=0
   PASS gpsPrecision.test.mjs                23p    0f  exit=0
   PASS inboundContext.test.mjs             123p    0f  exit=0
   PASS integrationFlow.test.mjs             25p    0f  exit=0
+  PASS locationPosition.test.mjs            59p    0f  exit=0
   PASS moaDatabase.test.mjs                120p    0f  exit=0
   PASS moaStewardship.test.mjs              32p    0f  exit=0
   PASS officerProfile.test.mjs              17p    0f  exit=0
@@ -128,19 +135,21 @@ Merged to `main` — engine via the PR #92 lineage, UI wiring and captures via P
   PASS registryValidation.test.mjs          15p    0f  exit=0
   PASS riskEngine.test.mjs                  20p    0f  exit=0
   PASS riskRadar.test.mjs                   13p    0f  exit=0
+  PASS shellPositionRegression.test.mjs     39p    0f  exit=0
   PASS syncQueue.test.mjs                   55p    0f  exit=0
   PASS validationApi.test.mjs               25p    0f  exit=0
   PASS visionRouting.test.mjs              370p    0f  exit=0
   PASS wizardCaseRoundTrip.test.mjs         22p    0f  exit=0
-  PASS wizardNavigation.test.mjs            54p    0f  exit=0
+  PASS wizardNavigation.test.mjs            72p    0f  exit=0
 ─────────────────────────────────────────────────────────────
-  TOTAL: 2624 passed, 0 failed across 32 suites
+  TOTAL: 2745 passed, 0 failed across 34 suites
 
 ✓ All suites passed
 ```
 
 (আগে ছিল ৩১ স্যুট / ২৫৫৮ অ্যাসার্শন — সেগুলো একটিও বদলায়নি; নতুন `diagnosisContextWiring`
-স্যুটে ৬৬টি অ্যাসার্শন যোগ হয়েছে।)
+স্যুটে ৬৬টি অ্যাসার্শন যোগ হয়েছে। উপরের সংখ্যাগুলো `main` = `f27208c` (PR #99) অবস্থায়
+চালানো রানের।)
 
 ### `npx eslint src/ api/ --ext .js,.jsx --no-warn-ignored`
 
@@ -191,7 +200,7 @@ import pw from "/usr/local/lib/node_modules/playwright/index.js";
 const { chromium } = pw;
 const ctx = await browser.newContext({
   permissions: ["geolocation"],
-  geolocation: { latitude: 24.0, longitude: 90.0, accuracy: 30 },
+  geolocation: { latitude: 24.85, longitude: 89.37, accuracy: 8 },
   viewport: { width: 430, height: 932 },
 });
 ```
@@ -208,13 +217,13 @@ const ctx = await browser.newContext({
 ব্রাউজার থেকে প্রকৃত আউটপুট (উইজার্ডের DOM থেকে):
 
 ```text
-A STRIP BEFORE CROP: যার ভিত্তিতে নির্ণয়: 🌾 ফসল: নির্বাচিত হয়নি 📍 জেলা: মানিকগঞ্জ (GPS) 🌦️ ঝুঁকি: পাওয়া যায়নি
-A STRIP AFTER CROP:  যার ভিত্তিতে নির্ণয়: 🌾 ফসল: ধান 📍 জেলা: মানিকগঞ্জ (GPS) 🌦️ ঝুঁকি: মাঝারি ঝুঁকি 32/১০০
+A STRIP BEFORE CROP: যার ভিত্তিতে নির্ণয়: 🌾 ফসল: নির্বাচিত হয়নি 📍 জেলা: বগুড়া (GPS) 🌦️ ঝুঁকি: পাওয়া যায়নি
+A STRIP AFTER CROP:  যার ভিত্তিতে নির্ণয়: 🌾 ফসল: ধান 📍 জেলা: বগুড়া (GPS) 🌦️ ঝুঁকি: কম ঝুঁকি 17/১০০
 A TRIAGE PRESENT: 1
 A SPECIES CARD PRESENT: 3
 B STRIP (no geo):   যার ভিত্তিতে নির্ণয়: 🌾 ফসল: ধান 📍 জেলা: অনুপস্থিত 🌦️ ঝুঁকি: পাওয়া যায়নি
 B DIAGNOSIS COMPLETED: 1
-C STRIP (weather failed): যার ভিত্তিতে নির্ণয়: 🌾 ফসল: ধান 📍 জেলা: মানিকগঞ্জ (GPS) 🌦️ ঝুঁকি: পাওয়া যায়নি
+C STRIP (weather failed): যার ভিত্তিতে নির্ণয়: 🌾 ফসল: ধান 📍 জেলা: বগুড়া (GPS) 🌦️ ঝুঁকি: কম ঝুঁকি 17/১০০
 C DIAGNOSIS COMPLETED: 1
 ```
 
@@ -223,10 +232,10 @@ C DIAGNOSIS COMPLETED: 1
 ```text
 🧭 নির্ণয়ের প্রেক্ষাপট
 🌾 ফসল-ডিবেস — ধান · কেন্দ্রিক আইডি: rice · রেজিস্ট্রি গ্রুপ: ধান · ডেটাবেস: প্রজাতি 4টি · ফসল-ডিবেস 1টি
-📍 অবস্থান — জেলা: মানিকগঞ্জ · উৎস: জিপিএস (GPS) · নির্ভুলতা: মাঝারি নির্ভুলতা (≈8 মিটার)
-🌦️ আবহাওয়া ঝুঁকি — মাঝারি ঝুঁকি · 32/১০০
+📍 অবস্থান — জেলা: বগুড়া · উৎস: জিপিএস (GPS) · নির্ভুলতা: মাঝারি নির্ভুলতা (≈8 মিটার)
+🌦️ আবহাওয়া ঝুঁকি — কম ঝুঁকি · 17/১০০
    এটি আবহাওয়াভিত্তিক আনুমানিক স্কোর — রোগ হওয়ার সম্ভাবনার শতাংশ নয়।
-   তথ্যের অবস্থা: হালনাগাদ তথ্য · রাডারের শীর্ষ রোগ: বাদামি দাগ
+   তথ্যের অবস্থা: হালনাগাদ তথ্য · রাডারের শীর্ষ রোগ: ধানের ব্লাস্ট
 ```
 
 ---
@@ -237,18 +246,18 @@ C DIAGNOSIS COMPLETED: 1
 
 | ক্যাপচার | কী দেখায় |
 | --- | --- |
-| `wizard-01-context-strip-before-crop.png` | ধাপ ১: উপরে স্ট্রিপ — "ফসল: নির্বাচিত হয়নি · জেলা: মানিকগঞ্জ (GPS) · ঝুঁকি: পাওয়া যায়নি"। ফসল বাছার আগে ঝুঁকি নেই, কারণ ঝুঁকি ফসল-নির্ভর। |
-| `wizard-02-context-strip-crop-selected.png` | ধান বাছার পর স্ট্রিপ: "ফসল: ধান · জেলা: মানিকগঞ্জ (GPS) · ঝুঁকি: মাঝারি ঝুঁকি 32/১০০"। |
-| `wizard-03-crop-registry-picker.png` | "সব ফসল" পিকার: ১৯টি ক্যাটাগরি, অ্যাকর্ডিয়নে সাজানো পুরো রেজিস্ট্রি। |
+| `wizard-01-context-strip-before-crop.png` | ধাপ ১: উপরে স্ট্রিপ — "ফসল: নির্বাচিত হয়নি · জেলা: বগুড়া (GPS) · ঝুঁকি: পাওয়া যায়নি"। ফসল বাছার আগে ঝুঁকি নেই, কারণ ঝুঁকি ফসল-নির্ভর। |
+| `wizard-02-context-strip-crop-selected.png` | ধান বাছার পর স্ট্রিপ: "ফসল: ধান · জেলা: বগুড়া (GPS) · ঝুঁকি: কম ঝুঁকি 17/১০০"। |
+| `wizard-03-crop-registry-picker.png` | "সব ফসল" পিকার: "203টি ফসল · 19টি ক্যাটাগরি", অ্যাকর্ডিয়নে সাজানো পুরো রেজিস্ট্রি। |
 | `wizard-04-crop-registry-search.png` | "ধান" সার্চ → ৩টি ফসল মিলেছে: ধান (বোরো), ধান (আমন), ধান (আউশ) — প্রতিটির ইংরেজি ভ্যারাইটি লেখা আছে। |
-| `wizard-04b-crop-registry-selection.png` | রেজিস্ট্রি থেকে "ধান (বোরো)" বাছার পর: স্ট্রিপে "ফসল: ধান (বোরো)" এবং নিচে "✅ ফসল-ডিবেসে মিলেছে: ধান (বোরো) (rice) · মৌসুম boro · ধান" — মানে বাছাই করা রেজিস্ট্রি স্ট্রিং ডাটাবেসে গিয়ে কেন্দ্রিক আইডি ও মৌসুমে রিজলভ হয়েছে। |
+| `wizard-04b-crop-registry-selection.png` | রেজিস্ট্রি থেকে "ধান (বোরো)" বাছার পর স্ট্রিপ: "ফসল: ধান (বোরো) · জেলা: বগুড়া (GPS) · ঝুঁকি: কম ঝুঁকি 17/১০০" — মানে বাছাই করা রেজিস্ট্রি স্ট্রিং ডেটাবেসে গিয়ে রিজলভ হয়েছে; কেন্দ্রিক আইডি ও মৌসুম দেখা যায় `wizard-04c`-এর প্যানেলে। |
 | `wizard-04c-registry-selected-context-panel.png` | একই বাছাইয়ের ফলাফল-ধাপের প্যানেল: "ধান (বোরো) · কেন্দ্রিক আইডি: rice · মৌসুম: boro · রেজিস্ট্রি গ্রুপ: ধান"। |
-| `wizard-05-result-step.png` | ফলাফল ধাপ (পুরো স্ক্রিন): স্ট্রিপ + "নির্ণয়ের প্রেক্ষাপট" প্যানেল (ফসল / অবস্থান / ঝুঁকি)। |
+| `wizard-05-result-step.png` | ফলাফল ধাপ (পুরো স্ক্রিন): স্ট্রিপ + "নির্ণয়ের প্রেক্ষাপট" প্যানেল (ফসল / অবস্থান / ঝুঁকি)। একই স্ক্রিনে নিচে PR #96-এর ফ্লাশ বটম-নেভিগেশন (শনাক্ত · প্রোফাইল · শিখুন · আরও)। |
 | `wizard-05a-result-context-strip.png` | ফলাফল ধাপের কমপ্যাক্ট স্ট্রিপ (ক্লিপ করা)। |
 | `wizard-05b-result-context-panel.png` | তিন ইনপুটের প্যানেল — ফসল-ডিবেস এন্ট্রি, জেলা + নির্ভুলতা-স্তর, ঝুঁকি + "আনুমানিক স্কোর, সম্ভাবনা নয়" ক্যাভেট, তথ্যের অবস্থা, আর নিচে সীমাবদ্ধতা। |
 | `wizard-05c-result-cause-group-triage.png` | কারণগোষ্ঠী স্ক্রিনিং: ছত্রাকজনিত, পুষ্টি/মাটি ও ব্যাকটেরিয়াজনিত — প্রতিটির সঙ্গে ১টি মিলের সূত্র, মাঠে যাচাইয়ের নির্দেশনা ও ই-বুক লিংক। রোগের নাম নেই, আর স্কোর সম্ভাবনার শতাংশ নয়। |
-| `wizard-05d-result-species-card.png` | প্রজাতি কার্ড: "বাদামি দাগ / Brown Spot" + "উৎস: প্রজাতি + ফসল ডেটাবেস" (সোর্স ফ্ল্যাগ)। |
-| `wizard-06-result-gps-low-precision.png` | **ডিগ্রেডেশন:** ৩০ মিটারের রিডিং → "নির্ভুলতা: প্রত্যাখ্যাত (≈30 মিটার)" + "নির্ভুলতা কম হওয়ায় এই অবস্থানটি রোগ-অগ্রাধিকার হিসেবে ব্যবহার করা হয়নি"। |
+| `wizard-05d-result-species-card.png` | প্রজাতি কার্ড: "ধানের ব্লাস্ট / Rice Blast" (৮৫%) + "উৎস: প্রজাতি + ফসল ডেটাবেস" (সোর্স ফ্ল্যাগ)। |
+| `wizard-06-result-gps-low-precision.png` | **ডিগ্রেডেশন:** ৩০০ মিটারের রিডিং → "নির্ভুলতা: প্রত্যাখ্যাত (≈300 মিটার)" + "নির্ভুলতা কম হওয়ায় এই অবস্থানটি রোগ-অগ্রাধিকার হিসেবে ব্যবহার করা হয়নি"। |
 | `wizard-07-result-no-geolocation.png` | **ডিগ্রেডেশন:** জিপিএস অনুমতি নেই ও IP-ফলব্যাকও নেই → "❔ অবস্থান পাওয়া যায়নি", "ঝুঁকি স্কোর পাওয়া যায়নি" — অথচ নির্ণয় সম্পূর্ণ হয়েছে। |
 | `wizard-08-result-weather-failed.png` | **ডিগ্রেডেশন:** GPS আছে কিন্তু আবহাওয়া আসেনি → অবস্থান ব্লকে আসল জেলা আছে, ঝুঁকি ব্লকে "ঝুঁকি স্কোর পাওয়া যায়নি / আবহাওয়ার তথ্য আনা যায়নি (ইন্টারনেট সংযোগ দরকার)। কোনো স্কোর দেখানো হচ্ছে না।" — নির্ণয় সম্পূর্ণ হয়েছে। |
 
@@ -320,7 +329,8 @@ C DIAGNOSIS COMPLETED: 1
 ### `npm test`
 
 ```text
-  TOTAL: 2722 passed, 0 failed across 34 suites
+─────────────────────────────────────────────────────────────
+  TOTAL: 2745 passed, 0 failed across 34 suites
 
 ✓ All suites passed
 ```
@@ -344,21 +354,21 @@ All matched files use Prettier code style!
 ### `npm run build`
 
 ```text
-dist/assets/index-CGwaJcOC.js                  4,326.27 kB │ gzip: 579.95 kB
+dist/assets/index-ByGJeXgF.js                    4,248.74 kB │ gzip: 558.81 kB
 
 (!) Some chunks are larger than 1024 kB after minification. Consider:
 - Using dynamic import() to code-split the application
 - Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/
 - Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
-✓ built in 20.17s
+✓ built in 19.86s
 [strip-crossorigin] dist/index.html is clean (no crossorigin on script/stylesheet)
-[build-stamp] dist/index.html stamped: v5.0.0 @ 2b12672
+[build-stamp] dist/index.html stamped: v5.0.0 @ f27208c
 [build-stamp] dist/manifest.json stamped: v5.0.0
 ```
 
 (চাঁদের-বড় chunk-এর সতর্কবার্তা আগে থেকেই ছিল; এই কাজের সাথে সম্পর্কিত নয়।
 `src/buildMeta.js` ও `api/_lib/buildInfo.js` বিল্ড-পরে byte-for-byte ফিরিয়ে দেওয়া হয়েছে —
-md5 `e1f46dde1496c77f61bce1c69004acb6` ও `392998df975044e954adbdc23627ff83`, HEAD-এর সাথে হুবহু মিলেছে।)
+md5 `a674b39565914d797535628fe77dc5ee` ও `15b75caeadbe7384194358e25bea405c`, HEAD-এর সঙ্গে হুবহু মিলেছে।)
 
 ---
 
@@ -387,17 +397,19 @@ const ctx = await browser.newContext({
 - একটিমাত্র পেজ-এরর আসে অ্যাপের নিজস্ব `index.html:96` সার্ভিস-ওয়ার্কার রেজিস্ট্রেশন থেকে
   (`registration.update()`) — এটি টেস্ট-হার্নেসের `serviceWorkers: "block"`-এর ফল, অ্যাপের ত্রুটি নয়;
   `index.html` এই পরিবর্তনে স্পর্শিত হয়নি।
-- অন্য কোনো পেজ-এরর নেই (সব ৭টি পরিস্থিতিতে মোট ৩০টি অ্যাসার্শন, ০ টি ব্যর্থতা)।
+- অন্য কোনো পেজ-এরর নেই (সব ৮টি পরিস্থিতিতে মোট ২৭টি অ্যাসার্শন, ০ টি ব্যর্থতা)।
 
 প্রকৃত স্ট্রিপ-টেক্সট (DOM থেকে, whitespace স্বাভাবিক করে):
 
 ```text
-A STRIP: যার ভিত্তিতে নির্ণয়: 🌾 ফসল: ধান 📍 জেলা: বগুড়া (GPS) 🌦️ ঝুঁকি: কম ঝুঁকি 20/১০০
+A STRIP: যার ভিত্তিতে নির্ণয়: 🌾 ফসল: ধান 📍 জেলা: বগুড়া (GPS) 🌦️ ঝুঁকি: কম ঝুঁকি 17/১০০
 B STRIP: যার ভিত্তিতে নির্ণয়: 🌾 ফসল: ধান 📍 জেলা: অনুপস্থিত 🌦️ ঝুঁকি: পাওয়া যায়নি
-C STRIP: যার ভিত্তিতে নির্ণয়: 🌾 ফসল: ধান 📍 জেলা: বগুড়া (IP) 🌦️ ঝুঁকি: কম ঝুঁকি 20/১০০
-D STRIP: যার ভিত্তিতে নির্ণয়: 🌾 ফসল: ধান 📍 জেলা: বগুড়া (GPS) 🌦️ ঝুঁকি: কম ঝুঁকি 20/১০০
+C STRIP: যার ভিত্তিতে নির্ণয়: 🌾 ফসল: ধান 📍 জেলা: বগুড়া (IP) 🌦️ ঝুঁকি: কম ঝুঁকি 17/১০০
+D STRIP: যার ভিত্তিতে নির্ণয়: 🌾 ফসল: ধান 📍 জেলা: বগুড়া (GPS) 🌦️ ঝুঁকি: কম ঝুঁকি 17/১০০
 E STRIP: যার ভিত্তিতে নির্ণয়: 🌾 ফসল: ধান 📍 জেলা: বগুড়া (GPS) 🌦️ ঝুঁকি: পাওয়া যায়নি
 ```
+
+(ঝুঁকি-স্কোরটি **লাইভ আবহাওয়া** থেকে আসে, তাই সংখ্যাটি ক্যাপচারের সময়ের আবহাওয়ার সঙ্গে বদলায়; বাকি সব লেখা — জেলা, উৎস, নির্ভুলতা, অনুপস্থিত-অবস্থা — নির্ধারিত ও স্থির।)
 
 **B-পরিস্থিতির প্যানেল** (অবস্থান অনুপস্থিত, ঝুঁকি অনুপস্থিত, অথচ নির্ণয় সম্পূর্ণ):
 
@@ -422,14 +434,14 @@ E STRIP: যার ভিত্তিতে নির্ণয়: 🌾 ফস�
 
 | ক্যাপচার | কী দেখায় |
 | --- | --- |
-| `wizard-09-defect-fix-a-gps-valid-strip.png` | **(a)** বৈধ GPS (৮ মিটার) — স্ট্রিপ: "ফসল: ধান · জেলা: বগুড়া (GPS) · ঝুঁকি: কম ঝুঁকি 20/১০০"। |
+| `wizard-09-defect-fix-a-gps-valid-strip.png` | **(a)** বৈধ GPS (৮ মিটার) — স্ট্রিপ: "ফসল: ধান · জেলা: বগুড়া (GPS) · ঝুঁকি: কম ঝুঁকি 17/১০০"। |
 | `wizard-09-defect-fix-a-gps-valid-panel.png` | **(a)** প্যানেল: ফসল-ডেবেস + অবস্থান (জেলা, উৎস, নির্ভুলতা) + ঝুঁকি + সীমাবদ্ধতা। |
 | `wizard-09-defect-fix-a-gps-valid-result.png` | **(a)** পুরো ফলাফল-ধাপ — নির্ণয় সম্পূর্ণ, কোনো স্কোর ছাড়া নয়। |
 | `wizard-10-defect-fix-b-no-district-strip.png` | **(b)** জিপিএস নেই + IP-পেলোড `{}` → স্ট্রিপে **কোনো জেলার নাম নেই**: "জেলা: অনুপস্থিত"। |
 | `wizard-11-defect-fix-b-no-district-panel.png` | **(b)** প্যানেল: "❔ অবস্থান পাওয়া যায়নি" + "ঝুঁকি স্কোর পাওয়া যায়নি" — কোনো সংখ্যা নেই। |
-| `wizard-12-defect-fix-b-no-district-result.png` | **(b)** নির্ণয় তবু সম্পূর্ণ ("বাদামি দাগ · ৭৬%") — অবস্থান ছাড়াই। |
+| `wizard-12-defect-fix-b-no-district-result.png` | **(b)** নির্ণয় তবু সম্পূর্ণ ("ধানের ব্লাস্ট · ৭৬%") — অবস্থান ছাড়াই। |
 | `wizard-13-defect-fix-c-ip-district-strip.png` | **(c)** IP-পেলোডে স্থানাঙ্ক থাকলে জেলা দেখায়, সৎভাবে চিহ্নিত: "বগুড়া (IP)"। |
-| `wizard-14-defect-fix-c-ip-district-panel.png` | **(c)** প্যানেল: "জেলা: বগুড়া · উৎস: আইপি অনুমান"। |
+| `wizard-14-defect-fix-c-ip-district-panel.png` | **(c)** প্যানেল: "জেলা: বগুড়া · উৎস: আইপি অনুমান"। IP-পেলোডে নির্ভুলতা থাকে না, তাই নির্ভুলতা-স্তর "প্রত্যাখ্যাত" এবং ওই অবস্থানটি অগ্রাধিকার হিসেবে ব্যবহার হয়নি। |
 | `wizard-15-defect-fix-c-ip-district-result.png` | **(c)** পুরো ফলাফল-ধাপ। |
 | `wizard-16-defect-fix-d-rejected-reading-strip.png` | **(d)** ৩০০ মিটারের রিডিং — স্ট্রিপে জেলা এখনও আছে (তথ্য), ঝুঁকিও হিসাব হয়েছে। |
 | `wizard-17-defect-fix-d-rejected-reading-panel.png` | **(d)** প্যানেল: "নির্ভুলতা: প্রত্যাখ্যাত (≈300 মিটার)" + "⚠ নির্ভুলতা কম হওয়ায় এই অবস্থানটি রোগ-অগ্রাধিকার হিসেবে ব্যবহার করা হয়নি"। |
