@@ -5,6 +5,7 @@ import {
   Home,
   Microscope,
   ClipboardList,
+  UserRound,
   BookOpen,
   LayoutGrid,
   CalendarDays,
@@ -46,6 +47,7 @@ import {
   WeatherBar,
 } from "./components/ui/index.js";
 import CaseManager from "./components/cases/CaseManager.jsx";
+import ProfileTab from "./components/ProfileTab.jsx";
 import IdentificationWorkspace from "./components/IdentificationWorkspace.jsx";
 import PreventionPlan from "./components/cases/PreventionPlan.jsx";
 import RiskRadarWidget from "./components/cases/RiskRadarWidget.jsx";
@@ -578,6 +580,8 @@ export default function UdbhidGoenda() {
       "game",
       "diagnose",
       "cases",
+      "profile",
+      "case-management",
       "learn",
       "more",
       "calendar",
@@ -588,7 +592,7 @@ export default function UdbhidGoenda() {
       "history",
       "settings",
     ]);
-    return requested && known.has(requested) ? requested : "home";
+    return requested && known.has(requested) ? (requested === "cases" ? "profile" : requested) : "home";
   });
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [copilotOpen, setCopilotOpen] = useState(false);
@@ -715,9 +719,6 @@ export default function UdbhidGoenda() {
     }
   });
   const C = darkMode ? darkThemeFull : lightThemeFull;
-
-  // Phase 5 — structured intake wizard overlay (Diagnose tab)
-  const [showWizard, setShowWizard] = useState(false);
 
   // Onboarding
   const [showOnboarding, setShowOnboarding] = useState(() => {
@@ -1813,13 +1814,14 @@ ${offlineResult.ipmRecommendations.prevention.map((item, idx) => `${idx + 1}. ${
   // the bar clean and the content area as tall as possible.
   const navTabs = [
     { id: "diagnose", label: "শনাক্ত", Icon: Microscope },
-    { id: "cases", label: "কেস", Icon: ClipboardList },
+    { id: "profile", label: "প্রোফাইল", Icon: UserRound },
     { id: "learn", label: "শিখুন", Icon: BookOpen },
     { id: "more", label: "আরও", Icon: LayoutGrid },
   ];
   // Secondary tools grouped for scannability (plan §7.5 "better grouped
   // secondary tools"). Groups preserve first-appearance order.
   const secondaryTabs = [
+    { id: "case-management", label: "কেস ব্যবস্থাপনা", icon: "📋", Icon: ClipboardList, desc: "সংরক্ষিত কেস, পর্যবেক্ষণ ও মূল্যায়ন", group: "কেস ও ব্যক্তিগত তথ্য" },
     { id: "calendar", label: "মৌসুম ও আবহাওয়া", icon: "📅", Icon: CalendarDays, desc: "ফসলের সময়, দাম ও রোগের ঝুঁকি", group: "পরিকল্পনা ও ঝুঁকি" },
     { id: "risk", label: "ঝুঁকি রাডার", icon: "⚠️", Icon: Radar, desc: "আপনার এলাকার ঝুঁকি প্রোফাইল", group: "পরিকল্পনা ও ঝুঁকি" },
     { id: "prevent", label: "প্রতিরোধ পরিকল্পনা", icon: "🛡️", Icon: ShieldCheck, desc: "রোগ হওয়ার আগেই পরিকল্পনা করুন", group: "পরিকল্পনা ও ঝুঁকি" },
@@ -1838,7 +1840,7 @@ ${offlineResult.ipmRecommendations.prevention.map((item, idx) => `${idx + 1}. ${
     return acc;
   }, []);
   const navigateFromJourney = (journeyId) => {
-    const destination = { detect: "diagnose", treat: "prevent", monitor: "cases", learn: "learn" }[journeyId] || "home";
+    const destination = { detect: "diagnose", treat: "prevent", monitor: "case-management", learn: "learn" }[journeyId] || "home";
     setDrawerOpen(false);
     setActiveTab(destination);
   };
@@ -2097,8 +2099,13 @@ ${offlineResult.ipmRecommendations.prevention.map((item, idx) => `${idx + 1}. ${
                 />
               )}
 
-              {/* ── CASES tab — Crop Health Case Management (MONITOR + EVALUATE) ── */}
-              {activeTab === "cases" && (
+              {/* ── PROFILE tab — local profile + optional Google account consent ── */}
+              {activeTab === "profile" && (
+                <ProfileTab C={C} onOpenCases={() => setActiveTab("case-management")} />
+              )}
+
+              {/* ── CASE MANAGEMENT — MONITOR + EVALUATE ── */}
+              {activeTab === "case-management" && (
                 <div style={{ animation: "fadeIn .3s ease" }}>
                   <CaseManager
                     C={C}
@@ -2180,79 +2187,22 @@ ${offlineResult.ipmRecommendations.prevention.map((item, idx) => `${idx + 1}. ${
               {/* ── DIAGNOSE ─────────────────────────────────────────────── */}
               {activeTab === "diagnose" && (
                 <div>
-                  {/* Phase 5 — structured 5-step intake wizard entry */}
-                  <button
-                    onClick={() => setShowWizard(true)}
-                    style={{
-                      width: "100%",
-                      padding: "12px 16px",
-                      borderRadius: 12,
-                      border: `1px solid ${C.primary}`,
-                      background: C.bgCard,
-                      color: C.primary,
-                      fontSize: 13.5,
-                      fontWeight: 800,
-                      cursor: "pointer",
-                      marginBottom: 10,
-                    }}
-                  >
-                    🧩 ৬ ধাপে নির্ণয় করুন →
-                  </button>
-                  {showWizard && (
-                    <div
-                      style={{
-                        position: "fixed",
-                        inset: 0,
-                        background: "rgba(0,0,0,0.55)",
-                        zIndex: 9998,
-                        display: "flex",
-                        alignItems: "flex-start",
-                        justifyContent: "center",
-                        padding: 12,
-                        overflow: "auto",
+                  <section style={{ background: C.bgCard, border: `1px solid ${C.border}`, borderRadius: 18, padding: 14, marginBottom: 14 }}>
+                    <div style={{ fontSize: 17, fontWeight: 850, color: C.primaryDark, marginBottom: 4 }}>৬ ধাপে ফসলের সমস্যা নির্ণয়</div>
+                    <p style={{ fontSize: 12, color: C.textMuted, lineHeight: 1.6, marginBottom: 10 }}>ফসল → গাছের অংশ → লক্ষণ → মাঠ পর্যবেক্ষণ → ছবি → ফলাফল। প্রতিটি ধাপ একই মূল নির্ণয় প্রবাহের অংশ; আলাদা পপ-আপের প্রয়োজন নেই।</p>
+                    <StructuredIntakeWizard
+                      C={C}
+                      onCaseCreated={(caseId) => {
+                        setCaseViewId(caseId || null);
+                        refreshCaseData();
                       }}
-                      onClick={() => setShowWizard(false)}
-                    >
-                      <div
-                        style={{
-                          background: C.bg,
-                          borderRadius: 16,
-                          maxWidth: 560,
-                          width: "100%",
-                          marginTop: 20,
-                          position: "relative",
-                          border: `1px solid ${C.border}`,
-                        }}
-                        onClick={(e) => e.stopPropagation()}
-                      >
-                        <button
-                          onClick={() => setShowWizard(false)}
-                          style={{
-                            position: "absolute",
-                            top: 8,
-                            right: 8,
-                            background: C.bgMuted,
-                            border: "none",
-                            borderRadius: 8,
-                            padding: "4px 10px",
-                            fontSize: 14,
-                            cursor: "pointer",
-                            color: C.text,
-                            zIndex: 1,
-                          }}
-                        >
-                          ✕ বন্ধ
-                        </button>
-                        <StructuredIntakeWizard
-                          C={C}
-                          onCaseCreated={() => setShowWizard(false)}
-                          coords={coords}
-                          locationName={locationName}
-                          locationSource={locationSource}
-                        />
-                      </div>
-                    </div>
-                  )}
+                      coords={coords}
+                      locationName={locationName}
+                      locationSource={locationSource}
+                    />
+                  </section>
+                  <details style={{ background: C.bgCard, border: `1px solid ${C.border}`, borderRadius: 16, padding: 12, marginBottom: 14 }}>
+                    <summary style={{ cursor: "pointer", fontWeight: 800, fontSize: 13, color: C.primary }}>বিকল্প: AI ছবি-ভিত্তিক নির্ণয় ও পুরনো রিপোর্ট</summary>
                   <WeatherBar
                     weather={weather}
                     weatherLoading={weatherLoading}
@@ -4315,6 +4265,7 @@ ${offlineResult.ipmRecommendations.prevention.map((item, idx) => `${idx + 1}. ${
                       </div>
                     </div>
                   )}
+                  </details>
                 </div>
               )}
 
@@ -4526,7 +4477,7 @@ ${offlineResult.ipmRecommendations.prevention.map((item, idx) => `${idx + 1}. ${
               {navTabs.map((t) => {
                 let isActive = activeTab === t.id;
                 if (t.id === "learn") isActive = activeTab === "learn" || activeTab === "guide" || activeTab === "game";
-                if (t.id === "cases") isActive = activeTab === "cases";
+                if (t.id === "profile") isActive = activeTab === "profile";
                 if (t.id === "more") isActive = drawerOpen;
                 return (
                   <button
