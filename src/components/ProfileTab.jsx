@@ -400,7 +400,8 @@ export default function ProfileTab({ C, onOpenCases }) {
           >
             <div style={{ fontSize: 12, fontWeight: 850 }}>এখনই পুনরুদ্ধার কোড সংরক্ষণ করুন</div>
             <p style={{ fontSize: 11, lineHeight: 1.55, margin: "5px 0 10px" }}>
-              এই কোডটি শুধু একবার দেখানো হবে। এটি দিয়ে অন্য ডিভাইস যুক্ত করে আপনার প্রোফাইল ব্যবহার করতে পারবেন। আপনার CABI পরিচিতি নম্বর ও এই কোড—দুটিই যার কাছে থাকবে, সে নতুন ডিভাইস যুক্ত করতে পারবে।
+              এই কোডটি শুধু একবার দেখানো হবে। এটি দিয়ে অন্য ডিভাইস যুক্ত করে আপনার প্রোফাইল ব্যবহার করতে পারবেন। আপনার
+              CABI পরিচিতি নম্বর ও এই কোড—দুটিই যার কাছে থাকবে, সে নতুন ডিভাইস যুক্ত করতে পারবে।
             </p>
             <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
               <code style={{ flex: 1, minWidth: 150, overflowWrap: "anywhere", fontSize: 12, fontWeight: 800 }}>
@@ -519,7 +520,9 @@ export default function ProfileTab({ C, onOpenCases }) {
               <Save size={16} />
               {saving ? "সংরক্ষণ হচ্ছে…" : "সংরক্ষণ ও সমন্বয় করুন"}
             </button>
-            <span style={{ fontSize: 11, color: C?.textMuted || "#64748b" }}>পরিবর্তনগুলো আপনার যুক্ত ডিভাইসগুলোতেও হালনাগাদ হবে।</span>
+            <span style={{ fontSize: 11, color: C?.textMuted || "#64748b" }}>
+              পরিবর্তনগুলো আপনার যুক্ত ডিভাইসগুলোতেও হালনাগাদ হবে।
+            </span>
           </div>
         )}
         {!linked && (
@@ -542,7 +545,8 @@ export default function ProfileTab({ C, onOpenCases }) {
       >
         <MapPin size={18} color={C?.primary || "#047857"} />
         <div style={{ flex: 1, fontSize: 12, lineHeight: 1.55, color: C?.textMuted || "#64748b" }}>
-          আপনার প্রোফাইলে সুনির্দিষ্ট GPS অবস্থান সংরক্ষণ করা হয় না। কোনো সুবিধার জন্য প্রয়োজন হলেই শুধু অবস্থানের অনুমতি চাওয়া হয়।
+          আপনার প্রোফাইলে সুনির্দিষ্ট GPS অবস্থান সংরক্ষণ করা হয় না। কোনো সুবিধার জন্য প্রয়োজন হলেই শুধু অবস্থানের
+          অনুমতি চাওয়া হয়।
         </div>
         {onOpenCases && (
           <button
