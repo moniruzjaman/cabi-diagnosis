@@ -95,7 +95,7 @@ export default async function handler(req, res) {
         const district = clean(body.district, 100);
         const phone = clean(body.phone, 32);
         const email = clean(body.email, 160).toLowerCase();
-        const publicId = `CABI-${crypto.randomBytes(5).toString("hex").toUpperCase()}`;
+        const publicId = `CABI-${crypto.randomBytes(8).toString("hex").toUpperCase()}`;
         const recoveryCode = newRecoveryCode();
         const token = issueDeviceToken();
         const now = new Date().toISOString();
