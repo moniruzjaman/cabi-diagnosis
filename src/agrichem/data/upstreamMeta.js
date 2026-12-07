@@ -4,9 +4,9 @@
  */
 export const AGRICHEM_UPSTREAM = {
   url: 'https://github.com/moniruzjaman/AgriChem-Guide-Pest-Control-Database.git',
-  sha: '0f08b11b8f477deea55b6920c3945e4254509b3c',
-  commitDate: '2026-11-19T01:10:28+06:00',
-  syncedAt: '2026-11-18T22:08:31.658Z',
+  sha: '530f9398970415c7e6219b028169b9383a7a409f',
+  commitDate: '2026-11-26T02:50:30+06:00',
+  syncedAt: '2026-12-07T12:52:09.304Z',
 };
 
 export default AGRICHEM_UPSTREAM;

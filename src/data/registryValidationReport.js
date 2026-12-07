@@ -13,18 +13,18 @@
 /** @type {RegistryValidationReport} */
 export const REGISTRY_VALIDATION_REPORT = {
   schemaVersion: 1,
-  generatedAt: "2026-11-18T22:08:37.303Z",
+  generatedAt: "2026-12-07T12:52:20.737Z",
   counts: {
-    totalRecords: 9462,
+    totalRecords: 9642,
     duplicateRegNoGroups: 43,
     duplicateRegNoRows: 44,
     missingRegistrationNo: 1,
-    invalidRegistrationNo: 16,
-    missingActiveIngredient: 2207,
-    missingCrops: 4685,
-    missingTargetPests: 4013,
-    missingDosage: 4014,
-    missingMoa: 3026,
+    invalidRegistrationNo: 18,
+    missingActiveIngredient: 1687,
+    missingCrops: 4865,
+    missingTargetPests: 4193,
+    missingDosage: 4194,
+    missingMoa: 1753,
     importErrors: 0,
   },
   details: {
@@ -309,6 +309,14 @@ export const REGISTRY_VALIDATION_REPORT = {
       {
         regNo: "PHP-",
         trade: "Afizinon 10G",
+      },
+      {
+        regNo: "(not recorded)",
+        trade: "(trade name not recorded)",
+      },
+      {
+        regNo: "Asia Trade International",
+        trade: "Matrine (1%)",
       },
     ],
   },
