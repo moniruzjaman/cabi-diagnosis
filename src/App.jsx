@@ -13,7 +13,6 @@ import {
   ShieldCheck,
   Pill,
   Compass,
-  History,
   Settings,
   Info,
 } from "lucide-react";
@@ -1809,25 +1808,22 @@ ${offlineResult.ipmRecommendations.prevention.map((item, idx) => `${idx + 1}. ${
     setActiveTab("case-management");
   };
 
-  // ─── Simplified navigation: 4 primary destinations in the bottom bar ───────
-  // হোম (Home) and every secondary tool live in the slide-in drawer, keeping
-  // the bar clean and the content area as tall as possible.
+  // ─── Primary navigation: diagnosis, learning, reports, and more ─────────────
+  // Keep follow-up work visible; optional personal details stay in the More drawer.
   const navTabs = [
     { id: "diagnose", label: "শনাক্ত", Icon: Microscope },
-    { id: "profile", label: "প্রোফাইল", Icon: UserRound },
     { id: "learn", label: "শিখুন", Icon: BookOpen },
+    { id: "case-management", label: "আমার রিপোর্ট", Icon: ClipboardList },
     { id: "more", label: "আরও", Icon: LayoutGrid },
   ];
-  // Secondary tools grouped for scannability (plan §7.5 "better grouped
-  // secondary tools"). Groups preserve first-appearance order.
+  // Secondary tools grouped for scannability. Groups preserve first-appearance order.
   const secondaryTabs = [
-    { id: "case-management", label: "কেস ব্যবস্থাপনা", icon: "📋", Icon: ClipboardList, desc: "সংরক্ষিত কেস, পর্যবেক্ষণ ও মূল্যায়ন", group: "কেস ও ব্যক্তিগত তথ্য" },
+    { id: "profile", label: "প্রোফাইল ও পরিচিতি", icon: "👤", Icon: UserRound, desc: "ঐচ্ছিক পরিচিতি ও পছন্দ; অ্যাকাউন্ট বাধ্যতামূলক নয়", group: "ব্যক্তিগত তথ্য" },
     { id: "calendar", label: "মৌসুম ও আবহাওয়া", icon: "📅", Icon: CalendarDays, desc: "ফসলের সময়, দাম ও রোগের ঝুঁকি", group: "পরিকল্পনা ও ঝুঁকি" },
     { id: "risk", label: "ঝুঁকি রাডার", icon: "⚠️", Icon: Radar, desc: "আপনার এলাকার ঝুঁকি প্রোফাইল", group: "পরিকল্পনা ও ঝুঁকি" },
     { id: "prevent", label: "প্রতিরোধ পরিকল্পনা", icon: "🛡️", Icon: ShieldCheck, desc: "রোগ হওয়ার আগেই পরিকল্পনা করুন", group: "পরিকল্পনা ও ঝুঁকি" },
     { id: "pesticide", label: "নিরাপদ বালাইনাশক", icon: "💊", Icon: Pill, desc: "নিবন্ধিত পণ্য ও নিরাপত্তা", group: "শনাক্তকরণ ও নিরাপদ প্রয়োগ" },
     { id: "identification", label: "চিত্র ও মাঠ শনাক্তকরণ", icon: "🧭", Icon: Compass, desc: "ছবি দেখে শিখুন, OSM মানচিত্রে ক্ষেত চিহ্নিত করুন", group: "শনাক্তকরণ ও নিরাপদ প্রয়োগ" },
-    { id: "history", label: "পুরনো রিপোর্ট", icon: "🕘", Icon: History, desc: "আগের নির্ণয় ও শেখা", group: "ইতিহাস ও শেখা" },
     { id: "settings", label: "সেটিংস", icon: "⚙️", Icon: Settings, desc: "লেখার আকার, থিম ও অ্যাপ সেটিংস", group: "সেটিংস" },
   ];
   const toolGroups = secondaryTabs.reduce((acc, t) => {
@@ -2106,10 +2102,10 @@ ${offlineResult.ipmRecommendations.prevention.map((item, idx) => `${idx + 1}. ${
                 </Suspense>
               )}
 
-              {/* ── CASE MANAGEMENT — MONITOR + EVALUATE ── */}
+              {/* ── MY REPORTS — saved cases, monitoring, evaluation and learning ── */}
               {activeTab === "case-management" && (
                 <div style={{ animation: "fadeIn .3s ease" }}>
-                  <Suspense fallback={<div role="status" style={{ padding: 24, color: C.textMuted }}>কেস ব্যবস্থাপনা লোড হচ্ছে…</div>}>
+                  <Suspense fallback={<div role="status" style={{ padding: 24, color: C.textMuted }}>আমার রিপোর্ট লোড হচ্ছে…</div>}>
                     <CaseManager
                     C={C}
                     seedCase={caseSeed}
@@ -4483,7 +4479,7 @@ ${offlineResult.ipmRecommendations.prevention.map((item, idx) => `${idx + 1}. ${
               {navTabs.map((t) => {
                 let isActive = activeTab === t.id;
                 if (t.id === "learn") isActive = activeTab === "learn" || activeTab === "guide" || activeTab === "game";
-                if (t.id === "profile") isActive = activeTab === "profile";
+                if (t.id === "case-management") isActive = activeTab === "case-management";
                 if (t.id === "more") isActive = drawerOpen;
                 return (
                   <button
