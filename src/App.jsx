@@ -589,6 +589,7 @@ export default function UdbhidGoenda() {
       "pesticide",
       "identification",
       "history",
+      "library",
       "settings",
     ]);
     return requested && known.has(requested)
