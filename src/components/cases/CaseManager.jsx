@@ -147,7 +147,16 @@ function Pill({ children, bg, fg }) {
 
 // ─── Case list ───────────────────────────────────────────────────────────────
 
-function CaseList({ C, cases, diagnosisHistory = [], onOpen, onCreate, onCreateFromHistory, insightsCount, onRefresh }) {
+function CaseList({
+  C,
+  cases,
+  diagnosisHistory = [],
+  onOpen,
+  onCreate,
+  onCreateFromHistory,
+  insightsCount,
+  onRefresh,
+}) {
   const dueCount = getDueReminders().length;
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
@@ -428,7 +437,17 @@ function NewCaseForm({ C, onCreated, onCancel, seed }) {
     <form onSubmit={submit} style={{ display: "flex", flexDirection: "column", gap: 12 }}>
       <Card C={C} icon="🆕" title="নতুন সমস্যা নথিভুক্ত করুন">
         {seed?.fromDiagnosisHistory && (
-          <div style={{ marginBottom: 10, padding: 10, borderRadius: 10, background: C.bgInfo || C.bgMuted, color: C.text, fontSize: 11, lineHeight: 1.6 }}>
+          <div
+            style={{
+              marginBottom: 10,
+              padding: 10,
+              borderRadius: 10,
+              background: C.bgInfo || C.bgMuted,
+              color: C.text,
+              fontSize: 11,
+              lineHeight: 1.6,
+            }}
+          >
             <b>পূর্বের নির্ণয় থেকে রিপোর্ট তৈরি হচ্ছে।</b> মূল ইতিহাসের রেকর্ড অপরিবর্তিত থাকবে। সংরক্ষণের আগে তথ্য যাচাই ও প্রয়োজনমতো সম্পাদনা করুন।
           </div>
         )}
@@ -1532,7 +1551,8 @@ export default function CaseManager({ C, seedCase, openCaseId, diagnosisHistory 
   // The original diagnosis-history entry is read-only and is never modified.
   const startReportFromHistory = (entry) => {
     const crop = entry.crop?.split("/")[0]?.trim() || "";
-    const diagnosisText = entry.resultPreview || entry.diseaseNameBn || entry.diseaseName || "";
+    const diagnosisText =
+      entry.resultPreview || entry.diseaseNameBn || entry.diseaseName || "";
     const diseaseNameBn = entry.diseaseNameBn || "";
     const diseaseName = entry.diseaseName || "";
     setNewCaseSeed({
@@ -1544,13 +1564,18 @@ export default function CaseManager({ C, seedCase, openCaseId, diagnosisHistory 
         diagnosisText ? `পূর্বের নির্ণয়: ${diagnosisText}` : "",
       ].filter(Boolean).join("\n"),
       initialSymptoms: "",
-      diagnosisEvidence: diseaseName || diseaseNameBn ? {
-        diseaseName,
-        diseaseNameBn,
-        source: entry.fromServer ? "ai" : "manual",
-        provider: entry.fromServer ? "server diagnosis history" : "local diagnosis history",
-        keySymptoms: [],
-      } : null,
+      diagnosisEvidence:
+        diseaseName || diseaseNameBn
+          ? {
+              diseaseName,
+              diseaseNameBn,
+              source: entry.fromServer ? "ai" : "manual",
+              provider: entry.fromServer
+                ? "server diagnosis history"
+                : "local diagnosis history",
+              keySymptoms: [],
+            }
+          : null,
     });
     setView("new");
   };
