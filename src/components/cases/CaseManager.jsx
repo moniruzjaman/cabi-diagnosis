@@ -153,8 +153,8 @@ function CaseList({ C, cases, onOpen, onCreate, insightsCount, onRefresh }) {
     <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
       <Card C={C} icon="📋" title="আমার রিপোর্ট ও পর্যবেক্ষণ">
         <p style={{ fontSize: 11.5, color: C.textMuted, margin: "0 0 10px", lineHeight: 1.6 }}>
-          প্রতিটি ফসল সমস্যার শনাক্তকরণ, করণীয়, পরবর্তী পর্যবেক্ষণ ও ফলাফল এখানে একসঙ্গে রাখুন। নির্ণয় শেষে
-          শেষে <b>“রিপোর্টে সংরক্ষণ”</b> নির্বাচন করলে ফলো-আপ শুরু করতে পারবেন।
+          প্রতিটি ফসল সমস্যার শনাক্তকরণ, করণীয়, পরবর্তী পর্যবেক্ষণ ও ফলাফল এখানে একসঙ্গে রাখুন। নির্ণয় শেষে{" "}
+          <b>“রিপোর্টে সংরক্ষণ”</b> নির্বাচন করলে ফলো-আপ শুরু করতে পারবেন।
         </p>
         <button
           onClick={onCreate}
@@ -694,7 +694,7 @@ function CaseDetail({ C, caseId, onBack, onInsightAdded }) {
             >
               <b>উৎস:</b>{" "}
               {c.diagnosisEvidence.source === "ai"
-                ? `AI নির্ণয় (${c.diagnosisEvidence.provider || "অনলাইন"})`
+                ? `AI নির্ণয় (${c.diagnosisEvidence.provider || "অনলাইন")`
                 : c.diagnosisEvidence.source === "offline"
                   ? "অফলাইন ইঞ্জিন"
                   : "নিজে লিখেছেন"}{" "}
