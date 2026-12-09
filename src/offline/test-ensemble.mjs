@@ -127,6 +127,16 @@ assert(matches[0].disease.name === "Tomato Leaf Curl", "boosted disease sorts fi
 const probs = softmax([-1, 2, 0.5]);
 assert(Math.abs(probs.reduce((s, p) => s + p, 0) - 1) < 1e-5, "softmax sums to 1");
 assert(probs[1] > probs[2] && probs[2] > probs[0], "softmax ranking");
+// The classifiers rank with `probs.map((p, idx) => ({ idx, confidence: p }))`.
+// A Float32Array's .map() coerces each of those records to NaN, which emptied
+// the whole prediction list — the values above were always right, the TYPE
+// was the bug. Pin the type here as well as in the counted suite.
+assert(Array.isArray(probs), "softmax returns a plain array, not a Float32Array");
+const ranked = probs.map((p, idx) => ({ idx, confidence: p }));
+assert(
+  ranked.every((r) => typeof r.confidence === "number" && !Number.isNaN(r.confidence)),
+  "the ranked records keep a real confidence",
+);
 
 for (const preset of Object.values(PLANTVILLAGE_MODEL_PRESETS)) {
   const labelFile = path.join(REPO_ROOT, "public", preset.classNamesUrl.replace(/^\//, ""));

@@ -33,6 +33,7 @@ import { createCase } from "../../data/cropHealthCases.js";
 import { resolveCanonicalCrop } from "../../data/canonicalCrops.js";
 import { fetchWeather } from "../../intelligence/weatherProvider.js";
 import { buildDiagnosisContext } from "../../intelligence/diagnosisContext.js";
+import { planVisionEvidence } from "../../intelligence/visionEvidence.js";
 import { Button, Badge, EmptyState, ActionBlock } from "../ui/index.js";
 import {
   CROPS,
@@ -60,6 +61,47 @@ import DiagnosisContextStrip from "./DiagnosisContextStrip.jsx";
 import CropRegistryPicker from "./CropRegistryPicker.jsx";
 import { resolveCropSelection, CROP_REGISTRY_COUNT } from "./cropDatabase.js";
 import { toDiagnosisPosition } from "../../utils/locationPosition.js";
+
+/**
+ * Read an image file into a downscaled data URL.
+ *
+ * A modern phone photo is 4000x3000; keeping it full size means a ~10 MB
+ * base64 string in memory on a low-RAM device. The model works on a
+ * 224x224 tensor, so a 512 px copy loses nothing that matters.
+ *
+ * @param {File} file
+ * @param {number} [maxSize]
+ * @returns {Promise<string>}
+ */
+async function readImageFile(file, maxSize = 512) {
+  const raw = await new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ""));
+    reader.onerror = () => reject(new Error("read failed"));
+    reader.readAsDataURL(file);
+  });
+  try {
+    const img = await new Promise((resolve, reject) => {
+      const image = new Image();
+      image.onload = () => resolve(image);
+      image.onerror = () => reject(new Error("decode failed"));
+      image.src = raw;
+    });
+    const scale = Math.min(1, maxSize / Math.max(img.width || 1, img.height || 1));
+    if (scale >= 1) return raw;
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(img.width * scale));
+    canvas.height = Math.max(1, Math.round(img.height * scale));
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return raw;
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    return canvas.toDataURL("image/jpeg", 0.85);
+  } catch {
+    // The browser could not decode it here. Hand the original over and let
+    // the model report the real failure rather than pretending it works.
+    return raw;
+  }
+}
 
 /**
  * @param {Object} props
@@ -96,6 +138,14 @@ export default function StructuredIntakeWizard({ C, onCaseCreated, coords, locat
     onset: null,
   });
   const [photoName, setPhotoName] = useState("");
+  // ── Photo evidence ───────────────────────────────────────────────────
+  // The photo is read on the device, downscaled and classified by the
+  // VERIFIED on-device model. It never leaves the phone, and it is only
+  // offered for the crops that model is verified for.
+  const [photoDataUrl, setPhotoDataUrl] = useState(null);
+  const [visionState, setVisionState] = useState("idle"); // idle | reading | running | done | failed
+  const [visionNote, setVisionNote] = useState(null);
+  const [visionPrediction, setVisionPrediction] = useState(null);
   const [savedCaseId, setSavedCaseId] = useState(null);
   const [result, setResult] = useState(null);
   const [showError, setShowError] = useState(false);
@@ -196,6 +246,52 @@ export default function StructuredIntakeWizard({ C, onCaseCreated, coords, locat
     setLeafPatterns((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]));
   };
 
+  // Which image analysis (if any) the selected crop may use. The router
+  // fails closed: a crop with no validated model gets a truthful "not
+  // available" state instead of a guess.
+  const visionPlan = useMemo(() => planVisionEvidence(cropDisplay || cropId), [cropDisplay, cropId]);
+
+  const onPhotoSelected = async (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    setPhotoName(file.name || "");
+    setVisionPrediction(null);
+    setVisionNote(null);
+    setVisionState("reading");
+    try {
+      setPhotoDataUrl(await readImageFile(file));
+      setVisionState("idle");
+    } catch {
+      setPhotoDataUrl(null);
+      setVisionState("failed");
+      setVisionNote("ছবিটি পড়া যায়নি — অন্য একটি ছবি বেছে নিন।");
+    }
+  };
+
+  const analyzePhoto = async () => {
+    if (!photoDataUrl || visionState === "running") return;
+    setVisionState("running");
+    setVisionNote(null);
+    try {
+      // Loaded on demand — the ONNX runtime is a heavy chunk and only the
+      // image-based path needs it.
+      const { classifyLeafSmart } = await import("../../offline/leafEnsemble.js");
+      const res = await classifyLeafSmart(photoDataUrl, { cropHint: cropDisplay || cropId });
+      if (!res || !res.ok || !res.topK || res.topK.length === 0) {
+        setVisionState("failed");
+        setVisionPrediction(null);
+        setVisionNote((res && res.reasonBn) || "ছবির মডেল চালানো যায়নি — লক্ষণের ভিত্তিতে নির্ণয় দেখানো হয়েছে।");
+        return;
+      }
+      setVisionPrediction(res.topK[0]);
+      setVisionState("done");
+    } catch {
+      setVisionState("failed");
+      setVisionPrediction(null);
+      setVisionNote("ছবির মডেল চালানো যায়নি — লক্ষণের ভিত্তিতে নির্ণয় দেখানো হয়েছে।");
+    }
+  };
+
   const next = () => {
     const s = nextNav({ step, cropId, partIds, symptomIds, showError });
     if (s.pendingAnalysis) {
@@ -204,7 +300,17 @@ export default function StructuredIntakeWizard({ C, onCaseCreated, coords, locat
       setShowError(false);
       setAnalyzing(true);
       analyzeTimer.current = setTimeout(() => {
-        setResult(diagnose({ cropId, partIds, symptomIds, leafPatterns, observation, context }));
+        setResult(
+          diagnose({
+            cropId,
+            partIds,
+            symptomIds,
+            leafPatterns,
+            observation,
+            context,
+            vision: visionPrediction ? { prediction: visionPrediction } : null,
+          }),
+        );
         setAnalyzing(false);
         // Land on the result step via the shared pure helper so the
         // component can never drift from wizardLogic's step model.
@@ -292,6 +398,10 @@ export default function StructuredIntakeWizard({ C, onCaseCreated, coords, locat
     setLeafPatterns([]);
     setObservation({ distribution: null, environment: null, onset: null });
     setPhotoName("");
+    setPhotoDataUrl(null);
+    setVisionPrediction(null);
+    setVisionNote(null);
+    setVisionState("idle");
     setSavedCaseId(null);
     setResult(null);
     setShowError(false);
@@ -600,25 +710,108 @@ export default function StructuredIntakeWizard({ C, onCaseCreated, coords, locat
         {step === 5 && (
           <div>
             <StepHeader T={T} title="৫. ছবি (ঐচ্ছিক)" required={STEP_REQUIRED[4]} why={STEP_WHY[4]} />
-            <input
-              type="file"
-              accept="image/*"
-              capture="environment"
-              onChange={(e) => setPhotoName(e.target.files?.[0]?.name || "")}
-              style={{ fontSize: 13, width: "100%" }}
-            />
-            {photoName && (
+            {visionPlan.available ? (
+              <>
+                <input
+                  type="file"
+                  accept="image/*"
+                  capture="environment"
+                  onChange={onPhotoSelected}
+                  style={{ fontSize: 13, width: "100%" }}
+                />
+                {photoName && (
+                  <div
+                    style={{
+                      fontSize: 11,
+                      color: T.success,
+                      marginTop: 8,
+                      padding: "7px 9px",
+                      background: `${T.success}12`,
+                      borderRadius: 8,
+                    }}
+                  >
+                    ✓ ছবি পড়া হয়েছে: {photoName}
+                  </div>
+                )}
+                {photoDataUrl && (
+                  <img
+                    src={photoDataUrl}
+                    alt="নির্বাচিত ছবির প্রিভিউ"
+                    style={{
+                      display: "block",
+                      width: "100%",
+                      maxHeight: 170,
+                      objectFit: "cover",
+                      marginTop: 8,
+                      borderRadius: 10,
+                    }}
+                  />
+                )}
+                {photoDataUrl && !visionPrediction && (
+                  <div style={{ marginTop: 10 }}>
+                    <Button
+                      C={T}
+                      variant="secondary"
+                      icon="🖼️"
+                      onClick={analyzePhoto}
+                      disabled={visionState === "running"}
+                    >
+                      {visionState === "running" ? "মডেল চলছে…" : "ছবি বিশ্লেষণ করুন"}
+                    </Button>
+                  </div>
+                )}
+                {visionPrediction && (
+                  <div
+                    style={{
+                      fontSize: 11,
+                      color: T.textMuted,
+                      marginTop: 8,
+                      padding: "7px 9px",
+                      background: T.bgMuted,
+                      borderRadius: 8,
+                      lineHeight: 1.6,
+                    }}
+                  >
+                    🖼️ মডেলের ফল: {visionPrediction.diseaseBn || visionPrediction.diseaseEn || "অজানা"} (
+                    {Math.round((Number(visionPrediction.confidence) || 0) * 100)}%) — ইঙ্গিত মাত্র, প্রমাণ নয়।
+                    চূড়ান্ত নির্ণয়ে এটি আপনার বলা লক্ষণের সঙ্গে মিলিয়ে দেখা হবে।
+                  </div>
+                )}
+                {visionState === "running" && (
+                  <div style={{ fontSize: 11, color: T.textMuted, marginTop: 8, lineHeight: 1.6 }}>
+                    মডেলটি প্রথমবার নামানো হচ্ছে (প্রায় ৪.৪ MB) — এরপর প্রতিবার দ্রুত কাজ করবে। ছবিটি ফোনেই থাকে, কোথাও
+                    পাঠানো হয় না।
+                  </div>
+                )}
+                {visionNote && (
+                  <div
+                    style={{
+                      fontSize: 11,
+                      color: T.textMuted,
+                      marginTop: 8,
+                      padding: "7px 9px",
+                      background: T.bgMuted,
+                      borderRadius: 8,
+                      lineHeight: 1.6,
+                    }}
+                  >
+                    {visionNote}
+                  </div>
+                )}
+              </>
+            ) : (
               <div
                 style={{
-                  fontSize: 11,
-                  color: T.success,
-                  marginTop: 8,
-                  padding: "7px 9px",
-                  background: `${T.success}12`,
+                  fontSize: 11.5,
+                  color: T.textMuted,
+                  padding: "9px 11px",
+                  background: T.bgMuted,
                   borderRadius: 8,
+                  lineHeight: 1.6,
                 }}
               >
-                ✓ ছবি যোগ হয়েছে: {photoName}
+                🖼️ {visionPlan.reasonBn} তাই এই ফসলের জন্য ছবি বিশ্লেষণ করা হয় না — লক্ষণের ভিত্তিতে নির্ণয় দেখানো
+                হবে।
               </div>
             )}
             {previewRow && (
@@ -642,6 +835,7 @@ export default function StructuredIntakeWizard({ C, onCaseCreated, coords, locat
               }}
             >
               📴 এই নির্ণয় সম্পূর্ণ অফলাইনে হয় — আপনার তথ্য বা ছবি কোথাও পাঠানো হয় না।
+              {visionPlan.available ? " ছবির মডেলটি ডিভাইসেই চলে (প্রথমবার মডেলটি নামাতে হয়)।" : ""}
             </div>
           </div>
         )}
@@ -688,6 +882,24 @@ export default function StructuredIntakeWizard({ C, onCaseCreated, coords, locat
                   <div style={{ marginBottom: 10 }}>
                     <Badge C={T} tone="info" icon="🔍">
                       {result.merged.statusNoteBn}
+                    </Badge>
+                  </div>
+                )}
+
+                {/* What the photo contributed — or, just as important, why it
+                    contributed nothing. A photo must never look like evidence
+                    it was not. */}
+                {result.vision && (
+                  <div style={{ marginBottom: 10 }}>
+                    <Badge
+                      C={T}
+                      tone={result.vision.ok ? "info" : "warning"}
+                      icon="🖼️"
+                      style={{ whiteSpace: "normal", textAlign: "left", lineHeight: 1.6 }}
+                    >
+                      {result.vision.ok
+                        ? result.vision.reasonBn
+                        : "ছবি প্রমাণ হিসেবে ব্যবহার করা হয়নি — " + result.vision.reasonBn}
                     </Badge>
                   </div>
                 )}

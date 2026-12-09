@@ -21,7 +21,18 @@ export function softmax(logits) {
     sum += exps[i];
   }
   for (let i = 0; i < exps.length; i++) exps[i] /= sum;
-  return exps;
+  // A plain Array, NOT the Float32Array.
+  //
+  // THE BUG THIS FIXES: both classifiers rank the probabilities with
+  // `probs.map((p, idx) => ({ idx, confidence: p }))`. On a Float32Array,
+  // `.map()` coerces every returned record to a float — so each
+  // `{ idx, confidence }` object became NaN, and the whole prediction list
+  // came out as NaN. The image-based diagnosis silently produced garbage
+  // (a NaN "confidence" and an unclassifiable top-1).
+  //
+  // The values are unchanged: the arithmetic still runs in float32 and
+  // `Array.from` just hands the same numbers back in a normal array.
+  return Array.from(exps);
 }
 
 export function loadImage(src) {
