@@ -1539,7 +1539,7 @@ export default function CaseManager({ C, seedCase, openCaseId, diagnosisHistory 
       notes: [
         entry.date ? `পূর্বের নির্ণয়ের তারিখ: ${entry.date}` : "",
         diagnosisText ? `পূর্বের নির্ণয়: ${diagnosisText}` : "",
-      ].filter(Boolean).join("\\n"),
+      ].filter(Boolean).join("\n"),
       initialSymptoms: "",
       diagnosisEvidence: diseaseName || diseaseNameBn ? {
         diseaseName,
