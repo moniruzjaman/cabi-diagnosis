@@ -349,7 +349,20 @@ export default function IdentificationWorkspace({ C }) {
             style={{ background: "#fff", border: "1px solid #dce8e1", borderRadius: 14, padding: 13, marginBottom: 12 }}
           >
             <h3 style={{ margin: "0 0 5px", color: "#075c43", fontSize: 15 }}>
-              দেখুন → লক্ষণ মিলান → সম্ভাব্য কারণ শিখুন
+              ছবি যোগ করুন (ঐচ্ছিক)
+              </h3>
+              <p style={{ margin: 0, fontSize: 12, lineHeight: 1.7, color: "#53645b" }}>
+                আক্রান্ত পাতার ছবি তুলুন বা বেছে নিন। ছবি শুধু এই ডিভিসেই থাকে—কোথাও পাঠানো হয় না এবং এটি স্বয়ংক্রিয় রোগ শনাক্ত করে না।
+              </p>
+              <p style={{ margin: "8px 0 0", fontSize: 12, lineHeight: 1.7, color: "#53645b" }}>
+                আপনার ছবির সঙ্গে নির্বাচিত রেফারেন্সের দৃশ্যগত মিল আছে কি? হ্যাঁ / না / নিশ্চিত নই। এটি স্বয়ংক্রিয় এআই-ভিত্তিক মিলের স্কোর নয়।
+              </p>
+            </div>
+            <div
+              style={{ background: "#fff", border: "1px solid #dce8e1", borderRadius: 14, padding: 13, marginBottom: 12 }}
+            >
+              <h3 style={{ margin: "0 0 5px", color: "#075c43", fontSize: 15 }}>
+                দেখুন → লক্ষণ মিলান → সম্ভাব্য কারণ শিখুন
             </h3>
             <p style={{ margin: 0, fontSize: 12, lineHeight: 1.7, color: "#53645b" }}>
               CABI Plantwise-এর বিদ্যমান অফলাইন ছবির ভান্ডার ব্যবহার করুন। প্রথমে পাতার দাগ, হলদে হওয়া, মোজাইক, বিকৃতি,
