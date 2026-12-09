@@ -22,7 +22,7 @@ const SLIDES = [
     title: "স্বাগতম!",
     subtitle: "Welcome",
     description:
-      "উদ্ভিদ গোয়েন্দা অ্যাপে আপনাকে স্বাগতম। ছবি বা ৫-ধাপের উইজার্ডে রোগ নির্ণয়, IPM ভিত্তিক ব্যবস্থাপনা, ক্ষেতের GPS পাসপোর্ট ও অফলাইন সিঙ্ক, কৃষি কর্মকর্তার যাচাই — সব এক জায়গায়। AI কোপাইলট আপনার সক্রিয় কেস বুঝে পরামর্শ দেবে।",
+      "উদ্ভিদ গোয়েন্দা অ্যাপে স্বাগতম। ফসলের সমস্যা শনাক্ত করুন, করণীয় জানুন এবং পরবর্তী পর্যবেক্ষণের জন্য আপনার রিপোর্ট সংরক্ষণ করুন। শুরু করতে কোনো অ্যাকাউন্ট খোলার প্রয়োজন নেই।",
     bgGradient: "linear-gradient(135deg, #065f46 0%, #059669 50%, #34d399 100%)",
     floatingEmoji: "🍃",
   },
@@ -40,7 +40,7 @@ const SLIDES = [
     title: "শিখুন ও খেলুন",
     subtitle: "Learn & Play",
     description:
-      "মজার গেমের মাধ্যমে উদ্ভিদ রোগ, পোকামাকড় ও IPM পদ্ধতি শিখুন। লক্ষণ চিনুন, কারণ খুঁজুন, রোগ ত্রিভুজ বুঝুন এবং মাঠ পরিদর্শন করুন।",
+      "মজার অনুশীলনে রোগ, পোকামাকড় ও IPM শিখুন। আপনার রিপোর্টে ফিরে এসে করণীয় অনুসরণ করুন, ফলাফল পর্যবেক্ষণ করুন এবং অভিজ্ঞতা থেকে শিখুন।",
     bgGradient: "linear-gradient(135deg, #7c3aed 0%, #a855f7 50%, #c4b5fd 100%)",
     floatingEmoji: "🎯",
   },
@@ -48,7 +48,7 @@ const SLIDES = [
     icon: "🚀",
     title: "শুরু করুন!",
     subtitle: "Let's Get Started",
-    description: "এখনই শুরু করুন আপনার ফসলের রোগ নির্ণয়। ছবি তুলুন, পরামর্শ নিন, এবং সুস্থ ফসল উৎপাদন করুন!",
+    description: "ছবি তুলে শনাক্তকরণ শুরু করুন। রিপোর্ট ও পর্যবেক্ষণ এই ডিভাইসেই ব্যবহার করতে পারবেন। প্রোফাইল ঐচ্ছিক—অ্যাকাউন্ট বা সাইন-ইন বাধ্যতামূলক নয়।",
     bgGradient: "linear-gradient(135deg, #b45309 0%, #f59e0b 50%, #fde68a 100%)",
     floatingEmoji: "🌾",
   },
@@ -61,8 +61,10 @@ export default function OnboardingFlow({ C: _C, onComplete }) {
   /* eslint-disable react-hooks/set-state-in-effect */
   useEffect(() => {
     // Check if onboarding was already completed
-    const completed = localStorage.getItem(ONBOARDING_KEY);
-    if (completed === "true") {
+    const completed =
+      localStorage.getItem(ONBOARDING_KEY) === "true" ||
+      localStorage.getItem("ud-onboarded") === "true";
+    if (completed) {
       if (onComplete) onComplete();
       return;
     }
@@ -77,13 +79,19 @@ export default function OnboardingFlow({ C: _C, onComplete }) {
   }
 
   function handleSkip() {
-    localStorage.setItem(ONBOARDING_KEY, "true");
+    try {
+      localStorage.setItem(ONBOARDING_KEY, "true");
+      localStorage.setItem("ud-onboarded", "true");
+    } catch {}
     setVisible(false);
     if (onComplete) onComplete();
   }
 
   function handleGetStarted() {
-    localStorage.setItem(ONBOARDING_KEY, "true");
+    try {
+      localStorage.setItem(ONBOARDING_KEY, "true");
+      localStorage.setItem("ud-onboarded", "true");
+    } catch {}
     setVisible(false);
     if (onComplete) onComplete();
   }
@@ -398,7 +406,14 @@ export default function OnboardingFlow({ C: _C, onComplete }) {
 // eslint-disable-next-line react-refresh/only-export-components -- utility function, not a component
 export function isOnboardingCompleted() {
   if (typeof window === "undefined") return false;
-  return localStorage.getItem(ONBOARDING_KEY) === "true";
+  try {
+    return (
+      localStorage.getItem(ONBOARDING_KEY) === "true" ||
+      localStorage.getItem("ud-onboarded") === "true"
+    );
+  } catch {
+    return false;
+  }
 }
 
 /**
@@ -407,5 +422,8 @@ export function isOnboardingCompleted() {
 // eslint-disable-next-line react-refresh/only-export-components -- utility function, not a component
 export function resetOnboarding() {
   if (typeof window === "undefined") return;
-  localStorage.removeItem(ONBOARDING_KEY);
+  try {
+    localStorage.removeItem(ONBOARDING_KEY);
+    localStorage.removeItem("ud-onboarded");
+  } catch {}
 }
