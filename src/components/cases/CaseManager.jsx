@@ -694,7 +694,7 @@ function CaseDetail({ C, caseId, onBack, onInsightAdded }) {
             >
               <b>উৎস:</b>{" "}
               {c.diagnosisEvidence.source === "ai"
-                ? `AI নির্ণয় (${c.diagnosisEvidence.provider || "অনলাইন")`
+                ? `AI নির্ণয় (${c.diagnosisEvidence.provider || "অনলাইন"})`
                 : c.diagnosisEvidence.source === "offline"
                   ? "অফলাইন ইঞ্জিন"
                   : "নিজে লিখেছেন"}{" "}
