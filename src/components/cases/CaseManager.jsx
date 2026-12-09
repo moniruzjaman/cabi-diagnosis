@@ -229,7 +229,10 @@ function CaseList({ C, cases, diagnosisHistory = [], onOpen, onCreate, onCreateF
                     onClick={() => onCreateFromHistory?.(entry)}
                     style={{
                       marginTop: 8,
+                      width: "100%",
+                      minHeight: 40,
                       padding: "7px 10px",
+                      textAlign: "left",
                       borderRadius: 8,
                       border: `1px solid ${C.border}`,
                       background: C.bgCard,
@@ -1635,7 +1638,7 @@ export default function CaseManager({ C, seedCase, openCaseId, diagnosisHistory 
       cases={cases}
       diagnosisHistory={diagnosisHistory}
       onCreateFromHistory={startReportFromHistory}
-            insightsCount={insights.length}
+      insightsCount={insights.length}
       onRefresh={refresh}
       onCreate={() => setView("new")}
       onOpen={(id) => {
