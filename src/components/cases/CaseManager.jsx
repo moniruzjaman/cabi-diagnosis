@@ -318,7 +318,7 @@ function CaseList({ C, cases, onOpen, onCreate, insightsCount, onRefresh }) {
 
       {insightsCount > 0 && (
         <div style={{ fontSize: 10.5, color: C.textLight, textAlign: "center", padding: "2px 0 6px" }}>
-          🎓 শেখা কেস-শিক্ষা: {insightsCount}টি — “শিখুন” স্তম্ভে দেখুন
+          🎓 মাঠ-অভিজ্ঞতার শিক্ষা: {insightsCount}টি — “শিখুন” স্তম্ভে দেখুন
         </div>
       )}
 
@@ -368,7 +368,7 @@ function NewCaseForm({ C, onCreated, onCancel, seed }) {
 
   return (
     <form onSubmit={submit} style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-      <Card C={C} icon="🆕" title="নতুন ক্ষেতের কেস">
+      <Card C={C} icon="🆕" title="নতুন সমস্যা নথিভুক্ত করুন">
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
           <div>
             <label style={labelStyle(C)}>ফসল *</label>
@@ -463,7 +463,7 @@ function NewCaseForm({ C, onCreated, onCancel, seed }) {
               cursor: "pointer",
             }}
           >
-            কেস তৈরি করুন
+            সমস্যা নথিভুক্ত করুন
           </button>
           <button
             type="button"
@@ -528,7 +528,7 @@ function CaseDetail({ C, caseId, onBack, onInsightAdded }) {
 
   if (!c) {
     return (
-      <Card C={C} icon="❓" title="কেস পাওয়া যায়নি">
+      <Card C={C} icon="❓" title="রিপোর্ট পাওয়া যায়নি">
         <button onClick={onBack} style={{ ...inputStyle(C), width: "auto", cursor: "pointer" }}>
           ← ফিরে যান
         </button>
@@ -649,7 +649,7 @@ function CaseDetail({ C, caseId, onBack, onInsightAdded }) {
 
       <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
         {/* Header */}
-        <Card C={C} icon="📋" title={`${c.crop || "ফসল"} কেস`} accent={C.borderFocus}>
+        <Card C={C} icon="📋" title={`${c.crop || "ফসল"} সমস্যা`} accent={C.borderFocus}>
           <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap", marginBottom: 8 }}>
             <Pill bg={st.bg} fg={st.fg}>
               {st.icon} {STATUS_LABELS_BN[c.status]}
@@ -868,7 +868,7 @@ function CaseDetail({ C, caseId, onBack, onInsightAdded }) {
         </Card>
 
         {/* Timeline */}
-        <Card C={C} icon="🕘" title="কেস টাইমলাইন">
+        <Card C={C} icon="🕘" title="সমস্যার ইতিহাস">
           {timeline.map((item, i) => (
             <div key={item.id} style={{ display: "flex", gap: 10, marginBottom: i === timeline.length - 1 ? 0 : 10 }}>
               <div
@@ -1332,7 +1332,7 @@ function CaseDetail({ C, caseId, onBack, onInsightAdded }) {
               cursor: "pointer",
             }}
           >
-            ← সব কেস
+            ← সব রিপোর্ট
           </button>
           {confirmDelete ? (
             <div style={{ display: "flex", gap: 6 }}>
@@ -1405,7 +1405,7 @@ function buildTimeline(c) {
     id: "created",
     date: c.createdAt,
     icon: "🆕",
-    title: "কেস খোলা হয়েছে",
+    title: "সমস্যা নথিভুক্ত হয়েছে",
     body: `${c.crop}${c.variety ? ` (${c.variety})` : ""} — ${c.district || "অজানা জেলা"}`,
     tint: "#f0fdf4",
   });
