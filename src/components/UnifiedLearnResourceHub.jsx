@@ -588,10 +588,12 @@ function FieldCaseInsights({ C }) {
           <div style={{ fontSize: 30, marginBottom: 6 }} aria-hidden="true">
             🌱
           </div>
-          <div style={{ fontSize: 13, fontWeight: 700, color: C.text, marginBottom: 4 }}>এখনো কোনো মাঠ-অভিজ্ঞতার শিক্ষা নেই</div>
+          <div style={{ fontSize: 13, fontWeight: 700, color: C.text, marginBottom: 4 }}>
+            এখনো কোনো মাঠ-অভিজ্ঞতার শিক্ষা নেই
+          </div>
           <div style={{ fontSize: 11.5, color: C.textMuted, lineHeight: 1.7 }}>
-            ১. <b>নির্ণয়</b> করুন → ২. রিপোর্টে <b>সংরক্ষণ</b> → ৩. চিকিৎসা ও ফলো-আপ রেকর্ড করুন → ৪.{" "}
-            <b>মূল্যায়ন</b> সম্পন্ন করুন → ৫. শিক্ষা সংরক্ষণ করুন। তখন সেই শিক্ষা এখানে দেখা যাবে।
+            ১. <b>নির্ণয়</b> করুন → ২. রিপোর্টে <b>সংরক্ষণ</b> → ৩. চিকিৎসা ও ফলো-আপ রেকর্ড করুন → ৪. <b>মূল্যায়ন</b>{" "}
+            সম্পন্ন করুন → ৫. শিক্ষা সংরক্ষণ করুন। তখন সেই শিক্ষা এখানে দেখা যাবে।
           </div>
         </div>
       )}
