@@ -1525,6 +1525,33 @@ export default function CaseManager({ C, seedCase, openCaseId, diagnosisHistory 
   const [, setTick] = useState(0);
   const refresh = () => setTick((t) => t + 1);
 
+  // Convert a historical diagnosis into a new, editable follow-up report.
+  // The original diagnosis-history entry is read-only and is never modified.
+  const startReportFromHistory = (entry) => {
+    const crop = entry.crop?.split("/")[0]?.trim() || "";
+    const diagnosisText = entry.resultPreview || entry.diseaseNameBn || entry.diseaseName || "";
+    const diseaseNameBn = entry.diseaseNameBn || "";
+    const diseaseName = entry.diseaseName || "";
+    setNewCaseSeed({
+      fromDiagnosisHistory: true,
+      crop,
+      district: entry.district?.split("/")[0]?.trim() || "",
+      notes: [
+        entry.date ? `পূর্বের নির্ণয়ের তারিখ: ${entry.date}` : "",
+        diagnosisText ? `পূর্বের নির্ণয়: ${diagnosisText}` : "",
+      ].filter(Boolean).join("\\n"),
+      initialSymptoms: "",
+      diagnosisEvidence: diseaseName || diseaseNameBn ? {
+        diseaseName,
+        diseaseNameBn,
+        source: entry.fromServer ? "ai" : "manual",
+        provider: entry.fromServer ? "server diagnosis history" : "local diagnosis history",
+        keySymptoms: [],
+      } : null,
+    });
+    setView("new");
+  };
+
   // Auto-seed: arriving from a diagnosis result with "Save to Case".
   // Mirrors the set-state-in-effect pattern used in App.jsx for
   // externally-driven navigation state.
@@ -1577,30 +1604,7 @@ export default function CaseManager({ C, seedCase, openCaseId, diagnosisHistory 
             C={C}
             cases={cases}
             diagnosisHistory={diagnosisHistory}
-            onCreateFromHistory={(entry) => {
-              const crop = entry.crop?.split("/")[0]?.trim() || "";
-              const diagnosisText = entry.resultPreview || entry.diseaseNameBn || entry.diseaseName || "";
-              const diseaseNameBn = entry.diseaseNameBn || "";
-              const diseaseName = entry.diseaseName || "";
-              setNewCaseSeed({
-                fromDiagnosisHistory: true,
-                crop,
-                district: entry.district?.split("/")[0]?.trim() || "",
-                notes: [
-                  entry.date ? `পূর্বের নির্ণয়ের তারিখ: ${entry.date}` : "",
-                  diagnosisText ? `পূর্বের নির্ণয়: ${diagnosisText}` : "",
-                ].filter(Boolean).join("\n"),
-                initialSymptoms: "",
-                diagnosisEvidence: diagnosisText ? {
-                  diseaseName,
-                  diseaseNameBn,
-                  source: entry.fromServer ? "ai" : "manual",
-                  provider: entry.fromServer ? "server diagnosis history" : "local diagnosis history",
-                  keySymptoms: [],
-                } : null,
-              });
-              setView("new");
-            }}
+            onCreateFromHistory={startReportFromHistory}
             insightsCount={insights.length}
             onRefresh={refresh}
             onCreate={() => setView("new")}
@@ -1630,30 +1634,7 @@ export default function CaseManager({ C, seedCase, openCaseId, diagnosisHistory 
       C={C}
       cases={cases}
       diagnosisHistory={diagnosisHistory}
-      onCreateFromHistory={(entry) => {
-              const crop = entry.crop?.split("/")[0]?.trim() || "";
-              const diagnosisText = entry.resultPreview || entry.diseaseNameBn || entry.diseaseName || "";
-              const diseaseNameBn = entry.diseaseNameBn || "";
-              const diseaseName = entry.diseaseName || "";
-              setNewCaseSeed({
-                fromDiagnosisHistory: true,
-                crop,
-                district: entry.district?.split("/")[0]?.trim() || "",
-                notes: [
-                  entry.date ? `পূর্বের নির্ণয়ের তারিখ: ${entry.date}` : "",
-                  diagnosisText ? `পূর্বের নির্ণয়: ${diagnosisText}` : "",
-                ].filter(Boolean).join("\n"),
-                initialSymptoms: "",
-                diagnosisEvidence: diagnosisText ? {
-                  diseaseName,
-                  diseaseNameBn,
-                  source: entry.fromServer ? "ai" : "manual",
-                  provider: entry.fromServer ? "server diagnosis history" : "local diagnosis history",
-                  keySymptoms: [],
-                } : null,
-              });
-              setView("new");
-            }}
+      onCreateFromHistory={startReportFromHistory}
             insightsCount={insights.length}
       onRefresh={refresh}
       onCreate={() => setView("new")}
