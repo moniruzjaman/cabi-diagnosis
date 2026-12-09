@@ -13,7 +13,6 @@ import {
   ShieldCheck,
   Pill,
   Compass,
-  History,
   Settings,
   Info,
 } from "lucide-react";
