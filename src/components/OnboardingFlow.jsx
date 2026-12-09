@@ -60,10 +60,13 @@ export default function OnboardingFlow({ C: _C, onComplete }) {
 
   /* eslint-disable react-hooks/set-state-in-effect */
   useEffect(() => {
-    // Check if onboarding was already completed
-    const completed =
-      localStorage.getItem(ONBOARDING_KEY) === "true" ||
-      localStorage.getItem("ud-onboarded") === "true";
+    // Check both keys so existing users do not see onboarding again.
+    let completed = false;
+    try {
+      completed =
+        localStorage.getItem(ONBOARDING_KEY) === "true" ||
+        localStorage.getItem("ud-onboarded") === "true";
+    } catch {}
     if (completed) {
       if (onComplete) onComplete();
       return;
