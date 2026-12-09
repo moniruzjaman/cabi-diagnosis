@@ -2114,6 +2114,7 @@ ${offlineResult.ipmRecommendations.prevention.map((item, idx) => `${idx + 1}. ${
                     C={C}
                     seedCase={caseSeed}
                     openCaseId={caseViewId}
+                    diagnosisHistory={history}
                     onCaseCreated={() => {
                       setCaseSeed(null);
                       refreshCaseData();
