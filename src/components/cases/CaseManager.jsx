@@ -147,7 +147,7 @@ function Pill({ children, bg, fg }) {
 
 // ─── Case list ───────────────────────────────────────────────────────────────
 
-function CaseList({ C, cases, onOpen, onCreate, insightsCount, onRefresh }) {
+function CaseList({ C, cases, diagnosisHistory = [], onOpen, onCreate, insightsCount, onRefresh }) {
   const dueCount = getDueReminders().length;
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
@@ -193,6 +193,30 @@ function CaseList({ C, cases, onOpen, onCreate, insightsCount, onRefresh }) {
         )}
       </Card>
 
+      {diagnosisHistory.length > 0 && (
+        <Card C={C} icon="🗂️" title="সাম্প্রতিক শনাক্তকরণ ইতিহাস">
+          <p style={{ fontSize: 11, color: C.textMuted, lineHeight: 1.6, margin: "0 0 8px" }}>
+            আগের নির্ণয়গুলো এখানে দেখা যাবে। এগুলো ইতিহাসের রেকর্ড; নতুন পর্যবেক্ষণ ও ফলাফল ট্র্যাক করতে আলাদা রিপোর্ট শুরু করুন।
+          </p>
+          <div style={{ display: "flex", flexDirection: "column", gap: 7 }}>
+            {[...diagnosisHistory].reverse().slice(0, 8).map((entry, index) => (
+              <div
+                key={entry.id || entry.createdAt || `${entry.date || "record"}-${index}`}
+                style={{ padding: "8px 10px", borderRadius: 10, background: C.bgMuted, border: `1px solid ${C.border}` }}
+              >
+                <div style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
+                  <b style={{ fontSize: 12, color: C.text }}>{entry.crop?.split("/")[0]?.trim() || "ফসল উল্লেখ নেই"}</b>
+                  <span style={{ fontSize: 10, color: C.textLight }}>{entry.date || ""}</span>
+                </div>
+                <div style={{ fontSize: 11, color: C.textMuted, marginTop: 3 }}>
+                  {entry.resultPreview || entry.diseaseNameBn || entry.diseaseName || "নির্ণয়ের বিবরণ সংরক্ষিত নেই"}
+                  {entry.district ? ` · ${entry.district.split("/")[0].trim()}` : ""}
+                </div>
+              </div>
+            ))}
+          </div>
+        </Card>
+      )}
       {cases.length === 0 && (
         <EmptyState
           C={C}
@@ -1458,7 +1482,7 @@ function buildTimeline(c) {
 
 // ─── Root export ─────────────────────────────────────────────────────────────
 
-export default function CaseManager({ C, seedCase, openCaseId, onCaseCreated, onInsightAdded }) {
+export default function CaseManager({ C, seedCase, openCaseId, diagnosisHistory = [], onCaseCreated, onInsightAdded }) {
   const [view, setView] = useState("list"); // list | new | detail
   const [openId, setOpenId] = useState(null);
   const [, setTick] = useState(0);
@@ -1510,6 +1534,7 @@ export default function CaseManager({ C, seedCase, openCaseId, onCaseCreated, on
           <CaseList
             C={C}
             cases={cases}
+            diagnosisHistory={diagnosisHistory}
             insightsCount={insights.length}
             onRefresh={refresh}
             onCreate={() => setView("new")}
@@ -1538,6 +1563,7 @@ export default function CaseManager({ C, seedCase, openCaseId, onCaseCreated, on
     <CaseList
       C={C}
       cases={cases}
+      diagnosisHistory={diagnosisHistory}
       insightsCount={insights.length}
       onRefresh={refresh}
       onCreate={() => setView("new")}
