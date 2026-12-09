@@ -591,7 +591,11 @@ export default function UdbhidGoenda() {
       "history",
       "settings",
     ]);
-    return requested && known.has(requested) ? (requested === "cases" ? "profile" : requested) : "home";
+    return requested && known.has(requested)
+      ? requested === "cases" || requested === "history" || requested === "library"
+        ? "case-management"
+        : requested
+      : "home";
   });
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [copilotOpen, setCopilotOpen] = useState(false);
@@ -3975,7 +3979,7 @@ ${offlineResult.ipmRecommendations.prevention.map((item, idx) => `${idx + 1}. ${
                             cursor: "pointer",
                           }}
                         >
-                          📋 কেসে সংরক্ষণ করুন
+                          📋 রিপোর্টে সংরক্ষণ করুন
                           <span style={{ display: "block", fontSize: 9, fontWeight: 600, opacity: 0.85, marginTop: 1 }}>
                             MONITOR · ফলো-আপ রাখুন
                           </span>
@@ -4282,7 +4286,7 @@ ${offlineResult.ipmRecommendations.prevention.map((item, idx) => `${idx + 1}. ${
                   {protectionCase && (
                     <div style={{ padding: "12px 16px", borderBottom: `1px solid ${C.border}` }}>
                       <div style={{ fontSize: 13, fontWeight: 800, color: C.primaryDark, marginBottom: 6 }}>
-                        🛡️ সক্রিয় কেসের সুরক্ষা সিদ্ধান্ত (৫-গেট ইঞ্জিন)
+                        🛡️ সক্রিয় সমস্যার সুরক্ষা সিদ্ধান্ত (৫-গেট ইঞ্জিন)
                       </div>
                       <div style={{ fontSize: 11, color: C.textMuted, marginBottom: 8 }}>
                         {protectionCase.crop || "ফসল"} · {protectionCase.district || "অবস্থান"} ·{" "}
@@ -4384,7 +4388,7 @@ ${offlineResult.ipmRecommendations.prevention.map((item, idx) => `${idx + 1}. ${
                       ডেটা ও গোপনীয়তা · Data & Privacy
                     </div>
                     <div style={{ fontSize: 12, color: C.textMuted, lineHeight: 1.6, marginBottom: 12 }}>
-                      • সব ফসলের ছবি ও কেস ডেটা শুধু আপনার এই ডিভাইসে থাকে<br />
+                      • সব ফসলের ছবি ও রিপোর্ট ডেটা শুধু আপনার এই ডিভাইসে থাকে<br />
                       • সিঙ্ক করার সময়ই ডেটা সার্ভারে যায় (সাপোর্ট ইনেেবল থাকলে)<br />
                       • কোনো ব্যক্তিগত তথ্য তৃতীয় পক্ষের সাথে শেয়ার করা হয় না
                     </div>
