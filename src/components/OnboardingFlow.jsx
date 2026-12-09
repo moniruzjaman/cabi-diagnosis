@@ -48,7 +48,8 @@ const SLIDES = [
     icon: "🚀",
     title: "শুরু করুন!",
     subtitle: "Let's Get Started",
-    description: "ছবি তুলে শনাক্তকরণ শুরু করুন। রিপোর্ট ও পর্যবেক্ষণ এই ডিভাইসেই ব্যবহার করতে পারবেন। প্রোফাইল ঐচ্ছিক—অ্যাকাউন্ট বা সাইন-ইন বাধ্যতামূলক নয়।",
+    description:
+      "ছবি তুলে শনাক্তকরণ শুরু করুন। রিপোর্ট ও পর্যবেক্ষণ এই ডিভাইসেই ব্যবহার করতে পারবেন। প্রোফাইল ঐচ্ছিক—অ্যাকাউন্ট বা সাইন-ইন বাধ্যতামূলক নয়।",
     bgGradient: "linear-gradient(135deg, #b45309 0%, #f59e0b 50%, #fde68a 100%)",
     floatingEmoji: "🌾",
   },
@@ -63,9 +64,7 @@ export default function OnboardingFlow({ C: _C, onComplete }) {
     // Check both keys so existing users do not see onboarding again.
     let completed = false;
     try {
-      completed =
-        localStorage.getItem(ONBOARDING_KEY) === "true" ||
-        localStorage.getItem("ud-onboarded") === "true";
+      completed = localStorage.getItem(ONBOARDING_KEY) === "true" || localStorage.getItem("ud-onboarded") === "true";
     } catch {}
     if (completed) {
       if (onComplete) onComplete();
@@ -410,10 +409,7 @@ export default function OnboardingFlow({ C: _C, onComplete }) {
 export function isOnboardingCompleted() {
   if (typeof window === "undefined") return false;
   try {
-    return (
-      localStorage.getItem(ONBOARDING_KEY) === "true" ||
-      localStorage.getItem("ud-onboarded") === "true"
-    );
+    return localStorage.getItem(ONBOARDING_KEY) === "true" || localStorage.getItem("ud-onboarded") === "true";
   } catch {
     return false;
   }
