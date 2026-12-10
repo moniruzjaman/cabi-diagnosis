@@ -96,6 +96,13 @@ export default function StructuredIntakeWizard({ C, onCaseCreated, coords, locat
     onset: null,
   });
   const [photoName, setPhotoName] = useState("");
+  // Photo input: camera AND gallery. A single shared input with `capture`
+  // forces the camera on Android and blocks picking an existing photo from
+  // the gallery — farmers most often already have one — so each source gets
+  // its own input: the gallery one WITHOUT `capture`.
+  const cameraInputRef = useRef(null);
+  const galleryInputRef = useRef(null);
+  const handlePhotoPicked = (e) => setPhotoName(e.target.files?.[0]?.name || "");
   const [savedCaseId, setSavedCaseId] = useState(null);
   const [result, setResult] = useState(null);
   const [showError, setShowError] = useState(false);
@@ -601,12 +608,61 @@ export default function StructuredIntakeWizard({ C, onCaseCreated, coords, locat
           <div>
             <StepHeader T={T} title="৫. ছবি (ঐচ্ছিক)" required={STEP_REQUIRED[4]} why={STEP_WHY[4]} />
             <input
+              ref={cameraInputRef}
               type="file"
               accept="image/*"
               capture="environment"
-              onChange={(e) => setPhotoName(e.target.files?.[0]?.name || "")}
-              style={{ fontSize: 13, width: "100%" }}
+              onChange={handlePhotoPicked}
+              style={{ display: "none" }}
             />
+            <input
+              ref={galleryInputRef}
+              type="file"
+              accept="image/*"
+              onChange={handlePhotoPicked}
+              style={{ display: "none" }}
+            />
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+              <button
+                type="button"
+                onClick={() => cameraInputRef.current?.click()}
+                style={{
+                  flex: 1,
+                  minWidth: 150,
+                  padding: "10px 8px",
+                  borderRadius: 12,
+                  border: "none",
+                  background: `linear-gradient(135deg,${T.primaryXDark},${T.primary})`,
+                  color: "#fff",
+                  cursor: "pointer",
+                  fontWeight: 700,
+                  fontSize: 13,
+                }}
+              >
+                📸 ক্যামেরা দিয়ে তুলুন
+              </button>
+              <button
+                type="button"
+                onClick={() => galleryInputRef.current?.click()}
+                style={{
+                  flex: 1,
+                  minWidth: 150,
+                  padding: "10px 8px",
+                  borderRadius: 12,
+                  border: `1.5px solid ${T.border}`,
+                  background: T.bgMuted,
+                  color: T.primary,
+                  cursor: "pointer",
+                  fontWeight: 700,
+                  fontSize: 13,
+                }}
+              >
+                🖼️ গ্যালারি থেকে দিন
+              </button>
+            </div>
+            <div style={{ fontSize: 10.5, color: T.textMuted, marginTop: 6 }}>
+              আগে তোলা ছবি গ্যালারি থেকেও দেওয়া যাবে — দুটোই নির্ণয়ে কাজে লাগে।
+            </div>
             {photoName && (
               <div
                 style={{
