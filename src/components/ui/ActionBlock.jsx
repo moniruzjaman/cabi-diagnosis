@@ -29,14 +29,17 @@ export default function ActionBlock({
   actionLabelBn,
   onAction,
 }) {
-  const tonePalette = {
+  const TONE_PALETTES = {
     success: { bg: C.bgSuccess, border: C.borderSuccess, fg: C.textSuccess },
     warning: { bg: C.bgWarning, border: C.borderWarning, fg: C.textWarning },
     danger: { bg: C.bgDanger, border: C.borderDanger, fg: C.textDanger },
     info: { bg: C.bgInfo, border: C.borderInfo, fg: C.textInfo },
     neutral: { bg: C.bgMuted, border: C.border, fg: C.text },
-  }[tone];
-  const resolvedIcon = icon || { success: "✅", warning: "⚠️", danger: "🚨", info: "👉", neutral: "📝" }[tone];
+  };
+  // An unknown/missing tone (e.g. a caller passing a message string by
+  // mistake) must degrade to the info palette — never crash this component.
+  const tonePalette = TONE_PALETTES[tone] || TONE_PALETTES.info;
+  const resolvedIcon = icon || { success: "✅", warning: "⚠️", danger: "🚨", info: "👉", neutral: "📝" }[tone] || "👉";
 
   return (
     <div

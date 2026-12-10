@@ -58,14 +58,14 @@ export default function CauseGroupTriagePanel({ triage, coverage, C = lightTheme
               marginLeft: "auto",
               padding: "2px 10px",
               borderRadius: 999,
-              background: BAND_TONE[top.band].bg,
-              border: `1px solid ${BAND_TONE[top.band].border}`,
-              color: BAND_TONE[top.band].color,
+              background: (BAND_TONE[top.band] || BAND_TONE.low).bg,
+              border: `1px solid ${(BAND_TONE[top.band] || BAND_TONE.low).border}`,
+              color: (BAND_TONE[top.band] || BAND_TONE.low).color,
               fontSize: 10,
               fontWeight: 700,
             }}
           >
-            {BAND_TONE[top.band].icon} {top.bandBn}
+            {(BAND_TONE[top.band] || BAND_TONE.low).icon} {top.bandBn}
           </span>
         )}
       </div>
