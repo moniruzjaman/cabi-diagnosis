@@ -997,7 +997,6 @@ function CaseDetail({ C, caseId, onBack, onInsightAdded }) {
                   ref={obsFileRef}
                   type="file"
                   accept="image/*"
-                  capture="environment"
                   style={{ ...inputStyle(C), padding: "7px 10px", fontSize: 11 }}
                   onChange={(e) => handleObsPhoto(e.target.files?.[0])}
                 />
