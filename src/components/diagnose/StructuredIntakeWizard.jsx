@@ -844,55 +844,55 @@ export default function StructuredIntakeWizard({ C, onCaseCreated, coords, locat
 
 {result.top ? (
                   <>
-                {/* One dominant next action (plan §7.3 "Immediate action") */}
-                <ActionBlock
-                  C={T}
-                  tone={result.merged.confidence >= 55 ? "info" : "warning"}
-                  titleBn="এখন যা করবেন"
-                  bodyBn={
-                    result.top.greenList && result.top.greenList.length > 0
-                      ? `প্রথম পদক্ষেপ: ${result.top.greenList[0]} — এটি নিরাপদ ব্যবস্থা। রাসায়নিকের আগে এটি চেষ্টা করুন।`
-                      : "মাঠে লক্ষণ মিলিয়ে নিশ্চিত করুন, তারপর নিরাপদ ব্যবস্থা থেকে শুরু করুন।"
-                  }
-                />
+                    {/* One dominant next action (plan §7.3 "Immediate action") */}
+                    <ActionBlock
+                      C={T}
+                      tone={result.merged.confidence >= 55 ? "info" : "warning"}
+                      titleBn="এখন যা করবেন"
+                      bodyBn={
+                        result.top.greenList && result.top.greenList.length > 0
+                          ? `প্রথম পদক্ষেপ: ${result.top.greenList[0]} — এটি নিরাপদ ব্যবস্থা। রাসায়নিকের আগে এটি চেষ্টা করুন।`
+                          : "মাঠে লক্ষণ মিলিয়ে নিশ্চিত করুন, তারপর নিরাপদ ব্যবস্থা থেকে শুরু করুন।"
+                      }
+                    />
 
-                {/* Top disease card with enriched fields */}
-                <DiseaseResultCard d={result.top} conf={result.merged.confidence} C={T} top />
+                    {/* Top disease card with enriched fields */}
+                    <DiseaseResultCard d={result.top} conf={result.merged.confidence} C={T} top />
 
-                {/* Alternatives */}
-                {result.alternatives.length > 0 && (
-                  <div style={{ marginTop: 12 }}>
-                    <div style={{ fontSize: 12, fontWeight: 700, color: T.textMuted, marginBottom: 6 }}>
-                      সম্ভাব্য বিকল্প
+                    {/* Alternatives */}
+                    {result.alternatives.length > 0 && (
+                      <div style={{ marginTop: 12 }}>
+                        <div style={{ fontSize: 12, fontWeight: 700, color: T.textMuted, marginBottom: 6 }}>
+                          সম্ভাব্য বিকল্প
+                        </div>
+                        {result.alternatives.map((d) => (
+                          <DiseaseResultCard key={d.id} d={d} conf={0} C={T} />
+                        ))}
+                      </div>
+                    )}
+
+                    {/* modelLimitations */}
+                    <div
+                      style={{
+                        fontSize: 10,
+                        color: T.textLight,
+                        marginTop: 12,
+                        padding: 8,
+                        background: T.bgMuted,
+                        borderRadius: 8,
+                        lineHeight: 1.5,
+                      }}
+                    >
+                      ⚠ সীমাবদ্ধতা: {result.merged.modelLimitations.join(" · ")}
                     </div>
-                    {result.alternatives.map((d) => (
-                      <DiseaseResultCard key={d.id} d={d} conf={0} C={T} />
-                    ))}
-                  </div>
-                )}
 
-                {/* modelLimitations */}
-                <div
-                  style={{
-                    fontSize: 10,
-                    color: T.textLight,
-                    marginTop: 12,
-                    padding: 8,
-                    background: T.bgMuted,
-                    borderRadius: 8,
-                    lineHeight: 1.5,
-                  }}
-                >
-                  ⚠ সীমাবদ্ধতা: {result.merged.modelLimitations.join(" · ")}
-                </div>
-
-                {/* Save case button */}
-                <div style={{ marginTop: 12, display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-                  <Button C={T} variant="primary" disabled={!!savedCaseId} onClick={saveCase}>
-                    {savedCaseId ? "✓ কেস সংরক্ষিত হয়েছে" : "এই কেসটি সংরক্ষণ করুন"}
-                  </Button>
-                  {savedCaseId && <span style={{ fontSize: 11, color: T.success }}>আইডি: {savedCaseId}</span>}
-                </div>
+                    {/* Save case button */}
+                    <div style={{ marginTop: 12, display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+                      <Button C={T} variant="primary" disabled={!!savedCaseId} onClick={saveCase}>
+                        {savedCaseId ? "✓ কেস সংরক্ষিত হয়েছে" : "এই কেসটি সংরক্ষণ করুন"}
+                      </Button>
+                      {savedCaseId && <span style={{ fontSize: 11, color: T.success }}>আইডি: {savedCaseId}</span>}
+                    </div>
                   </>
                 ) : null}
               </>
