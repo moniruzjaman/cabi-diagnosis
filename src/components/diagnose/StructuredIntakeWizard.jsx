@@ -661,7 +661,7 @@ export default function StructuredIntakeWizard({ C, onCaseCreated, coords, locat
               </button>
             </div>
             <div style={{ fontSize: 10.5, color: T.textMuted, marginTop: 6 }}>
-              আগে তোলা ছবি গ্যালারি থেকেও দেওয়া যাবে — দুটোই নির্ণয়ে কাজে লাগে।
+              ছবি নির্বাচন করা যায়, তবে এই সংস্করণে ছবি স্বয়ংক্রিয়ভাবে বিশ্লেষণ হয় না; লক্ষণ ও মাঠের তথ্য দিয়েই প্রাথমিক যাচাই হয়।
             </div>
             {photoName && (
               <div
