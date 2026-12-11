@@ -706,7 +706,7 @@ export default function StructuredIntakeWizard({ C, onCaseCreated, coords, locat
         {step === 6 && (
           <div>
             <StepHeader T={T} title="৬. নির্ণয় ফলাফল" required={STEP_REQUIRED[5]} why={STEP_WHY[5]} />
-            {!result || !result.top ? (
+            {!result ? (
               <EmptyState
                 C={T}
                 icon="🌱"
@@ -751,6 +751,28 @@ export default function StructuredIntakeWizard({ C, onCaseCreated, coords, locat
                 {/* Cause-group triage — the upstream "what KIND of cause?" screen */}
                 {result.triage && (
                   <CauseGroupTriagePanel triage={result.triage} coverage={result.triageCoverage} C={T} />
+                )}
+
+                {!result.top && (
+                  <div
+                    role="status"
+                    style={{
+                      marginTop: 10,
+                      padding: 12,
+                      borderRadius: 10,
+                      border: `1px solid ${T.warning}66`,
+                      background: `${T.warning}0d`,
+                      color: T.text,
+                      fontSize: 12,
+                      lineHeight: 1.7,
+                    }}
+                  >
+                    <b>নির্দিষ্ট রোগের নাম মেলেনি — তবে প্রাথমিক কারণ যাচাই করা হয়েছে।</b>
+                    <div>
+                      এই ফসলের জন্য নির্বাচিত লক্ষণের সঙ্গে মেলে এমন প্রজাতি-স্তরের রোগ ডাটাবেসে নেই বা প্রমাণ যথেষ্ট নয়।
+                      উপরের কারণগোষ্ঠী ও মাঠ-যাচাই ধাপ অনুসরণ করুন। ছবি এই সংস্করণে স্বয়ংক্রিয়ভাবে বিশ্লেষিত হয় না।
+                    </div>
+                  </div>
                 )}
 
                 {/* Uncertainty (Phase 1): level + Bangla reasons */}
@@ -820,6 +842,8 @@ export default function StructuredIntakeWizard({ C, onCaseCreated, coords, locat
                   </div>
                 )}
 
+{result.top ? (
+                  <>
                 {/* One dominant next action (plan §7.3 "Immediate action") */}
                 <ActionBlock
                   C={T}
@@ -869,6 +893,8 @@ export default function StructuredIntakeWizard({ C, onCaseCreated, coords, locat
                   </Button>
                   {savedCaseId && <span style={{ fontSize: 11, color: T.success }}>আইডি: {savedCaseId}</span>}
                 </div>
+                  </>
+                ) : null}
               </>
             )}
           </div>
