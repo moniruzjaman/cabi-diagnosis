@@ -171,6 +171,8 @@ export default function StructuredIntakeWizard({ C, onCaseCreated, coords, locat
     }
   };
 
+  const liveCurrent = weather?.current || null;
+  const liveFetchedAt = weather?.fetchedAt || null;
   const fieldWeather = useMemo(() => {
     const bounds = {
       temperatureC: [-10, 60],
@@ -194,7 +196,7 @@ export default function StructuredIntakeWizard({ C, onCaseCreated, coords, locat
       windSpeed: parse("windSpeed"),
     };
     const hasManual = Object.values(manual).some((value) => value !== undefined && Number.isFinite(value));
-    const current = weather?.current || {};
+    const current = liveCurrent || {};
     const values = {
       temperatureC: manual.temperatureC ?? current.temperature,
       humidity: manual.humidity ?? current.humidity,
@@ -202,11 +204,11 @@ export default function StructuredIntakeWizard({ C, onCaseCreated, coords, locat
       leafWetnessHours: manual.leafWetnessHours,
       windSpeed: manual.windSpeed ?? current.windSpeed,
     };
-    const hasLive = !!weather;
+    const hasLive = !!liveCurrent;
     return hasManual || hasLive
-      ? { source: hasManual ? "manual" : "live", values, fetchedAt: hasManual ? null : hasLive ? weather.fetchedAt : null }
+      ? { source: hasManual ? "manual" : "live", values, fetchedAt: hasManual ? null : hasLive ? liveFetchedAt : null }
       : null;
-  }, [manualWeather, weather]);
+  }, [manualWeather, liveCurrent, liveFetchedAt]);
 
   // The crop selection resolved through the crop database.
   const cropSelection = useMemo(() => {
