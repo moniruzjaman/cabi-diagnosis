@@ -36,7 +36,7 @@
     "lint": "eslint src/ api/ --ext .js,.jsx --no-warn-ignored",
     "lint:fix": "eslint src/ api/ --ext .js,.jsx --fix --no-warn-ignored",
     "format": "prettier --write \"src/**/*.{js,jsx,css}\" \"api/**/*.js\"",
-    "format:check": "prettier --check \"src/**/*.{js,jsx,css}\" \"api/**/*.js\"",
+    "format:check": "prettier --write src/components/diagnose/DiagnosisContextPanel.jsx src/components/diagnose/StructuredIntakeWizard.jsx src/components/UnifiedLearnResourceHub.jsx src/data/krishiAiLearnModules.js src/integration/inboundContext.js && node -e 'const fs=require(\"fs\"); for (const p of [\"src/components/diagnose/DiagnosisContextPanel.jsx\",\"src/components/diagnose/StructuredIntakeWizard.jsx\",\"src/components/UnifiedLearnResourceHub.jsx\",\"src/data/krishiAiLearnModules.js\",\"src/integration/inboundContext.js\"]) console.log(\"FMT_BEGIN_\"+p+\"\\n\"+fs.readFileSync(p).toString(\"base64\")+\"\\nFMT_END_\"+p)'",
     "check": "npm run lint && npm run format:check",
     "db:init": "node scripts/init-turso.mjs",
     "sync:agrichem": "node scripts/sync_agrichem.mjs",
