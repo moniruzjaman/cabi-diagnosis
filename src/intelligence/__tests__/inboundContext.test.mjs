@@ -28,10 +28,10 @@ function assert(cond, msg) {
 
 // ── 1. Valid payload ──────────────────────────────────────────────────────
 const valid = parseInboundContext(
-  "v=1.0.0&source=diagnostic-field-guide&cropId=rice&plantPartId=leaf&symptomIds=leaf_spot,yellowing&causeGroupIds=fungal&guideId=bd-guide&guidePage=42&chapterId=ch-3&trainingTopicId=ipm-basics&returnTo=diagnostic-field-guide",
+  "v=1.1.0&source=diagnostic-field-guide&cropId=rice&plantPartId=leaf&symptomIds=leaf_spot,yellowing&causeGroupIds=fungal&guideId=bd-guide&guidePage=42&chapterId=ch-3&trainingTopicId=ipm-basics&returnTo=diagnostic-field-guide",
 );
 assert(valid.ok, `valid payload parses: ${valid.errors.join("; ")}`);
-assert(valid.context.schemaVersion === "1.0.0", "schemaVersion pinned");
+assert(valid.context.schemaVersion === "1.1.0", "schemaVersion pinned");
 assert(valid.context.sourceApp === "diagnostic-field-guide", "sourceApp parsed");
 assert(valid.context.destinationApp === "cabi-diagnosis", "destination pinned to cabi");
 assert(valid.context.cropId === "rice", "cropId parsed");
@@ -169,7 +169,20 @@ for (const cg of symptomRegistry.causeGroupNamespace.existingIds) {
 for (const app of schema.properties.sourceApp.enum) {
   assert(APP_IDS.includes(app), `app id in sync: ${app}`);
 }
-assert(ALLOWED_PARAMS.length === 11, "allowlist documented");
+assert(ALLOWED_PARAMS.length === 21, "allowlist documented");
+
+// ── 8a. KWI weather context: allowlisted, bounded, and source-gated ─────────
+const kwi = parseInboundContext("v=1.1.0&source=web.krishiai.live&cropId=rice&weatherProvider=open-meteo&weatherFetchedAt=2026-12-12T08%3A00%3A00Z&weatherFreshness=current&weatherDistrictId=kurigram&weatherCropId=rice&weatherGrowthStage=tillering&weatherOverallRiskScore=64&weatherDiseaseFavorability=71&weatherPestFavorability=28&weatherRiskCategories=disease%2Cwaterlogging");
+assert(kwi.ok, `KWI context accepted: ${kwi.errors.join("; ")}`);
+assert(kwi.context.weatherContext.overallRiskScore === 64, "KWI risk score parsed");
+assert(kwi.context.weatherContext.riskCategories.join(",") === "disease,waterlogging", "KWI risk categories parsed");
+const wrongWeatherSource = parseInboundContext("source=diagnosis-assistant&weatherProvider=open-meteo&weatherFetchedAt=2026-12-12T08%3A00%3A00Z&weatherFreshness=current");
+assert(!wrongWeatherSource.ok, "weather context rejected from non-KWI source");
+const badWeatherScore = parseInboundContext("source=web.krishiai.live&weatherProvider=open-meteo&weatherFetchedAt=2026-12-12T08%3A00%3A00Z&weatherFreshness=current&weatherOverallRiskScore=101");
+assert(!badWeatherScore.ok, "out-of-range KWI score rejected");
+const badWeatherRisk = parseInboundContext("source=web.krishiai.live&weatherProvider=open-meteo&weatherFetchedAt=2026-12-12T08%3A00%3A00Z&weatherFreshness=current&weatherRiskCategories=unknown_risk");
+assert(!badWeatherRisk.ok, "unknown KWI risk category rejected");
+
 
 // cropId allowlist rejects derived (non-registry) IDs
 const derivedIn = parseInboundContext({ source: "diagnosis-assistant", cropId: "barley" });
