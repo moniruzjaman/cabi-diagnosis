@@ -7,7 +7,11 @@ import { analyticsLimiter } from "./_lib/rateLimit.js";
 import { readStore, getDiseaseStats, getOutbreaks, hasTurso } from "./_lib/turso.js";
 
 // Allowed hosts for internal API calls (SSRF protection)
-const ALLOWED_HOSTS = ["cabi.krishiai.live", "cabi-diagnosis.vercel.app", "cabi-diagnosis-git-main-moniruzjamans-projects.vercel.app"];
+const ALLOWED_HOSTS = [
+  "cabi.krishiai.live",
+  "cabi-diagnosis.vercel.app",
+  "cabi-diagnosis-git-main-moniruzjamans-projects.vercel.app",
+];
 
 function getSafeBaseUrl(req) {
   const forwardedHost = req.headers["x-forwarded-host"] || "";
