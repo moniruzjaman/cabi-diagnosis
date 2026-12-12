@@ -35,10 +35,46 @@
 | `symptomIds` | comma list, ≤20, each in symptom-registry snapshot; unknown → warning (error in `strict`) | `context.symptomIds` |
 | `causeGroupIds` | comma list, ≤20, each of `pest/fungal/bacterial/viral/nutrition/water` | `context.causeGroupIds` |
 | `guideId` + `guidePage` (+ `chapterId`) | both required together; page 1..10000; treated as an opaque Field Guide reference (never resolved locally) | `context.guideReference` |
-| `trainingTopicId` | `^[a-z][a-z0-9_-]{1,63}$` | `context.trainingTopicId` |
-| `returnTo` | app ID enum only. Non-enum URL/path-shaped values are rejected; `web.krishiai.live` is accepted as an app ID | `returnTo` |
+| `trainingTopicId` | `^[a-z][a-z0-9_-]{1,63}# CABI Inbound Context Adapter — Phase 1 implementation notes
 
+**Status:** Implemented as a validated pure module; KWI weather-summary parsing is available, while UI auto-wiring remains deferred pending final route and registry review.
+
+> **Limitation (Phase 1 review, documented explicitly):** the inbound context
+> PARSER ships and is fully tested, but it is **NOT wired into any UI or app
+> startup path** in Phase 1. No code reads query parameters on launch, so an
+> inbound deep link currently has **no automatic effect** on the diagnose form.
+> This separation is deliberate — the contract is a draft (`1.1.0`) and the
+> owner has not approved the wiring semantics. Enforcement: a CI regression
+> guard (`inboundContext.test.mjs` §9) fails if `src/main.jsx`, `src/App.jsx`
+> or `index.html` ever reference the adapter before approval. Intended wiring
+> after approval is specified in §3 below.
+
+**Contract:** Diagnostic Context Contract v1 (`1.1.0`, draft — registry and UI approval still required)
+**Snapshots pinned:** `docs/integration/crop-registry-v1.json` (1.1.0-draft), `docs/integration/symptom-registry-v1.json` (1.0.0-draft)
+**Module:** `src/integration/inboundContext.js` (+ `src/integration/contractSnapshot.js`)
+**Tests:** `src/intelligence/__tests__/inboundContext.test.mjs`
+
+## 1. What Phase 1 delivers
+
+- A pure, allowlisted parser/validator `parseInboundContext(input, opts)` for inbound cross-app contexts. Input may be a query string, `URLSearchParams`, or a plain object.
+- Pinned local snapshots of the contract IDs (no runtime fetch of mutable JSON; integration spec §6). A CI test (`inboundContext.test.mjs`) reads the draft JSON files directly and fails if the JS snapshot drifts.
+- Explicit privacy enforcement: parameters that look like photos, GPS, names, phones, tokens or notes are rejected **without being read**, and reported in `rejectedPrivacyParams`.
+- Fail-closed identity handling: unknown crop IDs produce `unknown cropId … — not mapped to any other crop`; the ambiguous bare token `pepper` is rejected with the four distinct pepper identities listed.
+
+## 2. Documented entry parameters (the only ones read)
+
+| Parameter | Validation | Result field |
+|---|---|---|
+| `v` | must be `1.1.0` if present | `context.schemaVersion` |
+| `source` | one of the four app IDs, ≠ `cabi-diagnosis` | `context.sourceApp` |
+| `cropId` | canonical ID or known alias → canonical (crop-registry snapshot); ambiguous/unknown rejected | `context.cropId` (+ `cropSeason` for rice seasons) |
+| `plantPartId` | `^[a-z][a-z0-9_]{1,63}$` | `context.plantPartId` |
+| `symptomIds` | comma list, ≤20, each in symptom-registry snapshot; unknown → warning (error in `strict`) | `context.symptomIds` |
+| `causeGroupIds` | comma list, ≤20, each of `pest/fungal/bacterial/viral/nutrition/water` | `context.causeGroupIds` |
+| `guideId` + `guidePage` (+ `chapterId`) | both required together; page 1..10000; treated as an opaque Field Guide reference (never resolved locally) | `context.guideReference` |
+ | `context.trainingTopicId` |
 | `weather*` | Optional KWI snapshot fields; accepted only from `web.krishiai.live`; scores 0–100 and risk categories are allowlisted | `context.weatherContext` |
+| `returnTo` | App ID enum only. Non-enum URL/path-shaped values are rejected; `web.krishiai.live` is accepted as an app ID | `returnTo` |
 
 Anything not listed above lands in `ignoredParams` and is never interpreted.
 
