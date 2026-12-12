@@ -172,13 +172,26 @@ export default function StructuredIntakeWizard({ C, onCaseCreated, coords, locat
   };
 
   const fieldWeather = useMemo(() => {
-    const parse = (value) => value.trim() === "" ? undefined : Number(value);
+    const bounds = {
+      temperatureC: [-10, 60],
+      humidity: [0, 100],
+      rainfall24h: [0, 500],
+      leafWetnessHours: [0, 24],
+      windSpeed: [0, 200],
+    };
+    const parse = (field) => {
+      const raw = manualWeather[field];
+      if (raw.trim() === "") return undefined;
+      const value = Number(raw);
+      const [min, max] = bounds[field];
+      return Number.isFinite(value) && value >= min && value <= max ? value : undefined;
+    };
     const manual = {
-      temperatureC: parse(manualWeather.temperatureC),
-      humidity: parse(manualWeather.humidity),
-      rainfall24h: parse(manualWeather.rainfall24h),
-      leafWetnessHours: parse(manualWeather.leafWetnessHours),
-      windSpeed: parse(manualWeather.windSpeed),
+      temperatureC: parse("temperatureC"),
+      humidity: parse("humidity"),
+      rainfall24h: parse("rainfall24h"),
+      leafWetnessHours: parse("leafWetnessHours"),
+      windSpeed: parse("windSpeed"),
     };
     const hasManual = Object.values(manual).some((value) => value !== undefined && Number.isFinite(value));
     const current = weather?.current || {};
@@ -316,6 +329,8 @@ export default function StructuredIntakeWizard({ C, onCaseCreated, coords, locat
           OBSERVATION_ENVIRONMENTS.find((e) => e.id === observation.environment)?.labelBn,
           OBSERVATION_ONSETS.find((o) => o.id === observation.onset)?.labelBn,
         ].filter(Boolean),
+        // Explicitly saved field observations are supporting evidence, not a risk score.
+        fieldWeather: result.context?.fieldWeather || null,
         // Phase 5 merger field — read by copilotContext.buildCaseContext.
         topDisease: top.id,
         // A2 identity chain — stable canonical crop id (+ season/variant).
