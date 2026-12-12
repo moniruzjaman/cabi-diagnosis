@@ -81,7 +81,6 @@ import {
   findDistrictMatch,
   simplifyFarmerText,
   guessCropFromText,
-  weatherPromptText,
   renderInline,
   extractResultHighlights,
   parseIntoSections,
@@ -1313,13 +1312,8 @@ export default function UdbhidGoenda() {
             season: form.season || "",
             recentHistory: "none",
           },
-          envInfo: weather
-            ? {
-                temp: weather.temp,
-                humidity: weather.humidity,
-                rainfall: weather.rain24h,
-              }
-            : null,
+          // Diagnosis never consumes ambient app weather without field confirmation.
+          envInfo: null,
           vitPrediction: vitSnapshot,
         };
 
@@ -1507,7 +1501,7 @@ ${offlineResult.ipmRecommendations.prevention.map((item, idx) => `${idx + 1}. ${
     });
     uc.push({
       type: "text",
-      text: `${vitGrounding}Crop:${form.crop}\nDistrict:${form.district || locationName || "N/A"}\nSeason:${form.season || "N/A"}\nGrowth:${form.growthStage || "N/A"}\nDuration:${form.duration || "N/A"}\nArea:${form.affectedArea || "N/A"}\nSymptoms:${form.symptoms}\n${imageBase64s.length > 0 ? `${imageBase64s.length} photo(s) attached.` : "No photo."}\n${weatherPromptText(weather, locationName)}\n\nDiagnose using CABI Plantwise 5-step protocol. Use very simple Bangla for farmers. Avoid technical words unless you immediately explain them in plain language. Prefer short icon-led bullets and practical field actions.\n---BANGLA_SECTION---\n[Full Bangla]\n---END_BANGLA---\n---ENGLISH_SECTION---\n[Full English]\n---END_ENGLISH---`,
+      text: `${vitGrounding}Crop:${form.crop}\nDistrict:${form.district || locationName || "N/A"}\nSeason:${form.season || "N/A"}\nGrowth:${form.growthStage || "N/A"}\nDuration:${form.duration || "N/A"}\nArea:${form.affectedArea || "N/A"}\nSymptoms:${form.symptoms}\n${imageBase64s.length > 0 ? `${imageBase64s.length} photo(s) attached.` : "No photo."}\n\n\nDiagnose using CABI Plantwise 5-step protocol. Use very simple Bangla for farmers. Avoid technical words unless you immediately explain them in plain language. Prefer short icon-led bullets and practical field actions.\n---BANGLA_SECTION---\n[Full Bangla]\n---END_BANGLA---\n---ENGLISH_SECTION---\n[Full English]\n---END_ENGLISH---`,
     });
     try {
       const res = await signedFetch("/api/diagnose", {
