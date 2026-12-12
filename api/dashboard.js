@@ -1,5 +1,5 @@
 // Live Analytics Dashboard — HTML page served at /api/dashboard
-// Visit: https://cabi-diagnosis.vercel.app/api/dashboard
+// Visit: https://cabi.krishiai.live/api/dashboard
 // Auto-refreshes every 10 seconds with real-time presence data
 
 import { handleCORSPreflight, setCORSHeaders } from "./_lib/cors.js";
@@ -7,7 +7,7 @@ import { analyticsLimiter } from "./_lib/rateLimit.js";
 import { readStore, getDiseaseStats, getOutbreaks, hasTurso } from "./_lib/turso.js";
 
 // Allowed hosts for internal API calls (SSRF protection)
-const ALLOWED_HOSTS = ["cabi-diagnosis.vercel.app", "cabi-diagnosis-git-main-moniruzjamans-projects.vercel.app"];
+const ALLOWED_HOSTS = ["cabi.krishiai.live", "cabi-diagnosis.vercel.app", "cabi-diagnosis-git-main-moniruzjamans-projects.vercel.app"];
 
 function getSafeBaseUrl(req) {
   const forwardedHost = req.headers["x-forwarded-host"] || "";
