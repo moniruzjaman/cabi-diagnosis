@@ -26,11 +26,6 @@ jobs:
       - name: Lint
         run: npx eslint src/ api/ --ext .js,.jsx --no-warn-ignored --max-warnings 50
 
-      - name: Inspect formatter output (temporary)
-        run: |
-          npx prettier src/integration/inboundContext.js > /tmp/inboundContext.formatted.js
-          diff -u src/integration/inboundContext.js /tmp/inboundContext.formatted.js || true
-
       - name: Format
         run: npm run format:check
 
