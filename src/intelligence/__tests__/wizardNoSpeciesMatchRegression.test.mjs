@@ -25,7 +25,7 @@ assert(
 );
 
 const triageAt = wizard.indexOf("<CauseGroupTriagePanel");
-const speciesGateAt = wizard.indexOf("{result.top ? (");
+const speciesGateAt = wizard.indexOf("{result.top && (");
 assert(triageAt >= 0 && speciesGateAt > triageAt, "cause-group triage must render before the species-only section");
 
 const fallbackAt = wizard.indexOf("নির্দিষ্ট রোগের নাম মেলেনি");
