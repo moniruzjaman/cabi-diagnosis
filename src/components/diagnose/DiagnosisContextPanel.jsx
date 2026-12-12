@@ -276,11 +276,20 @@ export default function DiagnosisContextPanel({ context, pool, weatherState = "i
             ["গত ২৪ ঘণ্টার বৃষ্টি", fieldWeather.values?.rainfall24h, " mm"],
             ["পাতা ভেজা", fieldWeather.values?.leafWetnessHours, " ঘণ্টা"],
             ["বাতাসের গতি", fieldWeather.values?.windSpeed, " km/h"],
-          ].filter(([, value]) => typeof value === "number" && Number.isFinite(value)).map(([label, value, unit]) => (
-            <div key={label} style={lineStyle}>{label}: {value}{unit}</div>
-          ))}
-          {fieldWeather.fetchedAt && <div style={mutedLine}>তথ্য আনার সময়: {new Date(fieldWeather.fetchedAt).toLocaleString("bn-BD")}</div>}
-          <div style={mutedLine}>এই পর্যবেক্ষণ সহায়ক তথ্য; হাতে দেওয়া মান থেকে স্বয়ংক্রিয় ঝুঁকি স্কোর তৈরি করা হয়নি।</div>
+          ]
+            .filter(([, value]) => typeof value === "number" && Number.isFinite(value))
+            .map(([label, value, unit]) => (
+              <div key={label} style={lineStyle}>
+                {label}: {value}
+                {unit}
+              </div>
+            ))}
+          {fieldWeather.fetchedAt && (
+            <div style={mutedLine}>তথ্য আনার সময়: {new Date(fieldWeather.fetchedAt).toLocaleString("bn-BD")}</div>
+          )}
+          <div style={mutedLine}>
+            এই পর্যবেক্ষণ সহায়ক তথ্য; হাতে দেওয়া মান থেকে স্বয়ংক্রিয় ঝুঁকি স্কোর তৈরি করা হয়নি।
+          </div>
         </div>
       )}
 
