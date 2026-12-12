@@ -24,7 +24,12 @@ export const CONTRACT_SNAPSHOT = {
 
 // Known app IDs (diagnostic-contract-v1.schema.json enums). CABI is the
 // inbound destination; it never accepts writes from companions.
-export const APP_IDS = ["cabi-diagnosis", "diagnostic-field-guide", "diagnosis-assistant", "web.krishiai.live"];
+export const APP_IDS = [
+  "cabi-diagnosis",
+  "diagnostic-field-guide",
+  "diagnosis-assistant",
+  "web.krishiai.live",
+];
 export const DESTINATION_APP = "cabi-diagnosis";
 
 // Crop IDs: the 25 canonical identities of src/data/canonicalCrops.js
