@@ -1,7 +1,7 @@
 # KrishiAI Diagnostic Ecosystem — Integration Specification
 
 **Contract:** Diagnostic Context Contract v1  
-**Version:** 1.0.0-draft  
+**Version:** 1.1.0-draft  
 **Status:** Draft for owner review; not yet frozen  
 **Owner:** CABI Diagnosis repository  
 **Last reviewed:** 2026-11-26
@@ -10,7 +10,7 @@
 
 - **CABI Diagnosis** is the authoritative field diagnosis workflow and owner of canonical disease references.
 - **Diagnostic Field Guide** is the offline Bangla reference book and manual symptom-comparison companion.
-- **Diagnosis Assistant** is the visual identification training and quiz companion.
+- **Diagnosis Assistant** is the visual identification training and quiz companion.\n- **KrishiAI Web / KWI** (`web.krishiai.live`) provides optional weather-derived crop-risk context; it does not own or confirm plant diagnoses.
 
 All three applications remain independently deployable. Cross-app integration is optional navigation plus a small context payload, not a shared application runtime.
 
@@ -22,7 +22,7 @@ All three applications remain independently deployable. Cross-app integration is
 4. Unknown IDs must be rejected or safely ignored with a user-readable explanation. Never silently map an unknown value to another crop or disease.
 5. Consumers pin a versioned JSON snapshot. No live shared database is required.
 6. CABI is the source of truth for canonical disease references; Field Guide owns chapter/page references; Assistant owns training exercise IDs.
-7. Do not send photographs, GPS coordinates, farmer identity, phone numbers, access tokens or free-form personal data through the cross-app contract.
+7. Do not send photographs, GPS coordinates, farmer identity, phone numbers, access tokens or free-form personal data through the cross-app contract.\n8. KWI weather context is an advisory snapshot only: scores are heuristics, not probabilities or disease confirmation; consumers must display source and freshness.\n9. Weather context may contain district IDs but never exact coordinates or free-text location. Existing numbering below is retained as policy references.
 8. No companion app may create or mark a CABI case as synced.
 9. Every app must continue to work if the other two apps are unavailable.
 10. Route adapters must respect each app's actual base path and routing model.
@@ -41,7 +41,7 @@ Minimum interoperable context:
 - `context.symptomIds` (optional array)
 - `context.causeGroupIds` (optional array)
 - `context.guideReference` (optional page/chapter reference)
-- `returnTo` (optional enum, never an arbitrary URL)
+- `returnTo` (optional enum, never an arbitrary URL)\n- `context.weatherContext` (optional, bounded KWI summary: provider, fetch time, freshness, district/crop/stage IDs, heuristic scores and risk-category IDs)
 
 A context may contain only the IDs needed for the next user action. Avoid sending a full diagnostic record between applications.
 
@@ -113,7 +113,7 @@ Not permitted by default:
 
 If a later workflow requires transmitting additional data, it needs a separate explicit consent, security and data-retention review. The current contract does not authorise such transfer.
 
-## 8. Implementation sequence
+## 8. KWI weather context v1.1 draft\n\nThe optional `weatherContext` block is accepted only when `sourceApp` is `web.krishiai.live`. It is deliberately a compact snapshot, not a second weather API or a full weather payload. Supported values are Open-Meteo provider ID, ISO fetch timestamp, current/stale marker, optional district/crop/growth-stage IDs, 0–100 heuristic scores, and up to 14 KWI risk-category IDs.\n\nCABI must treat this as supporting context only. It must not raise a disease candidate to confirmed, replace symptom evidence, trigger a pesticide recommendation, or override a missing/uncertain diagnosis. The receiver must label source and freshness. No coordinates, photos, identities, notes, or arbitrary URLs are allowed.\n\nThe parser/schema extension is not UI auto-wiring. Existing startup guard remains until the owner separately approves the route UX and end-to-end flow.\n\n## 9. Implementation sequence
 
 1. Approve this contract and the initial crop/symptom mappings.
 2. Phase 1: implement the CABI adapter and authoritative registry validation.
@@ -121,7 +121,7 @@ If a later workflow requires transmitting additional data, it needs a separate e
 4. Phase 3: implement Assistant training deep links and educational-result labelling.
 5. Phase 4: run end-to-end browser/mobile/offline tests and verify all app-specific routes.
 
-## 9. Open decisions for owner approval
+## 10. Open decisions for owner approval
 
 - Whether the first stable crop registry should include only crops with explicit CABI disease/model coverage or all crops in the CABI selector.
 - Whether crop-season variants (e.g. Boro/Aman/Aus) should remain attributes of `rice` or become separate crop IDs. Current recommendation: keep `rice` as crop ID and season as a separate optional attribute.
@@ -129,7 +129,7 @@ If a later workflow requires transmitting additional data, it needs a separate e
 - Whether to publish the full CABI disease registry in v1 or keep disease IDs as CABI-local opaque references for the first integration release. Current recommendation: keep them opaque initially.
 
 
-## 10. Evidence-based model coverage
+## 11. Evidence-based model coverage
 
 See `model-coverage-v1.json` for the source-backed crop-to-model-to-class mapping.
 
