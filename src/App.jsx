@@ -2178,7 +2178,16 @@ ${offlineResult.ipmRecommendations.prevention.map((item, idx) => `${idx + 1}. ${
                   videos, games). Old separate "guide" and "game" tabs were
                   merged here so learning lives in one place. ─────────────── */}
               {(activeTab === "learn" || activeTab === "guide" || activeTab === "game") && (
-                <UnifiedLearnResourceHub initialPillar="learning" setActiveTab={setActiveTab} C={C} />
+                <UnifiedLearnResourceHub
+                  initialPillar={(() => {
+                    const requested = new URLSearchParams(window.location.search).get("pillar");
+                    return ["learning", "understanding", "audiovisuals", "practice"].includes(requested)
+                      ? requested
+                      : "learning";
+                  })()}
+                  setActiveTab={setActiveTab}
+                  C={C}
+                />
               )}
 
               {/* Copilot is now a floating FAB — see CopilotFAB component below */}
