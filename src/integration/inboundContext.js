@@ -389,7 +389,14 @@ export function parseInboundContext(input, opts = {}) {
       "field_accessibility",
     ];
     if (categories !== undefined) {
-      const values = [...new Set(categories.split(",").map((value) => value.trim()).filter(Boolean))];
+      const values = [
+        ...new Set(
+          categories
+            .split(",")
+            .map((value) => value.trim())
+            .filter(Boolean),
+        ),
+      ];
       if (values.length > 14 || values.some((value) => !allowedRiskCategories.includes(value))) {
         errors.push("invalid weatherRiskCategories");
       } else if (values.length > 0) {
