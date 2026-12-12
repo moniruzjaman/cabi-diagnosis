@@ -10,7 +10,7 @@
 //   - All IDs are validated against pinned local snapshots
 //     (contractSnapshot.js + canonicalCrops.js). Unknown IDs are reported, not
 //     silently mapped to another crop/disease.
-//   - returnTo accepts ONLY the three known app IDs — never a URL, never a
+//   - returnTo accepts ONLY the four known app IDs — never a URL, never a
 //     path. Any "/" ":" "." or protocol-shaped value is rejected.
 //   - No network, no storage, no navigation side effects: pure function.
 //
