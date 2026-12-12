@@ -7,6 +7,7 @@
  */
 
 const DEFAULT_PROD_ORIGINS = [
+  "https://cabi.krishiai.live",
   "https://cabi-diagnosis.vercel.app",
   "https://cabi-diagnosis-git-main-moniruzjamans-projects.vercel.app",
 ];
