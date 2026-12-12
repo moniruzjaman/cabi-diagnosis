@@ -220,7 +220,9 @@ export function parseInboundContext(input, opts = {}) {
   // ── ID-list helper ────────────────────────────────────────────────────────
   const readIdList = (paramName, knownIds, max, ctxKey) => {
     const raw = seen.get(paramName.toLowerCase());
-    if (raw === undefined) return;
+    if (raw === undefined) {
+        return;
+      }
     const ids = raw
       .split(",")
       .map((s) => s.trim())
@@ -310,9 +312,15 @@ export function parseInboundContext(input, opts = {}) {
     }
 
     const weather = {};
-    if (provider === "open-meteo") weather.provider = provider;
-    if (validDate) weather.fetchedAt = fetchedAt;
-    if (["current", "stale"].includes(freshness)) weather.freshness = freshness;
+    if (provider === "open-meteo") {
+      weather.provider = provider;
+    }
+    if (validDate) {
+      weather.fetchedAt = fetchedAt;
+    }
+    if (["current", "stale"].includes(freshness)) {
+      weather.freshness = freshness;
+    }
 
     const districtId = seen.get("weatherdistrictid");
     if (districtId !== undefined) {
