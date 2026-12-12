@@ -88,6 +88,8 @@ for (const bad of [
 }
 const enumBack = parseInboundContext("source=diagnosis-assistant&cropId=rice&returnTo=diagnosis-assistant");
 assert(enumBack.ok && enumBack.returnTo === "diagnosis-assistant", "enum returnTo accepted");
+const webAppBack = parseInboundContext("source=web.krishiai.live&cropId=rice&returnTo=web.krishiai.live");
+assert(webAppBack.ok && webAppBack.returnTo === "web.krishiai.live", "domain-shaped app ID accepted as enum returnTo");
 const unknownApp = parseInboundContext("source=diagnosis-assistant&cropId=rice&returnTo=unknown-app");
 assert(!unknownApp.ok, "unknown returnTo app rejected");
 const selfSource = parseInboundContext("source=cabi-diagnosis&cropId=rice");
