@@ -293,9 +293,7 @@ export function parseInboundContext(input, opts = {}) {
     const freshness = seen.get("weatherfreshness");
     const validDate =
       typeof fetchedAt === "string" &&
-      /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/.test(
-        fetchedAt,
-      ) &&
+      /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/.test(fetchedAt) &&
       !Number.isNaN(Date.parse(fetchedAt));
 
     if (source !== "web.krishiai.live") {
