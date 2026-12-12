@@ -188,4 +188,3 @@ export const KRISHIAI_LEARN_MODULES = [
     source: "FRAC / IRAC / DAE",
   },
 ];
-
