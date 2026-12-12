@@ -842,7 +842,7 @@ export default function StructuredIntakeWizard({ C, onCaseCreated, coords, locat
                   </div>
                 )}
 
-{result.top ? (
+                {result.top && (
                   <>
                     {/* One dominant next action (plan §7.3 "Immediate action") */}
                     <ActionBlock
@@ -894,7 +894,7 @@ export default function StructuredIntakeWizard({ C, onCaseCreated, coords, locat
                       {savedCaseId && <span style={{ fontSize: 11, color: T.success }}>আইডি: {savedCaseId}</span>}
                     </div>
                   </>
-                ) : null}
+                )}
               </>
             )}
           </div>
