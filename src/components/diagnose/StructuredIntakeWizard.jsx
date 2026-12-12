@@ -661,7 +661,8 @@ export default function StructuredIntakeWizard({ C, onCaseCreated, coords, locat
               </button>
             </div>
             <div style={{ fontSize: 10.5, color: T.textMuted, marginTop: 6 }}>
-              আগে তোলা ছবি গ্যালারি থেকেও দেওয়া যাবে — দুটোই নির্ণয়ে কাজে লাগে।
+              ছবি নির্বাচন করা যায়, তবে এই সংস্করণে ছবি স্বয়ংক্রিয়ভাবে বিশ্লেষণ হয় না; লক্ষণ ও মাঠের তথ্য দিয়েই
+              প্রাথমিক যাচাই হয়.
             </div>
             {photoName && (
               <div
@@ -706,7 +707,7 @@ export default function StructuredIntakeWizard({ C, onCaseCreated, coords, locat
         {step === 6 && (
           <div>
             <StepHeader T={T} title="৬. নির্ণয় ফলাফল" required={STEP_REQUIRED[5]} why={STEP_WHY[5]} />
-            {!result || !result.top ? (
+            {!result ? (
               <EmptyState
                 C={T}
                 icon="🌱"
@@ -751,6 +752,29 @@ export default function StructuredIntakeWizard({ C, onCaseCreated, coords, locat
                 {/* Cause-group triage — the upstream "what KIND of cause?" screen */}
                 {result.triage && (
                   <CauseGroupTriagePanel triage={result.triage} coverage={result.triageCoverage} C={T} />
+                )}
+
+                {!result.top && (
+                  <div
+                    role="status"
+                    style={{
+                      marginTop: 10,
+                      padding: 12,
+                      borderRadius: 10,
+                      border: `1px solid ${T.warning}66`,
+                      background: `${T.warning}0d`,
+                      color: T.text,
+                      fontSize: 12,
+                      lineHeight: 1.7,
+                    }}
+                  >
+                    <b>নির্দিষ্ট রোগের নাম মেলেনি — তবে প্রাথমিক কারণ যাচাই করা হয়েছে।</b>
+                    <div>
+                      এই ফসলের জন্য নির্বাচিত লক্ষণের সঙ্গে মেলে এমন প্রজাতি-স্তরের রোগ ডাটাবেসে নেই বা প্রমাণ যথেষ্ট
+                      নয়। উপরের কারণগোষ্ঠী ও মাঠ-যাচাই ধাপ অনুসরণ করুন। ছবি এই সংস্করণে স্বয়ংক্রিয়ভাবে বিশ্লেষিত হয়
+                      না.
+                    </div>
+                  </div>
                 )}
 
                 {/* Uncertainty (Phase 1): level + Bangla reasons */}
@@ -820,55 +844,59 @@ export default function StructuredIntakeWizard({ C, onCaseCreated, coords, locat
                   </div>
                 )}
 
-                {/* One dominant next action (plan §7.3 "Immediate action") */}
-                <ActionBlock
-                  C={T}
-                  tone={result.merged.confidence >= 55 ? "info" : "warning"}
-                  titleBn="এখন যা করবেন"
-                  bodyBn={
-                    result.top.greenList && result.top.greenList.length > 0
-                      ? `প্রথম পদক্ষেপ: ${result.top.greenList[0]} — এটি নিরাপদ ব্যবস্থা। রাসায়নিকের আগে এটি চেষ্টা করুন।`
-                      : "মাঠে লক্ষণ মিলিয়ে নিশ্চিত করুন, তারপর নিরাপদ ব্যবস্থা থেকে শুরু করুন।"
-                  }
-                />
+                {result.top && (
+                  <>
+                    {/* One dominant next action (plan §7.3 "Immediate action") */}
+                    <ActionBlock
+                      C={T}
+                      tone={result.merged.confidence >= 55 ? "info" : "warning"}
+                      titleBn="এখন যা করবেন"
+                      bodyBn={
+                        result.top.greenList && result.top.greenList.length > 0
+                          ? `প্রথম পদক্ষেপ: ${result.top.greenList[0]} — এটি নিরাপদ ব্যবস্থা। রাসায়নিকের আগে এটি চেষ্টা করুন।`
+                          : "মাঠে লক্ষণ মিলিয়ে নিশ্চিত করুন, তারপর নিরাপদ ব্যবস্থা থেকে শুরু করুন।"
+                      }
+                    />
 
-                {/* Top disease card with enriched fields */}
-                <DiseaseResultCard d={result.top} conf={result.merged.confidence} C={T} top />
+                    {/* Top disease card with enriched fields */}
+                    <DiseaseResultCard d={result.top} conf={result.merged.confidence} C={T} top />
 
-                {/* Alternatives */}
-                {result.alternatives.length > 0 && (
-                  <div style={{ marginTop: 12 }}>
-                    <div style={{ fontSize: 12, fontWeight: 700, color: T.textMuted, marginBottom: 6 }}>
-                      সম্ভাব্য বিকল্প
+                    {/* Alternatives */}
+                    {result.alternatives.length > 0 && (
+                      <div style={{ marginTop: 12 }}>
+                        <div style={{ fontSize: 12, fontWeight: 700, color: T.textMuted, marginBottom: 6 }}>
+                          সম্ভাব্য বিকল্প
+                        </div>
+                        {result.alternatives.map((d) => (
+                          <DiseaseResultCard key={d.id} d={d} conf={0} C={T} />
+                        ))}
+                      </div>
+                    )}
+
+                    {/* modelLimitations */}
+                    <div
+                      style={{
+                        fontSize: 10,
+                        color: T.textLight,
+                        marginTop: 12,
+                        padding: 8,
+                        background: T.bgMuted,
+                        borderRadius: 8,
+                        lineHeight: 1.5,
+                      }}
+                    >
+                      ⚠ সীমাবদ্ধতা: {result.merged.modelLimitations.join(" · ")}
                     </div>
-                    {result.alternatives.map((d) => (
-                      <DiseaseResultCard key={d.id} d={d} conf={0} C={T} />
-                    ))}
-                  </div>
+
+                    {/* Save case button */}
+                    <div style={{ marginTop: 12, display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+                      <Button C={T} variant="primary" disabled={!!savedCaseId} onClick={saveCase}>
+                        {savedCaseId ? "✓ কেস সংরক্ষিত হয়েছে" : "এই কেসটি সংরক্ষণ করুন"}
+                      </Button>
+                      {savedCaseId && <span style={{ fontSize: 11, color: T.success }}>আইডি: {savedCaseId}</span>}
+                    </div>
+                  </>
                 )}
-
-                {/* modelLimitations */}
-                <div
-                  style={{
-                    fontSize: 10,
-                    color: T.textLight,
-                    marginTop: 12,
-                    padding: 8,
-                    background: T.bgMuted,
-                    borderRadius: 8,
-                    lineHeight: 1.5,
-                  }}
-                >
-                  ⚠ সীমাবদ্ধতা: {result.merged.modelLimitations.join(" · ")}
-                </div>
-
-                {/* Save case button */}
-                <div style={{ marginTop: 12, display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-                  <Button C={T} variant="primary" disabled={!!savedCaseId} onClick={saveCase}>
-                    {savedCaseId ? "✓ কেস সংরক্ষিত হয়েছে" : "এই কেসটি সংরক্ষণ করুন"}
-                  </Button>
-                  {savedCaseId && <span style={{ fontSize: 11, color: T.success }}>আইডি: {savedCaseId}</span>}
-                </div>
               </>
             )}
           </div>

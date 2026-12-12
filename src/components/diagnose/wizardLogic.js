@@ -412,8 +412,8 @@ export function diagnose({ cropId, partId, partIds, symptomTypeId, symptomIds, l
   // canonical symptom + organ contributes its Bangla label; "নিশ্চিত নই"
   // contributes nothing (honest "no evidence").
   const userSymptoms = [
-    ...canonicalSymptomIds.map((id) => symptomLabelBn(id)),
-    ...organIds.map((id) => PARTS.find((p) => p.id === id)?.bn),
+    ...engineSymptomIds.map((id) => symptomLabelBn(id)),
+    ...leafLocalizationLabelsBn(patternIds),
   ].filter(Boolean);
   const dbScores = scoreCropDbCandidates(selection.cropDbKey, userSymptoms);
 
