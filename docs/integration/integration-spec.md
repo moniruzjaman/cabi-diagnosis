@@ -10,7 +10,7 @@
 
 - **CABI Diagnosis** is the authoritative field diagnosis workflow and owner of canonical disease references.
 - **Diagnostic Field Guide** is the offline Bangla reference book and manual symptom-comparison companion.
-- **Diagnosis Assistant** is the visual identification training and quiz companion.\n- **KrishiAI Web / KWI** (`web.krishiai.live`) provides optional weather-derived crop-risk context; it does not own or confirm plant diagnoses.
+- **Diagnosis Assistant** is the visual identification training and quiz companion.\n- **KrishiAI Web / KWI** (`web.krishiai.live`) provides optional weather-derived crop-risk context; it does not own or confirm plant diagnoses.\n- **KrishiAI Web / KWI** (`web.krishiai.live`) provides optional weather-derived crop-risk context; it does not own or confirm plant diagnoses.
 
 All three applications remain independently deployable. Cross-app integration is optional navigation plus a small context payload, not a shared application runtime.
 
@@ -22,7 +22,7 @@ All three applications remain independently deployable. Cross-app integration is
 4. Unknown IDs must be rejected or safely ignored with a user-readable explanation. Never silently map an unknown value to another crop or disease.
 5. Consumers pin a versioned JSON snapshot. No live shared database is required.
 6. CABI is the source of truth for canonical disease references; Field Guide owns chapter/page references; Assistant owns training exercise IDs.
-7. Do not send photographs, GPS coordinates, farmer identity, phone numbers, access tokens or free-form personal data through the cross-app contract.\n8. KWI weather context is an advisory snapshot only: scores are heuristics, not probabilities or disease confirmation; consumers must display source and freshness.\n9. Weather context may contain district IDs but never exact coordinates or free-text location. Existing numbering below is retained as policy references.
+7. Do not send photographs, GPS coordinates, farmer identity, phone numbers, access tokens or free-form personal data through the cross-app contract.\n8. KWI weather context is an advisory snapshot only: scores are heuristics, not probabilities or disease confirmation; consumers must display source and freshness.\n9. Weather context may contain district IDs but never exact coordinates or free-text location.\n8. KWI weather context is an advisory snapshot only: scores are heuristics, not probabilities or disease confirmation; consumers must display source and freshness.\n9. Weather context may contain district IDs but never exact coordinates or free-text location. Existing numbering below is retained as policy references.
 8. No companion app may create or mark a CABI case as synced.
 9. Every app must continue to work if the other two apps are unavailable.
 10. Route adapters must respect each app's actual base path and routing model.
@@ -41,7 +41,7 @@ Minimum interoperable context:
 - `context.symptomIds` (optional array)
 - `context.causeGroupIds` (optional array)
 - `context.guideReference` (optional page/chapter reference)
-- `returnTo` (optional enum, never an arbitrary URL)\n- `context.weatherContext` (optional, bounded KWI summary: provider, fetch time, freshness, district/crop/stage IDs, heuristic scores and risk-category IDs)
+- `returnTo` (optional enum, never an arbitrary URL)\n- `context.weatherContext` (optional, bounded KWI summary: provider, fetch time, freshness, district/crop/stage IDs, heuristic scores and risk-category IDs)\n- `context.weatherContext` (optional, bounded KWI summary: provider, fetch time, freshness, district/crop/stage IDs, heuristic scores and risk-category IDs)
 
 A context may contain only the IDs needed for the next user action. Avoid sending a full diagnostic record between applications.
 
