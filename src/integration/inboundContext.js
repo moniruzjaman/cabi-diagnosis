@@ -284,7 +284,7 @@ export function parseInboundContext(input, opts = {}) {
     const provider = seen.get("weatherprovider");
     const fetchedAt = seen.get("weatherfetchedat");
     const freshness = seen.get("weatherfreshness");
-    const validDate = typeof fetchedAt === "string" && /^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?(?:Z|[+-]\\d{2}:\\d{2})$/.test(fetchedAt) && !Number.isNaN(Date.parse(fetchedAt));
+    const validDate = typeof fetchedAt === "string" && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/.test(fetchedAt) && !Number.isNaN(Date.parse(fetchedAt));
     if (source !== "web.krishiai.live") errors.push("weatherContext is accepted only from web.krishiai.live");
     if (provider !== "open-meteo") errors.push("weatherContext requires weatherProvider=open-meteo");
     if (!validDate) errors.push("weatherContext requires a valid weatherFetchedAt date-time");
