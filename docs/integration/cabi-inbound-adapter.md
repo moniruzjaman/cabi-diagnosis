@@ -12,7 +12,7 @@
 > or `index.html` ever reference the adapter before approval. Intended wiring
 > after approval is specified in §3 below.
 
-**Contract:** Diagnostic Context Contract v1 (`1.0.0`, draft — owner review required)
+**Contract:** Diagnostic Context Contract v1 (`1.1.0`, draft — registry and UI approval still required)
 **Snapshots pinned:** `docs/integration/crop-registry-v1.json` (1.1.0-draft), `docs/integration/symptom-registry-v1.json` (1.0.0-draft)
 **Module:** `src/integration/inboundContext.js` (+ `src/integration/contractSnapshot.js`)
 **Tests:** `src/intelligence/__tests__/inboundContext.test.mjs`
@@ -29,7 +29,7 @@
 | Parameter | Validation | Result field |
 |---|---|---|
 | `v` | must be `1.0.0` if present | `context.schemaVersion` |
-| `source` | one of the three app IDs, ≠ `cabi-diagnosis` | `context.sourceApp` |
+| `source` | one of the four app IDs, ≠ `cabi-diagnosis` | `context.sourceApp` |
 | `cropId` | canonical ID or known alias → canonical (crop-registry snapshot); ambiguous/unknown rejected | `context.cropId` (+ `cropSeason` for rice seasons) |
 | `plantPartId` | `^[a-z][a-z0-9_]{1,63}$` | `context.plantPartId` |
 | `symptomIds` | comma list, ≤20, each in symptom-registry snapshot; unknown → warning (error in `strict`) | `context.symptomIds` |
@@ -38,7 +38,7 @@
 | `trainingTopicId` | `^[a-z][a-z0-9_-]{1,63}$` | `context.trainingTopicId` |
 | `returnTo` | app ID enum only. Any URL/path-shaped value (`/`, `:`, `.`, `%2f`, `http`) is rejected | `returnTo` |
 
-Anything not listed above lands in `ignoredParams` and is never interpreted.
+| `weather*` | Optional KWI snapshot fields; accepted only from `web.krishiai.live`; scores 0–100 and risk categories are allowlisted | `context.weatherContext` |\n\nAnything not listed above lands in `ignoredParams` and is never interpreted.
 
 ## 3. Actual route entry points (documentation duty, integration spec §5)
 
@@ -60,3 +60,4 @@ CABI is a tab-driven Vite SPA (no router library). The app entry point is `index
 1. `tomato` is model-coverage-validated but absent from `crop-registry-v1.json`; the adapter accepts it (`contractSnapshot.CROP_IDS`). Registry entry pending owner review.
 2. 177 further selector crops carry phase-1 local derived IDs (`canonicalCrops.DERIVED_CROPS`); they are NOT accepted as inbound `cropId` values until the registry publishes them (the inbound allowlist is the registry-backed 24 + tomato).
 3. Contract is `1.0.0` draft: the adapter enforces the draft semantics but the UI wiring stays off until approval.
+\n\n## 6. KWI weather-context extension (v1.1 draft)\n\n`web.krishiai.live` is an allowlisted source application. Its optional weather summary is parsed only when the source is `web.krishiai.live` and includes a valid provider, ISO timestamp and freshness marker. Optional district/crop/stage IDs, bounded heuristic scores and the 14 known KWI risk categories are validated. Exact coordinates, raw weather payloads, images, identities and free text remain outside the contract.\n\nThis does not turn on startup prefill or any automatic diagnosis action. CABI continues to own the diagnosis; KWI data is contextual evidence only and must never independently confirm a disease or prescribe a spray.\n
