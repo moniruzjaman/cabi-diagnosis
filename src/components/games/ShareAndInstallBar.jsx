@@ -14,7 +14,7 @@ export default function ShareAndInstallBar({ C = lightThemeFull }) {
   const [canInstall, setCanInstall] = useState(false);
   const [dismissed, setDismissed] = useState(false);
   const [shared, setShared] = useState(false);
-  const APP_URL = "https://cabi-diagnosis.vercel.app";
+  const APP_URL = "https://cabi.krishiai.live";
   const SHARE_TEXT =
     "🌾 উদ্ভিদ গোয়েন্দা — কৃষকের সহজ রোগ নির্ণয় অ্যাপ! CABI Plantwise প্রোটোকল দিয়ে ফসলের রোগ চিনুন।";
 
