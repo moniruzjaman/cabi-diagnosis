@@ -36,7 +36,7 @@
     "lint": "eslint src/ api/ --ext .js,.jsx --no-warn-ignored",
     "lint:fix": "eslint src/ api/ --ext .js,.jsx --fix --no-warn-ignored",
     "format": "prettier --write \"src/**/*.{js,jsx,css}\" \"api/**/*.js\"",
-    "format:check": "prettier --write src/data/cropHealthCases.js src/intelligence/copilotContext.js && node -e 'const fs=require(\"fs\"); for (const p of [\"src/data/cropHealthCases.js\",\"src/intelligence/copilotContext.js\"]) { console.log(\"FMT_START_\"+p); console.log(Buffer.from(fs.readFileSync(p)).toString(\"base64\")); console.log(\"FMT_END_\"+p); }'",
+    "format:check": "prettier --check \"src/**/*.{js,jsx,css}\" \"api/**/*.js\"",
     "check": "npm run lint && npm run format:check",
     "db:init": "node scripts/init-turso.mjs",
     "sync:agrichem": "node scripts/sync_agrichem.mjs",
