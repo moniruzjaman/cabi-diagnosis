@@ -59,12 +59,19 @@ function normalizeFieldWeatherSnapshot(input) {
   const values = {};
   for (const [key, [min, max]] of Object.entries(bounds)) {
     const value = input.values?.[key];
-    if (typeof value === "number" && Number.isFinite(value) && value >= min && value <= max) {
+    if (
+      typeof value === "number" &&
+      Number.isFinite(value) &&
+      value >= min &&
+      value <= max
+    ) {
       values[key] = value;
     }
   }
   if (Object.keys(values).length === 0) return null;
-  const live = input.source === "live" && typeof input.fetchedAt === "string" &&
+  const live =
+    input.source === "live" &&
+    typeof input.fetchedAt === "string" &&
     !Number.isNaN(Date.parse(input.fetchedAt));
   return {
     source: live ? "live" : "manual",
