@@ -88,6 +88,7 @@ export default function DiagnosisContextPanel({ context, pool, weatherState = "i
   const crop = context.crop || {};
   const geo = context.geo || {};
   const risk = context.risk || {};
+  const fieldWeather = context.fieldWeather || null;
   const limitations = Array.isArray(context.modelLimitations) ? context.modelLimitations : [];
 
   const blockStyle = {
@@ -261,6 +262,36 @@ export default function DiagnosisContextPanel({ context, pool, weatherState = "i
           </div>
         )}
       </div>
+
+      {/* Field weather observations — manual readings are shown but not converted into a risk score */}
+      {fieldWeather && (
+        <div style={blockStyle}>
+          <div style={blockTitle}>🌦️ মাঠের আবহাওয়া</div>
+          <div style={lineStyle}>
+            উৎস: {fieldWeather.source === "live" ? "Open-Meteo লাইভ" : "ব্যবহারকারীর দেওয়া পর্যবেক্ষণ"}
+          </div>
+          {[
+            ["তাপমাত্রা", fieldWeather.values?.temperatureC, "°C"],
+            ["আর্দ্রতা", fieldWeather.values?.humidity, "%"],
+            ["গত ২৪ ঘণ্টার বৃষ্টি", fieldWeather.values?.rainfall24h, " mm"],
+            ["পাতা ভেজা", fieldWeather.values?.leafWetnessHours, " ঘণ্টা"],
+            ["বাতাসের গতি", fieldWeather.values?.windSpeed, " km/h"],
+          ]
+            .filter(([, value]) => typeof value === "number" && Number.isFinite(value))
+            .map(([label, value, unit]) => (
+              <div key={label} style={lineStyle}>
+                {label}: {value}
+                {unit}
+              </div>
+            ))}
+          {fieldWeather.fetchedAt && (
+            <div style={mutedLine}>তথ্য আনার সময়: {new Date(fieldWeather.fetchedAt).toLocaleString("bn-BD")}</div>
+          )}
+          <div style={mutedLine}>
+            এই পর্যবেক্ষণ সহায়ক তথ্য; হাতে দেওয়া মান থেকে স্বয়ংক্রিয় ঝুঁকি স্কোর তৈরি করা হয়নি।
+          </div>
+        </div>
+      )}
 
       {/* Limitations */}
       {limitations.length > 0 && (

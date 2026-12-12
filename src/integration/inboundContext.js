@@ -10,7 +10,7 @@
 //   - All IDs are validated against pinned local snapshots
 //     (contractSnapshot.js + canonicalCrops.js). Unknown IDs are reported, not
 //     silently mapped to another crop/disease.
-//   - returnTo accepts ONLY the three known app IDs — never a URL, never a
+//   - returnTo accepts ONLY the four known app IDs — never a URL, never a
 //     path. Any "/" ":" "." or protocol-shaped value is rejected.
 //   - No network, no storage, no navigation side effects: pure function.
 //
@@ -33,7 +33,7 @@ import { resolveCanonicalCrop } from "../data/canonicalCrops.js";
 
 // Documented, allowlisted query parameters (the ONLY ones read).
 export const ALLOWED_PARAMS = [
-  "v", // contract schemaVersion; defaults to "1.0.0"
+  "v", // contract schemaVersion; defaults to the pinned version
   "source", // sourceApp
   "cropId",
   "plantPartId",
@@ -43,6 +43,16 @@ export const ALLOWED_PARAMS = [
   "guidePage",
   "chapterId",
   "trainingTopicId",
+  "weatherProvider",
+  "weatherFetchedAt",
+  "weatherFreshness",
+  "weatherDistrictId",
+  "weatherCropId",
+  "weatherGrowthStage",
+  "weatherOverallRiskScore",
+  "weatherDiseaseFavorability",
+  "weatherPestFavorability",
+  "weatherRiskCategories",
   "returnTo", // app enum ONLY — never a URL
 ];
 
@@ -80,7 +90,7 @@ const ALLOWED_LOWER = new Set(ALLOWED_PARAMS.map((p) => p.toLowerCase()));
  * @returns {{
  *   ok: boolean,
  *   context: {
- *     schemaVersion: "1.0.0",
+ *     schemaVersion: "1.1.0",
  *     sourceApp: string|null,
  *     destinationApp: "cabi-diagnosis",
  *     cropId?: string,
@@ -158,12 +168,13 @@ export function parseInboundContext(input, opts = {}) {
   const returnTo = seen.get("returnto");
   let returnToOut = null;
   if (returnTo !== undefined) {
-    if (URL_LIKE.test(returnTo)) {
-      errors.push(`invalid returnTo "${returnTo}": arbitrary URLs are not accepted by this app`);
-    } else if (!APP_IDS.includes(returnTo)) {
-      errors.push(`unknown returnTo app "${returnTo}"`);
-    } else {
+    // App IDs are checked first because the approved web app ID is a domain.
+    if (APP_IDS.includes(returnTo)) {
       returnToOut = returnTo;
+    } else if (URL_LIKE.test(returnTo)) {
+      errors.push(`invalid returnTo "${returnTo}": arbitrary URLs are not accepted by this app`);
+    } else {
+      errors.push(`unknown returnTo app "${returnTo}"`);
     }
   }
 
@@ -209,7 +220,9 @@ export function parseInboundContext(input, opts = {}) {
   // ── ID-list helper ────────────────────────────────────────────────────────
   const readIdList = (paramName, knownIds, max, ctxKey) => {
     const raw = seen.get(paramName.toLowerCase());
-    if (raw === undefined) return;
+    if (raw === undefined) {
+      return;
+    }
     const ids = raw
       .split(",")
       .map((s) => s.trim())
@@ -259,6 +272,148 @@ export function parseInboundContext(input, opts = {}) {
           else errors.push(`invalid chapterId "${chapterId}"`);
         }
       }
+    }
+  }
+
+  // ── optional KWI weather context (no coordinates or personal data) ─────
+  const weatherKeys = [
+    "weatherprovider",
+    "weatherfetchedat",
+    "weatherfreshness",
+    "weatherdistrictid",
+    "weathercropid",
+    "weathergrowthstage",
+    "weatheroverallriskscore",
+    "weatherdiseasefavorability",
+    "weatherpestfavorability",
+    "weatherriskcategories",
+  ];
+  const hasWeatherContext = weatherKeys.some((key) => seen.has(key));
+  if (hasWeatherContext) {
+    const provider = seen.get("weatherprovider");
+    const fetchedAt = seen.get("weatherfetchedat");
+    const freshness = seen.get("weatherfreshness");
+    const validDate =
+      typeof fetchedAt === "string" &&
+      /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/.test(fetchedAt) &&
+      !Number.isNaN(Date.parse(fetchedAt));
+
+    if (source !== "web.krishiai.live") {
+      errors.push("weatherContext is accepted only from web.krishiai.live");
+    }
+    if (provider !== "open-meteo") {
+      errors.push("weatherContext requires weatherProvider=open-meteo");
+    }
+    if (!validDate) {
+      errors.push("weatherContext requires a valid weatherFetchedAt date-time");
+    }
+    if (!["current", "stale"].includes(freshness)) {
+      errors.push("weatherContext requires weatherFreshness=current|stale");
+    }
+
+    const weather = {};
+    if (provider === "open-meteo") {
+      weather.provider = provider;
+    }
+    if (validDate) {
+      weather.fetchedAt = fetchedAt;
+    }
+    if (["current", "stale"].includes(freshness)) {
+      weather.freshness = freshness;
+    }
+
+    const districtId = seen.get("weatherdistrictid");
+    if (districtId !== undefined) {
+      if (/^[a-z][a-z0-9_]{1,63}$/.test(districtId)) {
+        weather.districtId = districtId;
+      } else {
+        errors.push("invalid weatherDistrictId");
+      }
+    }
+
+    const weatherCropId = seen.get("weathercropid");
+    if (weatherCropId !== undefined) {
+      const resolved = resolveCanonicalCrop(weatherCropId);
+      if (resolved.ok && CROP_IDS.includes(resolved.cropId)) {
+        weather.cropId = resolved.cropId;
+      } else {
+        errors.push("unknown or unsupported weatherCropId");
+      }
+    }
+
+    const growthStage = seen.get("weathergrowthstage");
+    const growthStages = [
+      "sowing",
+      "germination",
+      "seedling",
+      "vegetative",
+      "tillering",
+      "stem_elongation",
+      "booting",
+      "heading",
+      "flowering",
+      "grain_filling",
+      "dough",
+      "ripening",
+      "harvest",
+    ];
+    if (growthStage !== undefined) {
+      if (growthStages.includes(growthStage)) {
+        weather.growthStage = growthStage;
+      } else {
+        errors.push("invalid weatherGrowthStage");
+      }
+    }
+
+    const readScore = (key, outputKey) => {
+      const raw = seen.get(key);
+      if (raw === undefined) return;
+      const value = Number(raw);
+      if (Number.isInteger(value) && value >= 0 && value <= 100) {
+        weather[outputKey] = value;
+      } else {
+        errors.push("invalid " + key);
+      }
+    };
+    readScore("weatheroverallriskscore", "overallRiskScore");
+    readScore("weatherdiseasefavorability", "diseaseFavorability");
+    readScore("weatherpestfavorability", "pestFavorability");
+
+    const categories = seen.get("weatherriskcategories");
+    const allowedRiskCategories = [
+      "disease",
+      "spray_window",
+      "irrigation",
+      "waterlogging",
+      "flood",
+      "heat_stress",
+      "cold_stress",
+      "wind_damage",
+      "harvest",
+      "lodging",
+      "pollination",
+      "seedling_stress",
+      "nutrient_loss",
+      "field_accessibility",
+    ];
+    if (categories !== undefined) {
+      const values = [
+        ...new Set(
+          categories
+            .split(",")
+            .map((value) => value.trim())
+            .filter(Boolean),
+        ),
+      ];
+      if (values.length > 14 || values.some((value) => !allowedRiskCategories.includes(value))) {
+        errors.push("invalid weatherRiskCategories");
+      } else if (values.length > 0) {
+        weather.riskCategories = values;
+      }
+    }
+
+    if (provider === "open-meteo" && validDate && ["current", "stale"].includes(freshness)) {
+      context.weatherContext = weather;
     }
   }
 

@@ -8,4 +8,4 @@ Disallow: /sw.js
 Disallow: /manifest.json
 
 # Sitemap (if available)
-# Sitemap: https://cabi-diagnosis.vercel.app/sitemap.xml
+# Sitemap: https://cabi.krishiai.live/sitemap.xml

@@ -2,7 +2,7 @@
 // (Phase 1, Workstream D).
 //
 // These constants are a LOCAL PINNED SNAPSHOT of the draft Phase 0 registries:
-//   - docs/integration/diagnostic-contract-v1.schema.json  (schemaVersion 1.0.0)
+//   - docs/integration/diagnostic-contract-v1.schema.json  (schemaVersion 1.1.0)
 //   - docs/integration/crop-registry-v1.json               (1.1.0-draft)
 //   - docs/integration/symptom-registry-v1.json            (1.0.0-draft)
 //
@@ -17,14 +17,14 @@
 
 export const CONTRACT_SNAPSHOT = {
   contract: "krishiai-diagnostic-context-contract",
-  schemaVersion: "1.0.0",
+  schemaVersion: "1.1.0",
   status: "draft-owner-review-required",
   schemaPath: "docs/integration/diagnostic-contract-v1.schema.json",
 };
 
 // Known app IDs (diagnostic-contract-v1.schema.json enums). CABI is the
 // inbound destination; it never accepts writes from companions.
-export const APP_IDS = ["cabi-diagnosis", "diagnostic-field-guide", "diagnosis-assistant"];
+export const APP_IDS = ["cabi-diagnosis", "diagnostic-field-guide", "diagnosis-assistant", "web.krishiai.live"];
 export const DESTINATION_APP = "cabi-diagnosis";
 
 // Crop IDs: the 25 canonical identities of src/data/canonicalCrops.js

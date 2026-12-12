@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/moniruzjaman/cabi-diagnosis/blob/main/docs/integration/diagnostic-contract-v1.schema.json",
   "title": "KrishiAI Diagnostic Context Contract v1",
-  "description": "Minimal, privacy-preserving navigation context shared by independently deployed KrishiAI diagnostic applications. Draft schema; owner approval required before runtime use.",
+  "description": "Minimal, privacy-preserving navigation and weather-intelligence context shared by independently deployed KrishiAI applications. Version 1.1.0 remains a draft pending final owner review of registry mappings and UI wiring.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -13,20 +13,22 @@
   ],
   "properties": {
     "schemaVersion": {
-      "const": "1.0.0"
+      "const": "1.1.0"
     },
     "sourceApp": {
       "enum": [
         "cabi-diagnosis",
         "diagnostic-field-guide",
-        "diagnosis-assistant"
+        "diagnosis-assistant",
+        "web.krishiai.live"
       ]
     },
     "destinationApp": {
       "enum": [
         "cabi-diagnosis",
         "diagnostic-field-guide",
-        "diagnosis-assistant"
+        "diagnosis-assistant",
+        "web.krishiai.live"
       ]
     },
     "createdAt": {
@@ -37,7 +39,8 @@
       "enum": [
         "cabi-diagnosis",
         "diagnostic-field-guide",
-        "diagnosis-assistant"
+        "diagnosis-assistant",
+        "web.krishiai.live"
       ]
     },
     "context": {
@@ -96,6 +99,102 @@
         "trainingTopicId": {
           "type": "string",
           "pattern": "^[a-z][a-z0-9_-]{1,63}$"
+        },
+        "weatherContext": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "provider",
+            "fetchedAt",
+            "freshness"
+          ],
+          "properties": {
+            "provider": {
+              "type": "string",
+              "enum": [
+                "open-meteo"
+              ]
+            },
+            "fetchedAt": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "freshness": {
+              "type": "string",
+              "enum": [
+                "current",
+                "stale"
+              ]
+            },
+            "districtId": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]{1,63}$"
+            },
+            "cropId": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]{1,63}$"
+            },
+            "growthStage": {
+              "type": "string",
+              "enum": [
+                "sowing",
+                "germination",
+                "seedling",
+                "vegetative",
+                "tillering",
+                "stem_elongation",
+                "booting",
+                "heading",
+                "flowering",
+                "grain_filling",
+                "dough",
+                "ripening",
+                "harvest"
+              ]
+            },
+            "overallRiskScore": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 100,
+              "description": "Heuristic index, not a probability."
+            },
+            "diseaseFavorability": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 100,
+              "description": "Weather favorability heuristic, not disease confirmation."
+            },
+            "pestFavorability": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 100,
+              "description": "Weather favorability heuristic, not pest confirmation."
+            },
+            "riskCategories": {
+              "type": "array",
+              "uniqueItems": true,
+              "maxItems": 14,
+              "items": {
+                "type": "string",
+                "enum": [
+                  "disease",
+                  "spray_window",
+                  "irrigation",
+                  "waterlogging",
+                  "flood",
+                  "heat_stress",
+                  "cold_stress",
+                  "wind_damage",
+                  "harvest",
+                  "lodging",
+                  "pollination",
+                  "seedling_stress",
+                  "nutrient_loss",
+                  "field_accessibility"
+                ]
+              }
+            }
+          }
         }
       }
     }
