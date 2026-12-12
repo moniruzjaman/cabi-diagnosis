@@ -13,6 +13,7 @@ import {
   CABI_PRACTICE_GAMES,
   EXTERNAL_SIMULATION_GAMES,
 } from "../data/learnResourceData";
+import { KRISHIAI_LEARN_CATEGORIES, KRISHIAI_LEARN_MODULES } from "../data/krishiAiLearnModules";
 
 // Lazy load the 5 CABI interactive game components
 const SymptomSpotter = React.lazy(() => import("../games/SymptomSpotter"));
@@ -697,6 +698,8 @@ export default function UnifiedLearnResourceHub({
 
   // Sub-view inside Pillar 1: "protocol" | "flowchart" | "checklist"
   const [learningSubView, setLearningSubView] = useState("protocol");
+  const [expandedQuickModule, setExpandedQuickModule] = useState(null);
+  const [quickCategory, setQuickCategory] = useState("all");
 
   // Global Search & Filtering
   const [searchQuery, setSearchQuery] = useState("");
@@ -1613,6 +1616,8 @@ export default function UnifiedLearnResourceHub({
             >
               {[
                 { id: "protocol", label: "📋 ৫-ধাপ প্রোটোকল", desc: "পূর্ণ নির্দেশিকা" },
+                { id: "webflow", label: "🧭 ওয়েব নির্ণয় ধাপ", desc: "সংক্ষিপ্ত ৫ ধাপ" },
+                { id: "quickmodules", label: "📚 দ্রুত পাঠ", desc: "KrishiAI মডিউল" },
                 { id: "flowchart", label: "🎯 সিদ্ধান্ত প্রবাহচিত্র", desc: "ইন্টারেক্টিভ গাইড" },
                 { id: "checklist", label: "📝 মাঠ চেকলিস্ট", desc: "৮-দফা পরিদর্শন" },
                 { id: "fieldcases", label: "🧑‍🌾 মাঠ-কেস শিক্ষা", desc: "আপনার অভিজ্ঞতা" },
@@ -1850,6 +1855,60 @@ export default function UnifiedLearnResourceHub({
                         </div>
                       </div>
                     )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          {/* SUB-VIEW: concise Web analyzer intake flow */}
+          {learningSubView === "webflow" && (
+            <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+              <div style={{ background: C.bgCard, border: `1px solid ${C.border}`, borderRadius: 16, padding: 14 }}>
+                <div className="ud-headline" style={{ fontWeight: 800, color: C.text, fontSize: 15 }}>ওয়েব CABI নির্ণয় ফর্মের ৫টি ধাপ</div>
+                <p style={{ color: C.textMuted, fontSize: 11.5, lineHeight: 1.6, marginTop: 5 }}>এটি দ্রুত তথ্য সংগ্রহের ধাপ। পূর্ণ মাঠ-প্রোটোকল, নমুনা যাচাই ও IPM সিদ্ধান্তের বিকল্প নয়।</p>
+              </div>
+              {WEB_ANALYZER_STEPS.map((step) => (
+                <div key={step.id} style={{ background: C.bgCard, border: `1px solid ${C.border}`, borderRadius: 14, padding: 14 }}>
+                  <div style={{ display: "flex", gap: 10, alignItems: "flex-start" }}>
+                    <div style={{ width: 30, height: 30, borderRadius: 9, background: C.primary, color: "#fff", display: "grid", placeItems: "center", fontWeight: 800, flexShrink: 0 }}>{step.number}</div>
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ fontWeight: 800, color: C.text, fontSize: 13 }}>{step.title}</div>
+                      <div style={{ color: C.textMuted, fontSize: 11, marginTop: 3, lineHeight: 1.5 }}>{step.subtitle}</div>
+                      <ul style={{ margin: "8px 0 0", paddingLeft: 18, color: C.text, fontSize: 11.5, lineHeight: 1.7 }}>
+                        {step.points.map((point, index) => <li key={index}>{point}</li>)}
+                      </ul>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {/* SUB-VIEW: concise KrishiAI learning modules */}
+          {learningSubView === "quickmodules" && (
+            <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+              <div style={{ background: C.bgCard, border: `1px solid ${C.border}`, borderRadius: 16, padding: 14 }}>
+                <div className="ud-headline" style={{ fontWeight: 800, color: C.text, fontSize: 15 }}>KrishiAI দ্রুত পাঠ</div>
+                <p style={{ color: C.textMuted, fontSize: 11.5, marginTop: 4 }}>Web KrishiAI-এর সংক্ষিপ্ত বাংলা মডিউলগুলো CABI Learning Hub-এ যুক্ত করা হয়েছে।</p>
+              </div>
+              <div style={{ display: "flex", gap: 6, overflowX: "auto", paddingBottom: 4 }}>
+                {[{ id: "all", labelBn: "সব" }, ...KRISHIAI_LEARN_CATEGORIES].map((category) => (
+                  <button key={category.id} onClick={() => setQuickCategory(category.id)} style={{ whiteSpace: "nowrap", border: `1px solid ${quickCategory === category.id ? C.primary : C.border}`, background: quickCategory === category.id ? C.primary : C.bgCard, color: quickCategory === category.id ? "#fff" : C.text, borderRadius: 999, padding: "7px 11px", fontSize: 10.5, fontWeight: 700, cursor: "pointer" }}>
+                    {category.labelBn || category.id}
+                  </button>
+                ))}
+              </div>
+              {KRISHIAI_LEARN_MODULES.filter((module) => quickCategory === "all" || module.category === quickCategory).map((module) => {
+                const expanded = expandedQuickModule === module.id;
+                return (
+                  <div key={module.id} style={{ background: C.bgCard, border: `1px solid ${C.border}`, borderRadius: 14, overflow: "hidden" }}>
+                    <button onClick={() => setExpandedQuickModule(expanded ? null : module.id)} style={{ width: "100%", padding: 13, textAlign: "left", border: "none", background: "transparent", cursor: "pointer" }}>
+                      <div style={{ color: C.text, fontWeight: 800, fontSize: 12.5 }}>{module.titleBn}</div>
+                      <div style={{ color: C.textMuted, fontSize: 11, lineHeight: 1.5, marginTop: 4 }}>{module.summaryBn}</div>
+                      <div style={{ color: C.primary, fontSize: 10, fontWeight: 700, marginTop: 5 }}>{module.durationMin} মিনিট · {module.source} · {expanded ? "বন্ধ করুন" : "বিস্তারিত দেখুন"}</div>
+                    </button>
+                    {expanded && <ul style={{ margin: 0, padding: "0 16px 14px 30px", color: C.text, fontSize: 11.5, lineHeight: 1.75 }}>{module.bodyBn.map((line, index) => <li key={index}>{line}</li>)}</ul>}
                   </div>
                 );
               })}
