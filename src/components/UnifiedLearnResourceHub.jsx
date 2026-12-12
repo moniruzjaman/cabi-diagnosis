@@ -12,6 +12,7 @@ import {
   LIBRARY_MEDIA_DATA,
   CABI_PRACTICE_GAMES,
   EXTERNAL_SIMULATION_GAMES,
+  WEB_ANALYZER_STEPS,
 } from "../data/learnResourceData";
 import { KRISHIAI_LEARN_CATEGORIES, KRISHIAI_LEARN_MODULES } from "../data/krishiAiLearnModules";
 
