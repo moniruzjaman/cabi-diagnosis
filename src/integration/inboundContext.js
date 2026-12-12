@@ -33,7 +33,7 @@ import { resolveCanonicalCrop } from "../data/canonicalCrops.js";
 
 // Documented, allowlisted query parameters (the ONLY ones read).
 export const ALLOWED_PARAMS = [
-  "v", // contract schemaVersion; defaults to "1.0.0"
+  "v", // contract schemaVersion; defaults to the pinned version
   "source", // sourceApp
   "cropId",
   "plantPartId",
@@ -168,12 +168,13 @@ export function parseInboundContext(input, opts = {}) {
   const returnTo = seen.get("returnto");
   let returnToOut = null;
   if (returnTo !== undefined) {
-    if (URL_LIKE.test(returnTo)) {
-      errors.push(`invalid returnTo "${returnTo}": arbitrary URLs are not accepted by this app`);
-    } else if (!APP_IDS.includes(returnTo)) {
-      errors.push(`unknown returnTo app "${returnTo}"`);
-    } else {
+    // App IDs are checked first because the approved web app ID is a domain.
+    if (APP_IDS.includes(returnTo)) {
       returnToOut = returnTo;
+    } else if (URL_LIKE.test(returnTo)) {
+      errors.push(`invalid returnTo "${returnTo}": arbitrary URLs are not accepted by this app`);
+    } else {
+      errors.push(`unknown returnTo app "${returnTo}"`);
     }
   }
 
