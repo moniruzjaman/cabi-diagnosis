@@ -182,6 +182,8 @@ const wrongWeatherSource = parseInboundContext("source=diagnosis-assistant&weath
 assert(!wrongWeatherSource.ok, "weather context rejected from non-KWI source");
 const badWeatherScore = parseInboundContext("source=web.krishiai.live&weatherProvider=open-meteo&weatherFetchedAt=2026-12-12T08%3A00%3A00Z&weatherFreshness=current&weatherOverallRiskScore=101");
 assert(!badWeatherScore.ok, "out-of-range KWI score rejected");
+const badWeatherTime = parseInboundContext("source=web.krishiai.live&weatherProvider=open-meteo&weatherFetchedAt=2026-12-12&weatherFreshness=current");
+assert(!badWeatherTime.ok, "date-only KWI timestamp rejected");
 const badWeatherRisk = parseInboundContext("source=web.krishiai.live&weatherProvider=open-meteo&weatherFetchedAt=2026-12-12T08%3A00%3A00Z&weatherFreshness=current&weatherRiskCategories=unknown_risk");
 assert(!badWeatherRisk.ok, "unknown KWI risk category rejected");
 
