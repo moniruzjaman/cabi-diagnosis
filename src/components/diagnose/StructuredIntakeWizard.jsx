@@ -691,7 +691,11 @@ export default function StructuredIntakeWizard({ C, onCaseCreated, coords, locat
                 ))}
               </div>
               <label style={{ display: "flex", gap: 7, alignItems: "flex-start", fontSize: 10.5, color: T.text, marginTop: 12, lineHeight: 1.5 }}>
-                <input type="checkbox" checked={confirmFieldLocation} onChange={(event) => setConfirmFieldLocation(event.target.checked)} style={{ marginTop: 2 }} />
+                <input type="checkbox" checked={confirmFieldLocation} onChange={(event) => {
+                  const checked = event.target.checked;
+                  setConfirmFieldLocation(checked);
+                  if (!checked) setWeatherState({ status: "idle", data: null, key: null });
+                }} style={{ marginTop: 2 }} />
                 <span>আমি নিশ্চিত করছি, ডিভাইসটি এখন এই আক্রান্ত ফসলের জমিতেই আছে এবং আমি এখানকার লাইভ আবহাওয়া আনতে চাই।</span>
               </label>
               <button
