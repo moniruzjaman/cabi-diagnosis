@@ -120,40 +120,80 @@ export default function StructuredIntakeWizard({ C, onCaseCreated, coords, locat
   // invented here and no district is ever defaulted.
   const position = useMemo(() => toDiagnosisPosition(coords, locationSource), [coords, locationSource]);
 
-  // Live weather for the live position — keyless Open-Meteo. The diagnosis
-  // NEVER waits for it: the wizard stays usable while it loads, and a
-  // failure shows an explicit "unavailable" state instead of a score.
+  // Weather is optional. No network request or weather-derived prior is
+  // made until the user confirms that this device is at the crop field.
   const [weatherState, setWeatherState] = useState({ status: "idle", data: null, key: null });
+  const [confirmFieldLocation, setConfirmFieldLocation] = useState(false);
+  const [manualWeather, setManualWeather] = useState({
+    temperatureC: "",
+    humidity: "",
+    rainfall24h: "",
+    leafWetnessHours: "",
+    windSpeed: "",
+  });
+  const [weatherError, setWeatherError] = useState("");
   const positionKey = position ? `${position.latitude},${position.longitude}` : null;
-
-  useEffect(() => {
-    if (!position || !positionKey) return undefined;
-    let cancelled = false;
-    fetchWeather({
-      latitude: position.latitude,
-      longitude: position.longitude,
-      name: locationName || "অবস্থান",
-      country: "BD",
-    })
-      .then((data) => {
-        if (cancelled) return;
-        setWeatherState({ status: "ready", data, key: positionKey });
-      })
-      .catch(() => {
-        if (cancelled) return;
-        // Honest failure: no weather, therefore no risk score. Nothing is
-        // invented to fill the gap.
-        setWeatherState({ status: "error", data: null, key: positionKey });
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [position, positionKey, locationName]);
-
-  // Only the weather that belongs to the CURRENT position is used — a
-  // previous position's weather is never reused.
   const weather = weatherState.key === positionKey ? weatherState.data : null;
-  const weatherStatus = !positionKey ? "idle" : weatherState.key === positionKey ? weatherState.status : "loading";
+  const weatherStatus = weatherState.key === positionKey ? weatherState.status : "idle";
+
+  const updateManualWeather = (field, value) => {
+    setManualWeather((previous) => ({ ...previous, [field]: value }));
+    setWeatherState({ status: "idle", data: null, key: null });
+    setWeatherError("");
+  };
+
+  const requestLiveFieldWeather = async () => {
+    if (!confirmFieldLocation) {
+      setWeatherError("লাইভ আবহাওয়ার আগে নিশ্চিত করুন যে ডিভাইসটি আক্রান্ত ফসলের জমিতে আছে।");
+      return;
+    }
+    if (!position || !["gps", "device_gps"].includes(position.source)) {
+      setWeatherError("নির্ভরযোগ্য GPS অবস্থান পাওয়া যায়নি। হাতে আবহাওয়ার তথ্য দিন।");
+      return;
+    }
+    if (position.accuracyMeters != null && position.accuracyMeters > 100) {
+      setWeatherError("GPS নির্ভুলতা ১০০ মিটারের বেশি। হাতে আবহাওয়ার তথ্য দিন বা নির্ভুল অবস্থান নিয়ে আবার চেষ্টা করুন।");
+      return;
+    }
+    setWeatherState({ status: "loading", data: null, key: positionKey });
+    setWeatherError("");
+    try {
+      const data = await fetchWeather({
+        latitude: position.latitude,
+        longitude: position.longitude,
+        name: locationName || "আক্রান্ত জমি",
+        country: "BD",
+      });
+      setWeatherState({ status: "ready", data, key: positionKey });
+    } catch {
+      setWeatherState({ status: "error", data: null, key: positionKey });
+      setWeatherError("লাইভ আবহাওয়া পাওয়া যায়নি। হাতে আবহাওয়ার তথ্য লিখতে পারেন; নির্ণয় থেমে থাকবে না।");
+    }
+  };
+
+  const fieldWeather = useMemo(() => {
+    const parse = (value) => value.trim() === "" ? undefined : Number(value);
+    const manual = {
+      temperatureC: parse(manualWeather.temperatureC),
+      humidity: parse(manualWeather.humidity),
+      rainfall24h: parse(manualWeather.rainfall24h),
+      leafWetnessHours: parse(manualWeather.leafWetnessHours),
+      windSpeed: parse(manualWeather.windSpeed),
+    };
+    const hasManual = Object.values(manual).some((value) => value !== undefined && Number.isFinite(value));
+    const current = weather?.current || {};
+    const values = {
+      temperatureC: manual.temperatureC ?? current.temperature,
+      humidity: manual.humidity ?? current.humidity,
+      rainfall24h: manual.rainfall24h ?? current.precipitation,
+      leafWetnessHours: manual.leafWetnessHours,
+      windSpeed: manual.windSpeed ?? current.windSpeed,
+    };
+    const hasLive = !!weather;
+    return hasManual || hasLive
+      ? { source: hasManual ? "manual" : "live", values, fetchedAt: hasLive ? weather.fetchedAt : null }
+      : null;
+  }, [manualWeather, weather]);
 
   // The crop selection resolved through the crop database.
   const cropSelection = useMemo(() => {
@@ -163,15 +203,14 @@ export default function StructuredIntakeWizard({ C, onCaseCreated, coords, locat
   }, [cropDisplay]);
 
   // One context object: crop database + live location + weather risk.
-  const context = useMemo(
-    () =>
-      buildDiagnosisContext({
-        crop: cropDisplay || null,
-        position: position || undefined,
-        weather,
-      }),
-    [cropDisplay, position, weather],
-  );
+  const context = useMemo(() => {
+    const base = buildDiagnosisContext({
+      crop: cropDisplay || null,
+      position: position || undefined,
+      weather,
+    });
+    return { ...base, fieldWeather };
+  }, [cropDisplay, position, weather, fieldWeather]);
 
   const theme = C || {};
   const T = {
@@ -298,6 +337,10 @@ export default function StructuredIntakeWizard({ C, onCaseCreated, coords, locat
     setSymptomIds([]);
     setLeafPatterns([]);
     setObservation({ distribution: null, environment: null, onset: null });
+    setManualWeather({ temperatureC: "", humidity: "", rainfall24h: "", leafWetnessHours: "", windSpeed: "" });
+    setWeatherState({ status: "idle", data: null, key: null });
+    setConfirmFieldLocation(false);
+    setWeatherError("");
     setPhotoName("");
     setSavedCaseId(null);
     setResult(null);
@@ -372,6 +415,7 @@ export default function StructuredIntakeWizard({ C, onCaseCreated, coords, locat
           observationChip("বিস্তার", OBSERVATION_DISTRIBUTIONS.find((d) => d.id === observation.distribution)?.labelBn),
           observationChip("পরিবেশ", OBSERVATION_ENVIRONMENTS.find((e) => e.id === observation.environment)?.labelBn),
           observationChip("সময়", OBSERVATION_ONSETS.find((o) => o.id === observation.onset)?.labelBn),
+          observationChip("আবহাওয়া", fieldWeather ? (fieldWeather.source === "live" ? "লাইভ" : "হাতে দেওয়া") : null),
         ].filter(Boolean)
       : null;
 
@@ -600,6 +644,53 @@ export default function StructuredIntakeWizard({ C, onCaseCreated, coords, locat
               value={observation.onset}
               onChange={(v) => setObservation((o) => ({ ...o, onset: v }))}
             />
+
+            <div style={{ marginTop: 14, padding: 12, border: `1px solid ${T.border}`, borderRadius: 12, background: T.bgMuted }}>
+              <div style={{ fontSize: 12, fontWeight: 800, color: T.text }}>🌦️ আবহাওয়ার তথ্য (ঐচ্ছিক)</div>
+              <div style={{ fontSize: 10.5, color: T.textMuted, lineHeight: 1.55, margin: "4px 0 10px" }}>
+                জানা থাকলে মাঠে মাপা বা দেখা তথ্য লিখুন। ফাঁকা মান অজানা থাকবে; অনুমান করা হবে না।
+              </div>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(130px,1fr))", gap: 8 }}>
+                {[
+                  ["temperatureC", "তাপমাত্রা (°C)", -10, 60, 0.1],
+                  ["humidity", "আর্দ্রতা (%)", 0, 100, 1],
+                  ["rainfall24h", "গত ২৪ ঘণ্টার বৃষ্টি (mm)", 0, 500, 0.1],
+                  ["leafWetnessHours", "পাতা ভেজা (ঘণ্টা)", 0, 24, 0.5],
+                  ["windSpeed", "বাতাস (km/h)", 0, 200, 0.1],
+                ].map(([field, label, min, max, step]) => (
+                  <label key={field} style={{ fontSize: 10, fontWeight: 700, color: T.textMuted }}>
+                    {label}
+                    <input
+                      type="number"
+                      min={min}
+                      max={max}
+                      step={step}
+                      value={manualWeather[field]}
+                      onChange={(event) => updateManualWeather(field, event.target.value)}
+                      placeholder="অজানা হলে ফাঁকা"
+                      style={{ display: "block", width: "100%", boxSizing: "border-box", marginTop: 4, border: `1px solid ${T.border}`, borderRadius: 8, padding: "8px 9px", background: T.bgCard, color: T.text, fontSize: 12 }}
+                    />
+                  </label>
+                ))}
+              </div>
+              <label style={{ display: "flex", gap: 7, alignItems: "flex-start", fontSize: 10.5, color: T.text, marginTop: 12, lineHeight: 1.5 }}>
+                <input type="checkbox" checked={confirmFieldLocation} onChange={(event) => setConfirmFieldLocation(event.target.checked)} style={{ marginTop: 2 }} />
+                <span>আমি নিশ্চিত করছি, ডিভাইসটি এখন এই আক্রান্ত ফসলের জমিতেই আছে এবং আমি এখানকার লাইভ আবহাওয়া আনতে চাই।</span>
+              </label>
+              <button
+                type="button"
+                onClick={requestLiveFieldWeather}
+                disabled={!confirmFieldLocation || weatherStatus === "loading"}
+                style={{ width: "100%", marginTop: 8, minHeight: 40, border: `1px solid ${T.primary}`, borderRadius: 9, background: T.bgCard, color: T.primary, fontSize: 11, fontWeight: 800, cursor: "pointer", opacity: !confirmFieldLocation || weatherStatus === "loading" ? 0.55 : 1 }}
+              >
+                {weatherStatus === "loading" ? "লাইভ আবহাওয়া আনা হচ্ছে…" : "📍 নিশ্চিত জমির অবস্থান থেকে লাইভ আবহাওয়া আনুন"}
+              </button>
+              {weather && <div style={{ fontSize: 10, color: T.success, marginTop: 6 }}>Open-Meteo · {weather.fetchedAt ? new Date(weather.fetchedAt).toLocaleString("bn-BD") : "সময় অনুপস্থিত"}</div>}
+              {weatherError && <div role="alert" style={{ fontSize: 10.5, color: T.danger, marginTop: 6 }}>{weatherError}</div>}
+              <div style={{ fontSize: 9.5, color: T.textMuted, lineHeight: 1.5, marginTop: 8 }}>
+                লাইভ আবহাওয়া শুধু নিশ্চিত GPS অবস্থানে চাওয়া হবে। আবহাওয়ার ঝুঁকি রোগ নিশ্চিত করে না; ম্যানুয়াল তথ্যও নির্ণয়ের সহায়ক প্রেক্ষাপট, একক সিদ্ধান্ত নয়।
+              </div>
+            </div>
           </div>
         )}
 
