@@ -18,6 +18,7 @@ globalThis.localStorage = {
 
 const { createCase, getCaseById, loadCases } = await import("../../data/cropHealthCases.js");
 const { resolveCanonicalCrop } = await import("../../data/canonicalCrops.js");
+const { buildCaseContext } = await import("../copilotContext.js");
 
 let pass = 0,
   fail = 0;
@@ -44,6 +45,11 @@ const wizardEvidence = {
   source: "manual",
   alternatives: [{ diseaseName: "Brown Spot", diseaseNameBn: "ব্রাউন স্পট" }],
   keySymptoms: ["পাতা", "গাছ"],
+  fieldWeather: {
+    source: "live",
+    fetchedAt: "2026-12-12T08:30:00.000Z",
+    values: { temperatureC: 29.5, humidity: 88, rainfall24h: 12, windSpeed: 5 },
+  },
   topDisease: "rice_blast",
   canonicalCropId: riceCanonical.ok ? riceCanonical.cropId : null,
   cropSeason: riceCanonical.ok ? riceCanonical.season || null : null,
@@ -71,6 +77,14 @@ assert(ev.confidencePct === 0.82, "confidencePct survives");
 assert(Array.isArray(ev.alternatives) && ev.alternatives.length === 1, "alternatives survive");
 assert(ev.alternatives[0].diseaseName === "Brown Spot", "alternative disease name survives");
 assert(Array.isArray(ev.keySymptoms) && ev.keySymptoms.join(",") === "পাতা,গাছ", "keySymptoms survive");
+assert(ev.fieldWeather?.source === "live", "field weather source survives the round-trip");
+assert(ev.fieldWeather?.values?.temperatureC === 29.5, "field weather readings survive the round-trip");
+assert(ev.fieldWeather?.fetchedAt === "2026-12-12T08:30:00.000Z", "live weather fetch time survives");
+const copilotContext = buildCaseContext(reopened);
+assert(copilotContext.includes("Open-Meteo থেকে আনা লাইভ তথ্য"), "Copilot context identifies live weather source");
+assert(copilotContext.includes("29.5°C"), "Copilot context includes the saved temperature");
+assert(copilotContext.includes("রোগ নিশ্চিত করে না"), "Copilot context preserves the weather safety boundary");
+
 
 // ── F1: the canonical identity chain reaches the saved case. ───────────────
 assert(riceCanonical.ok, "rice display resolves to a canonical id (precondition)");
