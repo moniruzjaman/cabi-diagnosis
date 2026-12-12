@@ -46,6 +46,33 @@ function nowIso() {
   return new Date().toISOString();
 }
 
+/** Keep only bounded weather observations in the local case evidence. */
+function normalizeFieldWeatherSnapshot(input) {
+  if (!input || typeof input !== "object" || Array.isArray(input)) return null;
+  const bounds = {
+    temperatureC: [-10, 60],
+    humidity: [0, 100],
+    rainfall24h: [0, 500],
+    leafWetnessHours: [0, 24],
+    windSpeed: [0, 200],
+  };
+  const values = {};
+  for (const [key, [min, max]] of Object.entries(bounds)) {
+    const value = input.values?.[key];
+    if (typeof value === "number" && Number.isFinite(value) && value >= min && value <= max) {
+      values[key] = value;
+    }
+  }
+  if (Object.keys(values).length === 0) return null;
+  const live = input.source === "live" && typeof input.fetchedAt === "string" &&
+    !Number.isNaN(Date.parse(input.fetchedAt));
+  return {
+    source: live ? "live" : "manual",
+    values,
+    fetchedAt: live ? input.fetchedAt : null,
+  };
+}
+
 // ─── Store primitives ────────────────────────────────────────────────────────
 
 function safeParse(json, fallback) {
@@ -213,7 +240,7 @@ export function createCase(input = {}) {
           // copilotContext.buildCaseContext; persisted so the field-copilot
           // chain survives save → reopen (was previously dropped here).
           topDisease: input.diagnosisEvidence.topDisease || null,
-          // A2 identity chain — the canonical crop id (and optional
+          // Optional field weather stays local to this case and is bounded before storage.\n          fieldWeather: normalizeFieldWeatherSnapshot(input.diagnosisEvidence.fieldWeather),\n          // A2 identity chain — the canonical crop id (and optional
           // season/variant) resolved once at save time so a saved case is
           // traceable to a stable identity, not just a display string.
           // Additive + optional: existing cases without these stay valid.
