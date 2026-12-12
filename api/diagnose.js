@@ -775,7 +775,7 @@ async function tryOpenRouter(messages, modelId, systemPrompt = SYSTEM_PROMPT, ex
     headers: {
       "Content-Type": "application/json",
       Authorization: `Bearer ${apiKey}`,
-      "HTTP-Referer": "https://cabi-diagnosis.vercel.app",
+      "HTTP-Referer": "https://cabi.krishiai.live",
       "X-Title": "CABI Bangladesh Crop Diagnosis",
     },
     body: JSON.stringify(body),
