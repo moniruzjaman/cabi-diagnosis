@@ -152,7 +152,9 @@ export default function StructuredIntakeWizard({ C, onCaseCreated, coords, locat
       return;
     }
     if (position.accuracyMeters != null && position.accuracyMeters > 100) {
-      setWeatherError("GPS নির্ভুলতা ১০০ মিটারের বেশি। হাতে আবহাওয়ার তথ্য দিন বা নির্ভুল অবস্থান নিয়ে আবার চেষ্টা করুন।");
+      setWeatherError(
+        "GPS নির্ভুলতা ১০০ মিটারের বেশি। হাতে আবহাওয়ার তথ্য দিন বা নির্ভুল অবস্থান নিয়ে আবার চেষ্টা করুন।",
+      );
       return;
     }
     setWeatherState({ status: "loading", data: null, key: positionKey });
@@ -662,7 +664,15 @@ export default function StructuredIntakeWizard({ C, onCaseCreated, coords, locat
               onChange={(v) => setObservation((o) => ({ ...o, onset: v }))}
             />
 
-            <div style={{ marginTop: 14, padding: 12, border: `1px solid ${T.border}`, borderRadius: 12, background: T.bgMuted }}>
+            <div
+              style={{
+                marginTop: 14,
+                padding: 12,
+                border: `1px solid ${T.border}`,
+                borderRadius: 12,
+                background: T.bgMuted,
+              }}
+            >
               <div style={{ fontSize: 12, fontWeight: 800, color: T.text }}>🌦️ আবহাওয়ার তথ্য (ঐচ্ছিক)</div>
               <div style={{ fontSize: 10.5, color: T.textMuted, lineHeight: 1.55, margin: "4px 0 10px" }}>
                 জানা থাকলে মাঠে মাপা বা দেখা তথ্য লিখুন। ফাঁকা মান অজানা থাকবে; অনুমান করা হবে না।
@@ -685,31 +695,83 @@ export default function StructuredIntakeWizard({ C, onCaseCreated, coords, locat
                       value={manualWeather[field]}
                       onChange={(event) => updateManualWeather(field, event.target.value)}
                       placeholder="অজানা হলে ফাঁকা"
-                      style={{ display: "block", width: "100%", boxSizing: "border-box", marginTop: 4, border: `1px solid ${T.border}`, borderRadius: 8, padding: "8px 9px", background: T.bgCard, color: T.text, fontSize: 12 }}
+                      style={{
+                        display: "block",
+                        width: "100%",
+                        boxSizing: "border-box",
+                        marginTop: 4,
+                        border: `1px solid ${T.border}`,
+                        borderRadius: 8,
+                        padding: "8px 9px",
+                        background: T.bgCard,
+                        color: T.text,
+                        fontSize: 12,
+                      }}
                     />
                   </label>
                 ))}
               </div>
-              <label style={{ display: "flex", gap: 7, alignItems: "flex-start", fontSize: 10.5, color: T.text, marginTop: 12, lineHeight: 1.5 }}>
-                <input type="checkbox" checked={confirmFieldLocation} onChange={(event) => {
-                  const checked = event.target.checked;
-                  setConfirmFieldLocation(checked);
-                  if (!checked) setWeatherState({ status: "idle", data: null, key: null });
-                }} style={{ marginTop: 2 }} />
-                <span>আমি নিশ্চিত করছি, ডিভাইসটি এখন এই আক্রান্ত ফসলের জমিতেই আছে এবং আমি এখানকার লাইভ আবহাওয়া আনতে চাই।</span>
+              <label
+                style={{
+                  display: "flex",
+                  gap: 7,
+                  alignItems: "flex-start",
+                  fontSize: 10.5,
+                  color: T.text,
+                  marginTop: 12,
+                  lineHeight: 1.5,
+                }}
+              >
+                <input
+                  type="checkbox"
+                  checked={confirmFieldLocation}
+                  onChange={(event) => {
+                    const checked = event.target.checked;
+                    setConfirmFieldLocation(checked);
+                    if (!checked) setWeatherState({ status: "idle", data: null, key: null });
+                  }}
+                  style={{ marginTop: 2 }}
+                />
+                <span>
+                  আমি নিশ্চিত করছি, ডিভাইসটি এখন এই আক্রান্ত ফসলের জমিতেই আছে এবং আমি এখানকার লাইভ আবহাওয়া আনতে চাই।
+                </span>
               </label>
               <button
                 type="button"
                 onClick={requestLiveFieldWeather}
                 disabled={!confirmFieldLocation || weatherStatus === "loading"}
-                style={{ width: "100%", marginTop: 8, minHeight: 40, border: `1px solid ${T.primary}`, borderRadius: 9, background: T.bgCard, color: T.primary, fontSize: 11, fontWeight: 800, cursor: "pointer", opacity: !confirmFieldLocation || weatherStatus === "loading" ? 0.55 : 1 }}
+                style={{
+                  width: "100%",
+                  marginTop: 8,
+                  minHeight: 40,
+                  border: `1px solid ${T.primary}`,
+                  borderRadius: 9,
+                  background: T.bgCard,
+                  color: T.primary,
+                  fontSize: 11,
+                  fontWeight: 800,
+                  cursor: "pointer",
+                  opacity: !confirmFieldLocation || weatherStatus === "loading" ? 0.55 : 1,
+                }}
               >
-                {weatherStatus === "loading" ? "লাইভ আবহাওয়া আনা হচ্ছে…" : "📍 নিশ্চিত জমির অবস্থান থেকে লাইভ আবহাওয়া আনুন"}
+                {weatherStatus === "loading"
+                  ? "লাইভ আবহাওয়া আনা হচ্ছে…"
+                  : "📍 নিশ্চিত জমির অবস্থান থেকে লাইভ আবহাওয়া আনুন"}
               </button>
-              {weather && <div style={{ fontSize: 10, color: T.success, marginTop: 6 }}>Open-Meteo · {weather.fetchedAt ? new Date(weather.fetchedAt).toLocaleString("bn-BD") : "সময় অনুপস্থিত"}</div>}
-              {weatherError && <div role="alert" style={{ fontSize: 10.5, color: T.danger, marginTop: 6 }}>{weatherError}</div>}
+              {weather && (
+                <div style={{ fontSize: 10, color: T.success, marginTop: 6 }}>
+                  Open-Meteo ·{" "}
+                  {weather.fetchedAt ? new Date(weather.fetchedAt).toLocaleString("bn-BD") : "সময় অনুপস্থিত"}
+                </div>
+              )}
+              {weatherError && (
+                <div role="alert" style={{ fontSize: 10.5, color: T.danger, marginTop: 6 }}>
+                  {weatherError}
+                </div>
+              )}
               <div style={{ fontSize: 9.5, color: T.textMuted, lineHeight: 1.5, marginTop: 8 }}>
-                লাইভ আবহাওয়া শুধু নিশ্চিত GPS অবস্থানে চাওয়া হবে। আবহাওয়ার ঝুঁকি রোগ নিশ্চিত করে না; ম্যানুয়াল তথ্যও নির্ণয়ের সহায়ক প্রেক্ষাপট, একক সিদ্ধান্ত নয়।
+                লাইভ আবহাওয়া শুধু নিশ্চিত GPS অবস্থানে চাওয়া হবে। আবহাওয়ার ঝুঁকি রোগ নিশ্চিত করে না; ম্যানুয়াল তথ্যও
+                নির্ণয়ের সহায়ক প্রেক্ষাপট, একক সিদ্ধান্ত নয়।
               </div>
             </div>
           </div>
