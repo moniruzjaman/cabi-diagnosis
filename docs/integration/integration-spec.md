@@ -4,7 +4,7 @@
 **Version:** 1.1.0-draft  
 **Status:** Draft for owner review; not yet frozen  
 **Owner:** CABI Diagnosis repository  
-**Last reviewed:** 2026-11-26
+**Last reviewed:** 2026-12-12
 
 ## 1. Product boundaries
 
@@ -122,7 +122,7 @@ If a later workflow requires transmitting additional data, it needs a separate e
 
 The optional `weatherContext` block is accepted only when `sourceApp` is `web.krishiai.live`. It is deliberately a compact snapshot, not a second weather API or a full weather payload. Supported values are Open-Meteo provider ID, ISO fetch timestamp, current/stale marker, optional district/crop/growth-stage IDs, 0–100 heuristic scores, and up to 14 KWI risk-category IDs.
 
-CABI must treat this as supporting context only. It must not raise a disease candidate to confirmed, replace symptom evidence, trigger a pesticide recommendation, or override a missing/uncertain diagnosis. The receiver must label source and freshness. No coordinates, photos, identities, notes, or arbitrary URLs are allowed.
+The source-app value is a routing claim, not authentication; a query-string payload is user-editable and must not be treated as verified provenance.\n\nCABI must treat this as supporting context only. It must not raise a disease candidate to confirmed, replace symptom evidence, trigger a pesticide recommendation, or override a missing/uncertain diagnosis. The receiver must label source and freshness. No coordinates, photos, identities, notes, or arbitrary URLs are allowed.
 
 The parser/schema extension is not UI auto-wiring. Existing startup guard remains until the owner separately approves the route UX and end-to-end flow.
 
