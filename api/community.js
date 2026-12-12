@@ -159,7 +159,7 @@ async function sendFeedbackEmailNotification(item) {
       </div>
       <div style="padding:12px 20px;border-top:1px solid #e5e7eb;text-align:center;font-size:11px;color:#9ca3af;">
         উদ্ভিদ গোয়েন্দা (Plant Detective) · CABI Plantwise · DAE Bangladesh<br>
-        <a href="https://cabi.krishiai.live">cabi-diagnosis.vercel.app</a>
+        <a href="https://cabi.krishiai.live">cabi.krishiai.live</a>
       </div>
     </div>
   `;
