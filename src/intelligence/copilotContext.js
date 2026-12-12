@@ -76,15 +76,25 @@ export function buildCaseContext(caseObj) {
       ["windSpeed", "বাতাসের গতি", " km/h"],
     ];
     const readings = labels
-      .filter(([key]) => typeof fieldWeather.values[key] === "number" && Number.isFinite(fieldWeather.values[key]))
+      .filter(
+        ([key]) =>
+          typeof fieldWeather.values[key] === "number" &&
+          Number.isFinite(fieldWeather.values[key]),
+      )
       .map(([key, label, unit]) => `${label} ${fieldWeather.values[key]}${unit}`);
     if (readings.length) {
-      const source = fieldWeather.source === "live" ? "Open-Meteo থেকে আনা লাইভ তথ্য" : "ব্যবহারকারীর হাতে দেওয়া মাঠ পর্যবেক্ষণ";
-      const fetched = fieldWeather.source === "live" && fieldWeather.fetchedAt
-        ? `, সংগ্রহের সময় ${fieldWeather.fetchedAt}`
-        : "";
+      const source =
+        fieldWeather.source === "live"
+          ? "Open-Meteo থেকে আনা লাইভ তথ্য"
+          : "ব্যবহারকারীর হাতে দেওয়া মাঠ পর্যবেক্ষণ";
+      const fetched =
+        fieldWeather.source === "live" && fieldWeather.fetchedAt
+          ? `, সংগ্রহের সময় ${fieldWeather.fetchedAt}`
+          : "";
       parts.push(`মাঠের আবহাওয়া (${source}${fetched}): ${readings.join(", ")}`);
-      parts.push("আবহাওয়ার তথ্য সহায়ক প্রেক্ষাপট মাত্র; এটি রোগ নিশ্চিত করে না এবং একা কীটনাশক ব্যবহারের কারণ নয়।");
+      parts.push(
+        "আবহাওয়ার তথ্য সহায়ক প্রেক্ষাপট মাত্র; এটি রোগ নিশ্চিত করে না এবং একা কীটনাশক ব্যবহারের কারণ নয়।",
+      );
     }
   }
 
