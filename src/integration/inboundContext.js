@@ -221,8 +221,8 @@ export function parseInboundContext(input, opts = {}) {
   const readIdList = (paramName, knownIds, max, ctxKey) => {
     const raw = seen.get(paramName.toLowerCase());
     if (raw === undefined) {
-        return;
-      }
+      return;
+    }
     const ids = raw
       .split(",")
       .map((s) => s.trim())
