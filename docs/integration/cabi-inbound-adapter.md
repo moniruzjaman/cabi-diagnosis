@@ -1,12 +1,12 @@
 # CABI Inbound Context Adapter — Phase 1 implementation notes
 
-**Status:** Implemented as a validated pure module; UI auto-wiring intentionally deferred until the draft contract is approved by the owner.
+**Status:** Implemented as a validated pure module; KWI weather-summary parsing is available, while UI auto-wiring remains deferred pending final route and registry review.
 
 > **Limitation (Phase 1 review, documented explicitly):** the inbound context
 > PARSER ships and is fully tested, but it is **NOT wired into any UI or app
 > startup path** in Phase 1. No code reads query parameters on launch, so an
 > inbound deep link currently has **no automatic effect** on the diagnose form.
-> This separation is deliberate — the contract is a draft (`1.0.0`) and the
+> This separation is deliberate — the contract is a draft (`1.1.0`) and the
 > owner has not approved the wiring semantics. Enforcement: a CI regression
 > guard (`inboundContext.test.mjs` §9) fails if `src/main.jsx`, `src/App.jsx`
 > or `index.html` ever reference the adapter before approval. Intended wiring
@@ -28,7 +28,7 @@
 
 | Parameter | Validation | Result field |
 |---|---|---|
-| `v` | must be `1.0.0` if present | `context.schemaVersion` |
+| `v` | must be `1.1.0` if present | `context.schemaVersion` |
 | `source` | one of the four app IDs, ≠ `cabi-diagnosis` | `context.sourceApp` |
 | `cropId` | canonical ID or known alias → canonical (crop-registry snapshot); ambiguous/unknown rejected | `context.cropId` (+ `cropSeason` for rice seasons) |
 | `plantPartId` | `^[a-z][a-z0-9_]{1,63}$` | `context.plantPartId` |
@@ -36,9 +36,11 @@
 | `causeGroupIds` | comma list, ≤20, each of `pest/fungal/bacterial/viral/nutrition/water` | `context.causeGroupIds` |
 | `guideId` + `guidePage` (+ `chapterId`) | both required together; page 1..10000; treated as an opaque Field Guide reference (never resolved locally) | `context.guideReference` |
 | `trainingTopicId` | `^[a-z][a-z0-9_-]{1,63}$` | `context.trainingTopicId` |
-| `returnTo` | app ID enum only. Any URL/path-shaped value (`/`, `:`, `.`, `%2f`, `http`) is rejected | `returnTo` |
+| `returnTo` | app ID enum only. Non-enum URL/path-shaped values are rejected; `web.krishiai.live` is accepted as an app ID | `returnTo` |
 
-| `weather*` | Optional KWI snapshot fields; accepted only from `web.krishiai.live`; scores 0–100 and risk categories are allowlisted | `context.weatherContext` |\n\nAnything not listed above lands in `ignoredParams` and is never interpreted.
+| `weather*` | Optional KWI snapshot fields; accepted only from `web.krishiai.live`; scores 0–100 and risk categories are allowlisted | `context.weatherContext` |
+
+Anything not listed above lands in `ignoredParams` and is never interpreted.
 
 ## 3. Actual route entry points (documentation duty, integration spec §5)
 
@@ -59,5 +61,11 @@ CABI is a tab-driven Vite SPA (no router library). The app entry point is `index
 
 1. `tomato` is model-coverage-validated but absent from `crop-registry-v1.json`; the adapter accepts it (`contractSnapshot.CROP_IDS`). Registry entry pending owner review.
 2. 177 further selector crops carry phase-1 local derived IDs (`canonicalCrops.DERIVED_CROPS`); they are NOT accepted as inbound `cropId` values until the registry publishes them (the inbound allowlist is the registry-backed 24 + tomato).
-3. Contract is `1.0.0` draft: the adapter enforces the draft semantics but the UI wiring stays off until approval.
-\n\n## 6. KWI weather-context extension (v1.1 draft)\n\n`web.krishiai.live` is an allowlisted source application. Its optional weather summary is parsed only when the source is `web.krishiai.live` and includes a valid provider, ISO timestamp and freshness marker. Optional district/crop/stage IDs, bounded heuristic scores and the 14 known KWI risk categories are validated. Exact coordinates, raw weather payloads, images, identities and free text remain outside the contract.\n\nThis does not turn on startup prefill or any automatic diagnosis action. CABI continues to own the diagnosis; KWI data is contextual evidence only and must never independently confirm a disease or prescribe a spray.\n
+3. Contract is `1.1.0` draft: the adapter enforces the draft semantics but the UI wiring stays off until route and registry review is complete.
+
+
+## 6. KWI weather-context extension (v1.1 draft)
+
+`web.krishiai.live` is an allowlisted source application. Its optional weather summary is parsed only when the source is `web.krishiai.live` and includes a valid provider, ISO timestamp and freshness marker. Optional district/crop/stage IDs, bounded heuristic scores and the 14 known KWI risk categories are validated. Exact coordinates, raw weather payloads, images, identities and free text remain outside the contract.
+
+This does not turn on startup prefill or any automatic diagnosis action. CABI continues to own the diagnosis; KWI data is contextual evidence only and must never independently confirm a disease or prescribe a spray.
