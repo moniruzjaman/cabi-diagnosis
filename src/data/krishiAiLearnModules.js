@@ -1,7 +1,7 @@
 // Compact Bangla-first learning modules shared from KrishiAI Web.
 // Keep sources visible; verify crop-specific recommendations against current DAE/BARI/BRRI guidance.
 
-export const KRISHIAI_LEARN_CATEGORIES: { id: LearnCategory; labelBn: string; labelEn: string }[] = [
+export const KRISHIAI_LEARN_CATEGORIES = [
   { id: "cabi", labelBn: "CABI প্রোটোকল", labelEn: "CABI protocol" },
   { id: "ipm", labelBn: "সমন্বিত বালাই ব্যবস্থাপনা", labelEn: "IPM" },
   { id: "rice", labelBn: "ধান", labelEn: "Rice" },
@@ -11,7 +11,7 @@ export const KRISHIAI_LEARN_CATEGORIES: { id: LearnCategory; labelBn: string; la
   { id: "resistance", labelBn: "প্রতিরোধ ব্যবস্থাপনা", labelEn: "Resistance" },
 ];
 
-export const KRISHIAI_LEARN_MODULES: LearnModule[] = [
+export const KRISHIAI_LEARN_MODULES = [
   {
     id: "cabi-exclusion",
     category: "cabi",
