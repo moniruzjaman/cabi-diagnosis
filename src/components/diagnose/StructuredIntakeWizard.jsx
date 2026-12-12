@@ -204,7 +204,7 @@ export default function StructuredIntakeWizard({ C, onCaseCreated, coords, locat
     };
     const hasLive = !!weather;
     return hasManual || hasLive
-      ? { source: hasManual ? "manual" : "live", values, fetchedAt: hasLive ? weather.fetchedAt : null }
+      ? { source: hasManual ? "manual" : "live", values, fetchedAt: hasManual ? null : hasLive ? weather.fetchedAt : null }
       : null;
   }, [manualWeather, weather]);
 
@@ -219,11 +219,11 @@ export default function StructuredIntakeWizard({ C, onCaseCreated, coords, locat
   const context = useMemo(() => {
     const base = buildDiagnosisContext({
       crop: cropDisplay || null,
-      position: position || undefined,
+      position: confirmFieldLocation ? position || undefined : undefined,
       weather,
     });
     return { ...base, fieldWeather };
-  }, [cropDisplay, position, weather, fieldWeather]);
+  }, [cropDisplay, position, weather, fieldWeather, confirmFieldLocation]);
 
   const theme = C || {};
   const T = {
