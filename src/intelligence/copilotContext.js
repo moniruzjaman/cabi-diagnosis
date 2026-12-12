@@ -63,6 +63,31 @@ export function buildCaseContext(caseObj) {
   if (dxTop) parts.push(`রোগ নিদর্শন ${dxTop}`);
   else if (dxName) parts.push(`রোগ নিদর্শন ${dxName}`);
 
+  // Field readings are advisory context for follow-up advice, not a disease
+  // score. The source and fetch time are retained so the copilot can explain
+  // whether values were observed manually or fetched live.
+  const fieldWeather = caseObj.diagnosisEvidence?.fieldWeather;
+  if (fieldWeather && fieldWeather.values && typeof fieldWeather.values === "object") {
+    const labels = [
+      ["temperatureC", "তাপমাত্রা", "°C"],
+      ["humidity", "আপেক্ষিক আর্দ্রতা", "%"],
+      ["rainfall24h", "গত ২৪ ঘণ্টার বৃষ্টি", " mm"],
+      ["leafWetnessHours", "পাতা ভেজা থাকার সময়", " ঘণ্টা"],
+      ["windSpeed", "বাতাসের গতি", " km/h"],
+    ];
+    const readings = labels
+      .filter(([key]) => typeof fieldWeather.values[key] === "number" && Number.isFinite(fieldWeather.values[key]))
+      .map(([key, label, unit]) => `${label} ${fieldWeather.values[key]}${unit}`);
+    if (readings.length) {
+      const source = fieldWeather.source === "live" ? "Open-Meteo থেকে আনা লাইভ তথ্য" : "ব্যবহারকারীর হাতে দেওয়া মাঠ পর্যবেক্ষণ";
+      const fetched = fieldWeather.source === "live" && fieldWeather.fetchedAt
+        ? `, সংগ্রহের সময় ${fieldWeather.fetchedAt}`
+        : "";
+      parts.push(`মাঠের আবহাওয়া (${source}${fetched}): ${readings.join(", ")}`);
+      parts.push("আবহাওয়ার তথ্য সহায়ক প্রেক্ষাপট মাত্র; এটি রোগ নিশ্চিত করে না এবং একা কীটনাশক ব্যবহারের কারণ নয়।");
+    }
+  }
+
   if (parts.length === 0) return "";
 
   return `সক্রিয় কেস প্রসঙ্গ: ${parts.join(", ")}। এই প্রসঙ্গে উত্তর দিন।`;
