@@ -248,7 +248,8 @@ export function createCase(input = {}) {
           // chain survives save → reopen (was previously dropped here).
           topDisease: input.diagnosisEvidence.topDisease || null,
           // Optional field weather stays local to this case and is bounded before storage.
-          fieldWeather: normalizeFieldWeatherSnapshot(input.diagnosisEvidence.fieldWeather),\n          // A2 identity chain — the canonical crop id (and optional
+          fieldWeather: normalizeFieldWeatherSnapshot(input.diagnosisEvidence.fieldWeather),
+          // A2 identity chain — the canonical crop id (and optional
           // season/variant) resolved once at save time so a saved case is
           // traceable to a stable identity, not just a display string.
           // Additive + optional: existing cases without these stay valid.
