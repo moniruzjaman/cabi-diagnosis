@@ -157,6 +157,7 @@ Keep these identities distinct:
 
 | Canonical ID | Source/display name | Meaning |
 |---|---|---|
+| `capsicum_bell` | মিষ্টি মরিচ | Bell/sweet pepper |
 | `chili` | মরিচ | Chilli pepper |
 | `ornamental_pepper` | অর্নামেন্টাল মরিচ | Ornamental pepper |
 | `black_pepper` | গোলমরিচ | Black pepper |
@@ -168,6 +169,8 @@ Do not use bare `pepper` as a universal alias. If an incoming label says only "p
 Inspected the source repository's three PlantVillage `class_names.json` files, `predict.py`, `train_model.py`, `download_pretrained_model.py` and `dataset_paths.py`.
 
 - The three PlantVillage label files contain the same ordered 15 classes.
+- The output classes cover bell pepper (2), potato (3) and tomato (10).
+- The exact pepper labels are `Pepper__bell___Bacterial_spot` and `Pepper__bell___healthy`; they support bell pepper only.
 - The source repo's ViT entry has no confirmed ordered 13-class label map in the inspected evidence. Its crop mapping must remain unverified until the exact model artifact and labels are recovered and checked.
 - Model-reported/sample evaluation is not evidence of Bangladesh field accuracy.
 
