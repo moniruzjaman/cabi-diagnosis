@@ -147,7 +147,16 @@ function Pill({ children, bg, fg }) {
 
 // ─── Case list ───────────────────────────────────────────────────────────────
 
-function CaseList({ C, cases, diagnosisHistory = [], onOpen, onCreate, insightsCount, onRefresh }) {
+function CaseList({
+  C,
+  cases,
+  diagnosisHistory = [],
+  onOpen,
+  onCreate,
+  onCreateFromHistory,
+  insightsCount,
+  onRefresh,
+}) {
   const dueCount = getDueReminders().length;
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
@@ -223,6 +232,27 @@ function CaseList({ C, cases, diagnosisHistory = [], onOpen, onCreate, insightsC
                     {entry.resultPreview || entry.diseaseNameBn || entry.diseaseName || "নির্ণয়ের বিবরণ সংরক্ষিত নেই"}
                     {entry.district ? ` · ${entry.district.split("/")[0].trim()}` : ""}
                   </div>
+                  <button
+                    type="button"
+                    disabled={!entry.crop?.trim()}
+                    onClick={() => onCreateFromHistory?.(entry)}
+                    style={{
+                      marginTop: 8,
+                      width: "100%",
+                      minHeight: 40,
+                      padding: "7px 10px",
+                      textAlign: "left",
+                      borderRadius: 8,
+                      border: `1px solid ${C.border}`,
+                      background: C.bgCard,
+                      color: entry.crop?.trim() ? C.primary : C.textLight,
+                      fontSize: 11,
+                      fontWeight: 700,
+                      cursor: entry.crop?.trim() ? "pointer" : "not-allowed",
+                    }}
+                  >
+                    এই নির্ণয় থেকে নতুন রিপোর্ট শুরু করুন
+                  </button>
                 </div>
               ))}
           </div>
@@ -372,7 +402,7 @@ function NewCaseForm({ C, onCreated, onCancel, seed }) {
     season: seed?.season || "",
     growthStage: "",
     severity: "moderate",
-    notes: "",
+    notes: seed?.notes || "",
     photoConsent: false,
     lat: seed?.lat ?? null,
     lon: seed?.lon ?? null,
@@ -396,6 +426,8 @@ function NewCaseForm({ C, onCreated, onCancel, seed }) {
       initialSeverity: sev.id,
       initialSeverityPct: sev.pct,
       initialNotes: f.notes,
+      initialSymptoms: seed?.initialSymptoms || "",
+      diagnosisEvidence: seed?.diagnosisEvidence || null,
       photoConsent: f.photoConsent,
     });
     onCreated(c.id);
@@ -404,6 +436,21 @@ function NewCaseForm({ C, onCreated, onCancel, seed }) {
   return (
     <form onSubmit={submit} style={{ display: "flex", flexDirection: "column", gap: 12 }}>
       <Card C={C} icon="🆕" title="নতুন সমস্যা নথিভুক্ত করুন">
+        {seed?.fromDiagnosisHistory && (
+          <div
+            style={{
+              marginBottom: 10,
+              padding: 10,
+              borderRadius: 10,
+              background: C.bgInfo || C.bgMuted,
+              color: C.text,
+              fontSize: 11,
+              lineHeight: 1.6,
+            }}
+          >
+            <b>পূর্বের নির্ণয় থেকে রিপোর্ট তৈরি হচ্ছে।</b> মূল ইতিহাসের রেকর্ড অপরিবর্তিত থাকবে। সংরক্ষণের আগে তথ্য যাচাই ও প্রয়োজনমতো সম্পাদনা করুন।
+          </div>
+        )}
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
           <div>
             <label style={labelStyle(C)}>ফসল *</label>
@@ -1495,8 +1542,42 @@ function buildTimeline(c) {
 export default function CaseManager({ C, seedCase, openCaseId, diagnosisHistory = [], onCaseCreated, onInsightAdded }) {
   const [view, setView] = useState("list"); // list | new | detail
   const [openId, setOpenId] = useState(null);
+  const [newCaseSeed, setNewCaseSeed] = useState(null);
   const [, setTick] = useState(0);
   const refresh = () => setTick((t) => t + 1);
+
+  // Convert a historical diagnosis into a new, editable follow-up report.
+  // The original diagnosis-history entry is read-only and is never modified.
+  const startReportFromHistory = (entry) => {
+    const crop = entry.crop?.split("/")[0]?.trim() || "";
+    const diagnosisText =
+      entry.resultPreview || entry.diseaseNameBn || entry.diseaseName || "";
+    const diseaseNameBn = entry.diseaseNameBn || "";
+    const diseaseName = entry.diseaseName || "";
+    setNewCaseSeed({
+      fromDiagnosisHistory: true,
+      crop,
+      district: entry.district?.split("/")[0]?.trim() || "",
+      notes: [
+        entry.date ? `পূর্বের নির্ণয়ের তারিখ: ${entry.date}` : "",
+        diagnosisText ? `পূর্বের নির্ণয়: ${diagnosisText}` : "",
+      ].filter(Boolean).join("\n"),
+      initialSymptoms: "",
+      diagnosisEvidence:
+        diseaseName || diseaseNameBn
+          ? {
+              diseaseName,
+              diseaseNameBn,
+              source: entry.fromServer ? "ai" : "manual",
+              provider: entry.fromServer
+                ? "server diagnosis history"
+                : "local diagnosis history",
+              keySymptoms: [],
+            }
+          : null,
+    });
+    setView("new");
+  };
 
   // Auto-seed: arriving from a diagnosis result with "Save to Case".
   // Mirrors the set-state-in-effect pattern used in App.jsx for
@@ -1528,8 +1609,13 @@ export default function CaseManager({ C, seedCase, openCaseId, diagnosisHistory 
     return (
       <NewCaseForm
         C={C}
-        onCancel={() => setView("list")}
+        seed={newCaseSeed}
+        onCancel={() => {
+          setNewCaseSeed(null);
+          setView("list");
+        }}
         onCreated={(id) => {
+          setNewCaseSeed(null);
           setOpenId(id);
           setView("detail");
           refresh();
@@ -1545,6 +1631,7 @@ export default function CaseManager({ C, seedCase, openCaseId, diagnosisHistory 
             C={C}
             cases={cases}
             diagnosisHistory={diagnosisHistory}
+            onCreateFromHistory={startReportFromHistory}
             insightsCount={insights.length}
             onRefresh={refresh}
             onCreate={() => setView("new")}
@@ -1574,6 +1661,7 @@ export default function CaseManager({ C, seedCase, openCaseId, diagnosisHistory 
       C={C}
       cases={cases}
       diagnosisHistory={diagnosisHistory}
+      onCreateFromHistory={startReportFromHistory}
       insightsCount={insights.length}
       onRefresh={refresh}
       onCreate={() => setView("new")}

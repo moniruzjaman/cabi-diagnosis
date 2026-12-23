@@ -589,6 +589,7 @@ export default function UdbhidGoenda() {
       "pesticide",
       "identification",
       "history",
+      "library",
       "settings",
     ]);
     return requested && known.has(requested)
@@ -847,10 +848,13 @@ export default function UdbhidGoenda() {
         if (data.diagnoses && data.diagnoses.length > 0) {
           setHistory((prev) => {
             const serverHistory = data.diagnoses.map((d) => ({
+              id: d.id || d.createdAt || undefined,
               crop: d.crop || "",
               district: d.district || "",
               date: d.createdAt ? new Date(d.createdAt).toLocaleDateString("bn-BD") : "",
-              resultPreview: d.diseaseName || d.diseaseNameBn || "",
+              diseaseName: d.diseaseName || "",
+              diseaseNameBn: d.diseaseNameBn || "",
+              resultPreview: d.diseaseNameBn || d.diseaseName || "",
               fromServer: true,
             }));
             // Merge with localStorage history, deduplicating
