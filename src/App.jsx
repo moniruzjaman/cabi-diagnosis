@@ -1,4 +1,21 @@
-import { useState, useRef, useEffect, useCallback } from "react";
+import { useState, useRef, useEffect, useCallback, lazy, Suspense } from "react";
+import {
+  Menu,
+  X,
+  Home,
+  Microscope,
+  ClipboardList,
+  UserRound,
+  BookOpen,
+  LayoutGrid,
+  CalendarDays,
+  Radar,
+  ShieldCheck,
+  Pill,
+  Compass,
+  Settings,
+  Info,
+} from "lucide-react";
 
 import { diagnoseOffline, enrichDiagnosisWithImages } from "./offline/index";
 import VitSuggestions from "./offline/VitSuggestions";
@@ -14,7 +31,7 @@ import {
 } from "./data/cropDiseases";
 import CropCalendarDashboard from "./components/CropCalendarDashboard";
 import OnboardingFlow from "./components/OnboardingFlow";
-import StructuredIntakeWizard from "./components/diagnose/StructuredIntakeWizard.jsx";
+const StructuredIntakeWizard = lazy(() => import("./components/diagnose/StructuredIntakeWizard.jsx"));
 import OutbreakList from "./components/OutbreakList";
 import UnifiedLearnResourceHub from "./components/UnifiedLearnResourceHub";
 import PesticideNextPortal from "./components/PesticideNextPortal.jsx";
@@ -28,7 +45,8 @@ import {
   SprayingWidget,
   WeatherBar,
 } from "./components/ui/index.js";
-import CaseManager from "./components/cases/CaseManager.jsx";
+const CaseManager = lazy(() => import("./components/cases/CaseManager.jsx"));
+const ProfileTab = lazy(() => import("./components/ProfileTab.jsx"));
 import IdentificationWorkspace from "./components/IdentificationWorkspace.jsx";
 import PreventionPlan from "./components/cases/PreventionPlan.jsx";
 import RiskRadarWidget from "./components/cases/RiskRadarWidget.jsx";
@@ -116,11 +134,12 @@ const GLOBAL_STYLE = `
     --c-glow-color: rgba(26,138,94,0.3);
     --c-glow-color-strong: rgba(26,138,94,0.6);
     --c-nav-height: 60px;
+    --c-safe-bottom: env(safe-area-inset-bottom, 0px);
     --c-font-scale: 1;
   }
   *{box-sizing:border-box;margin:0;padding:0}
   html{scroll-behavior:smooth}
-  body{font-family:var(--c-font-sans);background:var(--c-bg);color:var(--c-text);overflow-x:hidden;-webkit-tap-highlight-color:transparent;padding-bottom:calc(var(--c-nav-height) + 8px);font-size:calc(16px * var(--c-font-scale))}
+  body{font-family:var(--c-font-sans);background:var(--c-bg);color:var(--c-text);overflow-x:hidden;-webkit-tap-highlight-color:transparent;padding-bottom:calc(var(--c-nav-height) + var(--c-safe-bottom) + 8px);font-size:calc(16px * var(--c-font-scale))}
   @keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
   @keyframes spin{from{transform:rotate(0)}to{transform:rotate(360deg)}}
   @keyframes fadeIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
@@ -137,12 +156,39 @@ const GLOBAL_STYLE = `
   button:active{transform:scale(0.97)}
   .ud-headline{font-family:var(--c-font-headline)}
   .ud-editorial-shadow{box-shadow:var(--c-shadow-md)}
-  .bottom-nav{position:fixed;bottom:0;left:0;right:0;z-index:200;background:var(--c-bg-header);border-top:1px solid var(--c-border);display:flex;justify-content:space-around;align-items:center;height:var(--c-nav-height);padding:0 4px;box-shadow:0 -2px 12px rgba(0,0,0,0.06)}
-  .bottom-nav-item{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;flex:1;padding:6px 4px;border:none;background:none;cursor:pointer;border-radius:12px;transition:all .2s;color:var(--c-text-light);font-size:10px;font-weight:500;position:relative}
+  .bottom-nav{position:fixed;bottom:0;left:0;right:0;z-index:200;background:var(--c-bg-header);border-top:1px solid var(--c-border);display:flex;justify-content:space-around;align-items:stretch;height:calc(var(--c-nav-height) + var(--c-safe-bottom));padding:6px 6px var(--c-safe-bottom);box-shadow:0 -2px 12px rgba(0,0,0,0.06)}
+  .bottom-nav-item{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;flex:1;padding:4px 2px;border:none;background:none;cursor:pointer;border-radius:12px;transition:all .2s;color:var(--c-text-light);font-size:10px;font-weight:500;position:relative;min-width:0}
   .bottom-nav-item.active{color:var(--c-primary);font-weight:700}
-  .bottom-nav-item .nav-icon{font-size:22px;transition:transform .2s}
-  .bottom-nav-item.active .nav-icon{transform:scale(1.1)}
-  .bottom-nav-item.active::before{content:'';position:absolute;top:-1px;left:50%;transform:translateX(-50%);width:32px;height:3px;background:var(--c-primary);border-radius:0 0 4px 4px}
+  .bottom-nav-item .nav-icon{display:flex;align-items:center;justify-content:center;width:44px;height:28px;border-radius:10px;transition:all .2s;color:inherit}
+  .bottom-nav-item.active .nav-icon{background:var(--c-primary);color:#fff}
+  @media (hover:hover){.bottom-nav-item:not(.active):hover{color:var(--c-text)}.bottom-nav-item:not(.active):hover .nav-icon{background:var(--c-bg-muted)}}
+  /* ── Drawer (navigation menu): Home + every secondary tool ── */
+  .drawer-overlay{position:fixed;inset:0;z-index:490;background:rgba(15,23,42,.45);backdrop-filter:blur(2px);animation:fadeIn .18s ease both}
+  .drawer{position:fixed;top:0;bottom:0;left:0;z-index:500;width:min(86vw,340px);display:flex;flex-direction:column;background:var(--c-bg-header);border-right:1px solid var(--c-border);box-shadow:var(--c-shadow-lg);animation:drawerIn .24s cubic-bezier(.2,.8,.2,1) both}
+  @keyframes drawerIn{from{transform:translateX(-102%)}to{transform:translateX(0)}}
+  .drawer-scroll{flex:1;overflow-y:auto;padding:8px 10px 14px}
+  .drawer-item{display:flex;align-items:center;gap:12px;width:100%;padding:10px 12px;border:none;background:none;cursor:pointer;border-radius:12px;text-align:left;color:var(--c-text);transition:background .15s,color .15s;min-height:48px}
+  .drawer-item .drawer-icon{display:flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:10px;background:var(--c-bg-muted);color:var(--c-text-light);flex-shrink:0;transition:all .15s}
+  .drawer-item.active{background:var(--c-bg-muted);background:color-mix(in srgb,var(--c-primary) 12%,transparent);color:var(--c-primary)}
+  .drawer-item.active .drawer-icon{background:var(--c-primary);color:#fff}
+  .drawer-item .drawer-text{display:flex;flex-direction:column;gap:1px;min-width:0}
+  .drawer-item .drawer-label{font-size:13.5px;font-weight:600;line-height:1.3}
+  .drawer-item .drawer-desc{font-size:10.5px;color:var(--c-text-light);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  @media (hover:hover){.drawer-item:hover{background:var(--c-bg-muted)}.drawer-item:not(.active):hover .drawer-icon{color:var(--c-primary)}}
+  .drawer-group{font-size:9.5px;font-weight:800;letter-spacing:.8px;text-transform:uppercase;color:var(--c-text-light);margin:14px 10px 4px}
+  .drawer-foot{padding:10px 16px;border-top:1px solid var(--c-border);font-size:9.5px;color:var(--c-text-light);line-height:1.5}
+  /* ── Hover tooltip: full text for large/truncated labels (fine pointers only) ── */
+  .has-tip{position:relative}
+  .has-tip.below::after{bottom:auto;top:calc(100% + 8px)}
+  @media (max-width:420px){.hd-sub{display:none}}
+  /* Compact header on small phones: idle sync text + disabled manual-sync hide */
+  @media (max-width:460px){.sync-idle{display:none}.sync-chip button:disabled{display:none}}
+  @media (hover:hover) and (pointer:fine){
+    .has-tip::after{content:attr(data-tip);position:absolute;left:0;bottom:calc(100% + 8px);z-index:600;background:#0f172a;color:#fff;font-size:11px;font-weight:500;line-height:1.45;padding:7px 10px;border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.25);white-space:normal;max-width:300px;width:max-content;opacity:0;transform:translateY(4px);pointer-events:none;transition:opacity .15s ease,transform .15s ease;text-align:left}
+    .has-tip:hover::after{opacity:1;transform:translateY(0)}
+  }
+  /* Narrow windows: tooltips would overflow horizontally — labels already fit there */
+  @media (max-width:500px){.has-tip::after{display:none}}
   .hero-leaf{position:absolute;font-size:80px;opacity:.07;animation:leafFloat 6s ease-in-out infinite}
 
   /* Reduced motion support (Accessibility §8) */
@@ -165,14 +211,7 @@ const GLOBAL_STYLE = `
   /* Tablet (≥640px) */
   @media (min-width: 640px) {
     :root {
-      --c-nav-height: 70px;
-    }
-    .bottom-nav {
-      height: var(--c-nav-height);
-      max-width: 720px;
-      margin: 0 auto;
-      border-radius: 16px 16px 0 0;
-      box-shadow: 0 -4px 20px rgba(0,0,0,0.1);
+      --c-nav-height: 64px;
     }
     .bottom-nav-item {
       font-size: 11px;
@@ -219,7 +258,7 @@ const GLOBAL_STYLE = `
   /* Desktop (≥1100px) */
   @media (min-width: 1100px) {
     :root {
-      --c-nav-height: 70px;
+      --c-nav-height: 64px;
     }
 
     /* Centered container with max width */
@@ -236,7 +275,7 @@ const GLOBAL_STYLE = `
       position: fixed;
       left: 50%;
       right: auto;
-      bottom: 16px;
+      bottom: calc(12px + var(--c-safe-bottom));
       top: auto;
       width: min(calc(100vw - 32px), 760px);
       max-width: 760px;
@@ -267,35 +306,16 @@ const GLOBAL_STYLE = `
       font-size: 19px;
       flex-shrink: 0;
     }
-    .bottom-nav-item.active::before {
-      display: none;
-    }
-    .bottom-nav-item.active::after {
-      content: '';
-      position: absolute;
-      left: 50%;
-      bottom: 2px;
-      transform: translateX(-50%);
-      width: 34px;
-      height: 3px;
-      background: var(--c-primary);
-      border-radius: 4px;
+    .drawer {
+      width: 360px;
     }
 
     /* Main content uses the full desktop width; reserve space for the floating bar. */
     .main-content {
       margin-left: 0;
       padding: 24px;
-      padding-bottom: 104px;
+      padding-bottom: calc(96px + var(--c-safe-bottom));
       min-height: 100vh;
-    }
-
-    .more-tools-panel {
-      left: 50% !important;
-      right: auto !important;
-      bottom: 94px !important;
-      width: min(calc(100vw - 32px), 760px);
-      transform: translateX(-50%);
     }
 
     /* Three-column dashboard */
@@ -549,8 +569,35 @@ Prefer one of: Rice, Potato, Tomato, Brinjal, Mustard, Jute, Mango, Banana, Whea
 Do not include markdown, prose, or extra keys.`;
 
 export default function UdbhidGoenda() {
-  const [activeTab, setActiveTab] = useState("home");
-  const [moreOpen, setMoreOpen] = useState(false);
+  // PWA deep link: /?tab=… opens that section on first paint (manifest shortcuts).
+  // Ids mirrored from navTabs/secondaryTabs, which are defined below the state.
+  const [activeTab, setActiveTab] = useState(() => {
+    const requested = new URLSearchParams(window.location.search).get("tab");
+    const known = new Set([
+      "home",
+      "guide",
+      "game",
+      "diagnose",
+      "cases",
+      "profile",
+      "case-management",
+      "learn",
+      "more",
+      "calendar",
+      "risk",
+      "prevent",
+      "pesticide",
+      "identification",
+      "history",
+      "settings",
+    ]);
+    return requested && known.has(requested)
+      ? requested === "cases" || requested === "history" || requested === "library"
+        ? "case-management"
+        : requested
+      : "home";
+  });
+  const [drawerOpen, setDrawerOpen] = useState(false);
   const [copilotOpen, setCopilotOpen] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false);
   const [step, setStep] = useState(1);
@@ -675,9 +722,6 @@ export default function UdbhidGoenda() {
     }
   });
   const C = darkMode ? darkThemeFull : lightThemeFull;
-
-  // Phase 5 — structured intake wizard overlay (Diagnose tab)
-  const [showWizard, setShowWizard] = useState(false);
 
   // Onboarding
   const [showOnboarding, setShowOnboarding] = useState(() => {
@@ -1709,7 +1753,7 @@ ${offlineResult.ipmRecommendations.prevention.map((item, idx) => `${idx + 1}. ${
       case "monitor":
       case "evaluate":
         setCaseSeed(null);
-        setActiveTab("cases");
+        setActiveTab("case-management");
         break;
       case "learn":
         setActiveTab("learn");
@@ -1765,29 +1809,26 @@ ${offlineResult.ipmRecommendations.prevention.map((item, idx) => `${idx + 1}. ${
       thumbnail: thumb,
       photoConsent: false, // explicit per-case consent is collected in CaseManager
     });
-    setActiveTab("cases");
+    setActiveTab("case-management");
   };
 
-  // ─── Simplified navigation: 5 clear destinations for farmers ──────────────
-  // Secondary tools stay available from “আরও” so the primary journey remains
-  // easy to scan on small screens.
+  // ─── Primary navigation: diagnosis, learning, reports, and more ─────────────
+  // Keep follow-up work visible; optional personal details stay in the More drawer.
   const navTabs = [
-    { id: "home", label: "হোম", icon: "🏠" },
-    { id: "diagnose", label: "শনাক্ত", icon: "🔬" },
-    { id: "cases", label: "কেস", icon: "📋" },
-    { id: "learn", label: "শিখুন", icon: "📖" },
-    { id: "more", label: "আরও", icon: "☰" },
+    { id: "diagnose", label: "শনাক্ত", Icon: Microscope },
+    { id: "learn", label: "শিখুন", Icon: BookOpen },
+    { id: "case-management", label: "আমার রিপোর্ট", Icon: ClipboardList },
+    { id: "more", label: "আরও", Icon: LayoutGrid },
   ];
-  // Secondary tools grouped for scannability (plan §7.5 "better grouped
-  // secondary tools"). Groups preserve first-appearance order.
+  // Secondary tools grouped for scannability. Groups preserve first-appearance order.
   const secondaryTabs = [
-    { id: "calendar", label: "মৌসুম ও আবহাওয়া", icon: "📅", desc: "ফসলের সময়, দাম ও রোগের ঝুঁকি", group: "পরিকল্পনা ও ঝুঁকি" },
-    { id: "risk", label: "ঝুঁকি রাডার", icon: "⚠️", desc: "আপনার এলাকার ঝুঁকি প্রোফাইল", group: "পরিকল্পনা ও ঝুঁকি" },
-    { id: "prevent", label: "প্রতিরোধ পরিকল্পনা", icon: "🛡️", desc: "রোগ হওয়ার আগেই পরিকল্পনা করুন", group: "পরিকল্পনা ও ঝুঁকি" },
-    { id: "pesticide", label: "নিরাপদ বালাইনাশক", icon: "💊", desc: "নিবন্ধিত পণ্য ও নিরাপত্তা", group: "শনাক্তকরণ ও নিরাপদ প্রয়োগ" },
-    { id: "identification", label: "চিত্র ও মাঠ শনাক্তকরণ", icon: "🧭", desc: "ছবি দেখে শিখুন, OSM মানচিত্রে ক্ষেত চিহ্নিত করুন", group: "শনাক্তকরণ ও নিরাপদ প্রয়োগ" },
-    { id: "history", label: "পুরনো রিপোর্ট", icon: "🕘", desc: "আগের নির্ণয় ও শেখা", group: "ইতিহাস ও শেখা" },
-    { id: "settings", label: "সেটিংস", icon: "⚙️", desc: "লেখার আকার, থিম ও অ্যাপ সেটিংস", group: "সেটিংস" },
+    { id: "profile", label: "প্রোফাইল ও পরিচিতি", icon: "👤", Icon: UserRound, desc: "ঐচ্ছিক পরিচিতি ও পছন্দ; অ্যাকাউন্ট বাধ্যতামূলক নয়", group: "ব্যক্তিগত তথ্য" },
+    { id: "calendar", label: "মৌসুম ও আবহাওয়া", icon: "📅", Icon: CalendarDays, desc: "ফসলের সময়, দাম ও রোগের ঝুঁকি", group: "পরিকল্পনা ও ঝুঁকি" },
+    { id: "risk", label: "ঝুঁকি রাডার", icon: "⚠️", Icon: Radar, desc: "আপনার এলাকার ঝুঁকি প্রোফাইল", group: "পরিকল্পনা ও ঝুঁকি" },
+    { id: "prevent", label: "প্রতিরোধ পরিকল্পনা", icon: "🛡️", Icon: ShieldCheck, desc: "রোগ হওয়ার আগেই পরিকল্পনা করুন", group: "পরিকল্পনা ও ঝুঁকি" },
+    { id: "pesticide", label: "নিরাপদ বালাইনাশক", icon: "💊", Icon: Pill, desc: "নিবন্ধিত পণ্য ও নিরাপত্তা", group: "শনাক্তকরণ ও নিরাপদ প্রয়োগ" },
+    { id: "identification", label: "চিত্র ও মাঠ শনাক্তকরণ", icon: "🧭", Icon: Compass, desc: "ছবি দেখে শিখুন, OSM মানচিত্রে ক্ষেত চিহ্নিত করুন", group: "শনাক্তকরণ ও নিরাপদ প্রয়োগ" },
+    { id: "settings", label: "সেটিংস", icon: "⚙️", Icon: Settings, desc: "লেখার আকার, থিম ও অ্যাপ সেটিংস", group: "সেটিংস" },
   ];
   const toolGroups = secondaryTabs.reduce((acc, t) => {
     let g = acc.find((x) => x.label === t.group);
@@ -1799,8 +1840,8 @@ ${offlineResult.ipmRecommendations.prevention.map((item, idx) => `${idx + 1}. ${
     return acc;
   }, []);
   const navigateFromJourney = (journeyId) => {
-    const destination = { detect: "diagnose", treat: "prevent", monitor: "cases", learn: "learn" }[journeyId] || "home";
-    setMoreOpen(false);
+    const destination = { detect: "diagnose", treat: "prevent", monitor: "case-management", learn: "learn" }[journeyId] || "home";
+    setDrawerOpen(false);
     setActiveTab(destination);
   };
   const feedbackContext =
@@ -1829,6 +1870,21 @@ ${offlineResult.ipmRecommendations.prevention.map((item, idx) => `${idx + 1}. ${
           : activeTab === "learn"
             ? "Learn section: Protocol, games & resources"
             : "General app feedback";
+
+  // Drawer a11y: Esc closes it; body scroll locks while it is open.
+  useEffect(() => {
+    if (!drawerOpen) return;
+    const onKey = (e) => {
+      if (e.key === "Escape") setDrawerOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [drawerOpen]);
 
   return (
     <div style={{ minHeight: "100svh", background: C.bg, width: "100%", display: "flex", flexDirection: "column" }}>
@@ -1861,6 +1917,33 @@ ${offlineResult.ipmRecommendations.prevention.map((item, idx) => `${idx + 1}. ${
                 gap: 10,
               }}
             >
+              {/* Drawer trigger — Home & every secondary tool live in the drawer */}
+              <button
+                type="button"
+                onClick={() => setDrawerOpen(true)}
+                aria-label="মেনু খুলুন"
+                aria-expanded={drawerOpen}
+                title="মেনু"
+                style={{
+                  flexShrink: 0,
+                  width: 40,
+                  height: 40,
+                  borderRadius: 10,
+                  border: "none",
+                  cursor: "pointer",
+                  padding: 0,
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  background: "transparent",
+                  color: C.text,
+                  transition: "background .2s",
+                }}
+                onMouseEnter={(e) => (e.currentTarget.style.background = C.bgMuted)}
+                onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}
+              >
+                <Menu size={22} strokeWidth={2} />
+              </button>
               {/* Home icon button — quick navigate to home */}
               <button
                 onClick={() => setActiveTab("home")}
@@ -1889,6 +1972,8 @@ ${offlineResult.ipmRecommendations.prevention.map((item, idx) => `${idx + 1}. ${
                 />
               </button>
               <div
+                className="has-tip below"
+                data-tip="Plant Detective · CABI Plantwise · বাংলাদেশ"
                 style={{
                   flex: 1,
                   minWidth: 0,
@@ -1896,11 +1981,11 @@ ${offlineResult.ipmRecommendations.prevention.map((item, idx) => `${idx + 1}. ${
                   alignItems: "center",
                   gap: 8,
                   whiteSpace: "nowrap",
-                  overflow: "hidden",
                 }}
               >
                 <div
-                  className="ud-headline"
+                  className="ud-headline has-tip below"
+                  data-tip="উদ্ভিদ গোয়েন্দা — CABI Plantwise প্রোটোকলে ফসলের রোগ নির্ণয়"
                   style={{
                     color: C.primary,
                     fontWeight: 800,
@@ -1914,11 +1999,13 @@ ${offlineResult.ipmRecommendations.prevention.map((item, idx) => `${idx + 1}. ${
                 </div>
                 {!isGameTab && (
                   <span
+                    className="hd-sub"
                     style={{
                       color: C.textMuted,
                       fontSize: 10.5,
                       letterSpacing: 0.2,
                       fontWeight: 500,
+                      minWidth: 0,
                       overflow: "hidden",
                       textOverflow: "ellipsis",
                     }}
@@ -1949,51 +2036,7 @@ ${offlineResult.ipmRecommendations.prevention.map((item, idx) => `${idx + 1}. ${
               </button>
               {/* Global sync status indicator (Accessibility §8: sync pending indicator) */}
               <SyncStatusChip C={C} />
-              {/* System information (About) */}
-              <button
-                onClick={() => setAboutOpen(true)}
-                aria-label="System information"
-                title="সিস্টেম তথ্য"
-                style={{
-                  flexShrink: 0,
-                  width: 36,
-                  height: 36,
-                  borderRadius: 10,
-                  border: `1px solid ${C.border}`,
-                  background: C.bgMuted,
-                  cursor: "pointer",
-                  fontSize: 15,
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  color: C.text,
-                }}
-              >
-                ℹ️
-              </button>
-              {activeTab !== "home" && (
-                <button
-                  onClick={() => setActiveTab("home")}
-                  aria-label="Go home"
-                  style={{
-                    flexShrink: 0,
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 4,
-                    background: C.bgMuted,
-                    border: `1px solid ${C.border}`,
-                    borderRadius: 10,
-                    color: C.primary,
-                    padding: "6px 10px",
-                    cursor: "pointer",
-                    fontSize: 12,
-                    fontWeight: 700,
-                  }}
-                >
-                  <span style={{ fontSize: 14 }}>🏠</span>
-                  <span style={{ fontSize: 11 }}>হোম</span>
-                </button>
-              )}
+              {/* System information lives in the drawer footer; Home lives in the drawer. */}
               {step === 2 && result && (
                 <button
                   onClick={reset}
@@ -2013,7 +2056,6 @@ ${offlineResult.ipmRecommendations.prevention.map((item, idx) => `${idx + 1}. ${
                   🔁 নতুন
                 </button>
               )}
-              {!isGameTab && <ShareAndInstallBar />}
             </div>
           </div>
 
@@ -2051,25 +2093,35 @@ ${offlineResult.ipmRecommendations.prevention.map((item, idx) => `${idx + 1}. ${
                   onOpenCase={(id) => {
                     setCaseSeed(null);
                     setCaseViewId(id);
-                    setActiveTab("cases");
+                    setActiveTab("case-management");
                   }}
                   onOpenLearn={() => setActiveTab("learn")}
                 />
               )}
 
-              {/* ── CASES tab — Crop Health Case Management (MONITOR + EVALUATE) ── */}
-              {activeTab === "cases" && (
+              {/* ── PROFILE tab — local profile + optional Google account consent ── */}
+              {activeTab === "profile" && (
+                <Suspense fallback={<div role="status" style={{ padding: 24, color: C.textMuted }}>প্রোফাইল লোড হচ্ছে…</div>}>
+                  <ProfileTab C={C} onOpenCases={() => setActiveTab("case-management")} />
+                </Suspense>
+              )}
+
+              {/* ── MY REPORTS — saved cases, monitoring, evaluation and learning ── */}
+              {activeTab === "case-management" && (
                 <div style={{ animation: "fadeIn .3s ease" }}>
-                  <CaseManager
+                  <Suspense fallback={<div role="status" style={{ padding: 24, color: C.textMuted }}>আমার রিপোর্ট লোড হচ্ছে…</div>}>
+                    <CaseManager
                     C={C}
                     seedCase={caseSeed}
                     openCaseId={caseViewId}
+                    diagnosisHistory={history}
                     onCaseCreated={() => {
                       setCaseSeed(null);
                       refreshCaseData();
                     }}
                     onInsightAdded={() => refreshCaseData()}
-                  />
+                    />
+                  </Suspense>
                 </div>
               )}
 
@@ -2140,79 +2192,24 @@ ${offlineResult.ipmRecommendations.prevention.map((item, idx) => `${idx + 1}. ${
               {/* ── DIAGNOSE ─────────────────────────────────────────────── */}
               {activeTab === "diagnose" && (
                 <div>
-                  {/* Phase 5 — structured 5-step intake wizard entry */}
-                  <button
-                    onClick={() => setShowWizard(true)}
-                    style={{
-                      width: "100%",
-                      padding: "12px 16px",
-                      borderRadius: 12,
-                      border: `1px solid ${C.primary}`,
-                      background: C.bgCard,
-                      color: C.primary,
-                      fontSize: 13.5,
-                      fontWeight: 800,
-                      cursor: "pointer",
-                      marginBottom: 10,
-                    }}
-                  >
-                    🧩 ৬ ধাপে নির্ণয় করুন →
-                  </button>
-                  {showWizard && (
-                    <div
-                      style={{
-                        position: "fixed",
-                        inset: 0,
-                        background: "rgba(0,0,0,0.55)",
-                        zIndex: 9998,
-                        display: "flex",
-                        alignItems: "flex-start",
-                        justifyContent: "center",
-                        padding: 12,
-                        overflow: "auto",
+                  <section style={{ background: C.bgCard, border: `1px solid ${C.border}`, borderRadius: 18, padding: 14, marginBottom: 14 }}>
+                    <div style={{ fontSize: 17, fontWeight: 850, color: C.primaryDark, marginBottom: 4 }}>৬ ধাপে ফসলের সমস্যা নির্ণয়</div>
+                    <p style={{ fontSize: 12, color: C.textMuted, lineHeight: 1.6, marginBottom: 10 }}>ফসল → গাছের অংশ → লক্ষণ → মাঠ পর্যবেক্ষণ → ছবি → ফলাফল। প্রতিটি ধাপ একই মূল নির্ণয় প্রবাহের অংশ; আলাদা পপ-আপের প্রয়োজন নেই।</p>
+                    <Suspense fallback={<div role="status" style={{ padding: 16, color: C.textMuted }}>নির্ণয় ফর্ম লোড হচ্ছে…</div>}>
+                      <StructuredIntakeWizard
+                      C={C}
+                      onCaseCreated={(caseId) => {
+                        setCaseViewId(caseId || null);
+                        refreshCaseData();
                       }}
-                      onClick={() => setShowWizard(false)}
-                    >
-                      <div
-                        style={{
-                          background: C.bg,
-                          borderRadius: 16,
-                          maxWidth: 560,
-                          width: "100%",
-                          marginTop: 20,
-                          position: "relative",
-                          border: `1px solid ${C.border}`,
-                        }}
-                        onClick={(e) => e.stopPropagation()}
-                      >
-                        <button
-                          onClick={() => setShowWizard(false)}
-                          style={{
-                            position: "absolute",
-                            top: 8,
-                            right: 8,
-                            background: C.bgMuted,
-                            border: "none",
-                            borderRadius: 8,
-                            padding: "4px 10px",
-                            fontSize: 14,
-                            cursor: "pointer",
-                            color: C.text,
-                            zIndex: 1,
-                          }}
-                        >
-                          ✕ বন্ধ
-                        </button>
-                        <StructuredIntakeWizard
-                          C={C}
-                          onCaseCreated={() => setShowWizard(false)}
-                          coords={coords}
-                          locationName={locationName}
-                          locationSource={locationSource}
-                        />
-                      </div>
-                    </div>
-                  )}
+                      coords={coords}
+                      locationName={locationName}
+                      locationSource={locationSource}
+                      />
+                    </Suspense>
+                  </section>
+                  <details style={{ background: C.bgCard, border: `1px solid ${C.border}`, borderRadius: 16, padding: 12, marginBottom: 14 }}>
+                    <summary style={{ cursor: "pointer", fontWeight: 800, fontSize: 13, color: C.primary }}>বিকল্প: AI ছবি-ভিত্তিক নির্ণয় ও পুরনো রিপোর্ট</summary>
                   <WeatherBar
                     weather={weather}
                     weatherLoading={weatherLoading}
@@ -3983,7 +3980,7 @@ ${offlineResult.ipmRecommendations.prevention.map((item, idx) => `${idx + 1}. ${
                             cursor: "pointer",
                           }}
                         >
-                          📋 কেসে সংরক্ষণ করুন
+                          📋 রিপোর্টে সংরক্ষণ করুন
                           <span style={{ display: "block", fontSize: 9, fontWeight: 600, opacity: 0.85, marginTop: 1 }}>
                             MONITOR · ফলো-আপ রাখুন
                           </span>
@@ -4275,6 +4272,7 @@ ${offlineResult.ipmRecommendations.prevention.map((item, idx) => `${idx + 1}. ${
                       </div>
                     </div>
                   )}
+                  </details>
                 </div>
               )}
 
@@ -4289,7 +4287,7 @@ ${offlineResult.ipmRecommendations.prevention.map((item, idx) => `${idx + 1}. ${
                   {protectionCase && (
                     <div style={{ padding: "12px 16px", borderBottom: `1px solid ${C.border}` }}>
                       <div style={{ fontSize: 13, fontWeight: 800, color: C.primaryDark, marginBottom: 6 }}>
-                        🛡️ সক্রিয় কেসের সুরক্ষা সিদ্ধান্ত (৫-গেট ইঞ্জিন)
+                        🛡️ সক্রিয় সমস্যার সুরক্ষা সিদ্ধান্ত (৫-গেট ইঞ্জিন)
                       </div>
                       <div style={{ fontSize: 11, color: C.textMuted, marginBottom: 8 }}>
                         {protectionCase.crop || "ফসল"} · {protectionCase.district || "অবস্থান"} ·{" "}
@@ -4391,7 +4389,7 @@ ${offlineResult.ipmRecommendations.prevention.map((item, idx) => `${idx + 1}. ${
                       ডেটা ও গোপনীয়তা · Data & Privacy
                     </div>
                     <div style={{ fontSize: 12, color: C.textMuted, lineHeight: 1.6, marginBottom: 12 }}>
-                      • সব ফসলের ছবি ও কেস ডেটা শুধু আপনার এই ডিভাইসে থাকে<br />
+                      • সব ফসলের ছবি ও রিপোর্ট ডেটা শুধু আপনার এই ডিভাইসে থাকে<br />
                       • সিঙ্ক করার সময়ই ডেটা সার্ভারে যায় (সাপোর্ট ইনেেবল থাকলে)<br />
                       • কোনো ব্যক্তিগত তথ্য তৃতীয় পক্ষের সাথে শেয়ার করা হয় না
                     </div>
@@ -4486,23 +4484,25 @@ ${offlineResult.ipmRecommendations.prevention.map((item, idx) => `${idx + 1}. ${
               {navTabs.map((t) => {
                 let isActive = activeTab === t.id;
                 if (t.id === "learn") isActive = activeTab === "learn" || activeTab === "guide" || activeTab === "game";
-                if (t.id === "cases") isActive = activeTab === "cases";
-                if (t.id === "more") isActive = moreOpen;
+                if (t.id === "case-management") isActive = activeTab === "case-management";
+                if (t.id === "more") isActive = drawerOpen;
                 return (
                   <button
                     key={t.id}
                     onClick={() => {
                       if (t.id === "more") {
-                        setMoreOpen((open) => !open);
+                        setDrawerOpen(true);
                         return;
                       }
-                      setMoreOpen(false);
+                      setDrawerOpen(false);
                       setActiveTab(t.id);
                     }}
                     className={`bottom-nav-item ${isActive ? "active" : ""}`}
                     aria-label={`${t.label} tab`}
                   >
-                    <span className="nav-icon">{t.icon}</span>
+                    <span className="nav-icon">
+                      <t.Icon size={20} strokeWidth={2} aria-hidden="true" />
+                    </span>
                     <span>{t.label}</span>
                   </button>
                 );
@@ -4510,89 +4510,129 @@ ${offlineResult.ipmRecommendations.prevention.map((item, idx) => `${idx + 1}. ${
             </nav>
           )}
 
-          {moreOpen && !isGameTab && (
+          {drawerOpen && !isGameTab && (
             <>
-              <div
-                onClick={() => setMoreOpen(false)}
-                aria-hidden="true"
-                style={{ position: "fixed", inset: 0, zIndex: 250, background: "rgba(0,0,0,.18)" }}
-              />
-              <section
-                aria-label="আরও টুল"
-                className="more-tools-panel"
-                style={{
-                  position: "fixed",
-                  left: 10,
-                  right: 10,
-                  bottom: 68,
-                  zIndex: 260,
-                  padding: 12,
-                  border: `1px solid ${C.border}`,
-                  borderRadius: 18,
-                  background: C.bgCard,
-                  boxShadow: C.shadowLg,
-                  animation: "slideUp .2s ease both",
-                }}
-              >
-                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 8 }}>
-                  <div>
-                    <div style={{ fontWeight: 800, fontSize: 14, color: C.text }}>আরও টুল</div>
-                    <div style={{ fontSize: 10.5, color: C.textMuted }}>প্রয়োজন হলে এখান থেকে খুলুন</div>
+              <div className="drawer-overlay" onClick={() => setDrawerOpen(false)} aria-hidden="true" />
+              <aside className="drawer" role="dialog" aria-modal="true" aria-label="নেভিগেশন মেনু">
+                <div
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 10,
+                    padding: "14px 14px 12px",
+                    borderBottom: `1px solid ${C.border}`,
+                  }}
+                >
+                  <img
+                    src="/cabi-logo.png"
+                    alt=""
+                    style={{ width: 38, height: 38, borderRadius: 10, objectFit: "cover" }}
+                  />
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div className="ud-headline" style={{ fontWeight: 800, fontSize: 15, color: C.primary, lineHeight: 1.25 }}>
+                      উদ্ভিদ গোয়েন্দা
+                    </div>
+                    <div
+                      className="has-tip"
+                      data-tip="Plant Detective · CABI Plantwise · বাংলাদেশের কৃষকের জন্য"
+                      style={{ fontSize: 10.5, color: C.textMuted, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
+                    >
+                      Plant Detective · CABI Plantwise
+                    </div>
                   </div>
                   <button
                     type="button"
-                    onClick={() => setMoreOpen(false)}
-                    aria-label="আরও টুল বন্ধ করুন"
-                    style={{ border: "none", background: C.bgMuted, color: C.textMuted, borderRadius: 10, width: 34, height: 34, cursor: "pointer", fontSize: 16 }}
+                    onClick={() => setDrawerOpen(false)}
+                    aria-label="মেনু বন্ধ করুন"
+                    style={{
+                      width: 38,
+                      height: 38,
+                      borderRadius: 10,
+                      border: "none",
+                      background: C.bgMuted,
+                      color: C.textMuted,
+                      cursor: "pointer",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      flexShrink: 0,
+                    }}
                   >
-                    ✕
+                    <X size={18} />
                   </button>
                 </div>
-                {toolGroups.map((g) => (
-                  <div
-                    key={g.label}
-                    style={{ marginBottom: g.label === toolGroups[toolGroups.length - 1].label ? 0 : 10 }}
+                <nav className="drawer-scroll" aria-label="সব সেকশন">
+                  <button
+                    type="button"
+                    className={`drawer-item ${activeTab === "home" ? "active" : ""}`}
+                    aria-current={activeTab === "home" ? "page" : undefined}
+                    onClick={() => {
+                      setDrawerOpen(false);
+                      setActiveTab("home");
+                    }}
                   >
-                    <div style={{ fontSize: 9.5, fontWeight: 800, letterSpacing: 0.7, color: C.textLight, margin: "0 0 6px" }}>
-                      {g.label}
-                    </div>
-                    <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 8 }}>
+                    <span className="drawer-icon">
+                      <Home size={18} />
+                    </span>
+                    <span className="drawer-text">
+                      <span className="drawer-label">হোম</span>
+                      <span className="drawer-desc">আজকের সিদ্ধান্ত ও দ্রুত অ্যাক্সেস</span>
+                    </span>
+                  </button>
+                  {toolGroups.map((g) => (
+                    <div key={g.label}>
+                      <div className="drawer-group">{g.label}</div>
                       {g.tools.map((tool) => {
-                        // Selected-state clarity beyond color alone (plan §7.5).
                         const isOpen = activeTab === tool.id;
                         return (
                           <button
-                            type="button"
                             key={tool.id}
+                            type="button"
+                            className={`drawer-item ${isOpen ? "active" : ""}`}
                             aria-current={isOpen ? "page" : undefined}
                             onClick={() => {
-                              setMoreOpen(false);
+                              setDrawerOpen(false);
                               setActiveTab(tool.id);
                             }}
-                            style={{
-                              textAlign: "left",
-                              border: `1.5px solid ${isOpen ? C.primary : C.border}`,
-                              background: isOpen ? C.bgCard : C.bgMuted,
-                              color: C.text,
-                              borderRadius: 12,
-                              padding: "10px 11px",
-                              cursor: "pointer",
-                              minHeight: 64,
-                            }}
                           >
-                            <div style={{ fontSize: 16, marginBottom: 3 }}>{tool.icon}</div>
-                            <div style={{ fontSize: 11.5, fontWeight: 800 }}>{tool.label}</div>
-                            <div style={{ fontSize: 9.5, color: C.textMuted, lineHeight: 1.3, marginTop: 2 }}>{tool.desc}</div>
-                            {isOpen && (
-                              <div style={{ fontSize: 9, color: C.primary, fontWeight: 800, marginTop: 4 }}>✓ এখন খোলা</div>
-                            )}
+                            <span className="drawer-icon">
+                              <tool.Icon size={18} />
+                            </span>
+                            <span className="drawer-text has-tip" data-tip={tool.desc}>
+                              <span className="drawer-label">{tool.label}</span>
+                              <span className="drawer-desc">{tool.desc}</span>
+                            </span>
                           </button>
                         );
                       })}
                     </div>
+                  ))}
+                </nav>
+                {!isGameTab && (
+                  <div style={{ padding: "6px 10px 2px", borderTop: `1px solid ${C.border}` }}>
+                    <button
+                      type="button"
+                      className="drawer-item"
+                      onClick={() => {
+                        setDrawerOpen(false);
+                        setAboutOpen(true);
+                      }}
+                    >
+                      <span className="drawer-icon">
+                        <Info size={18} />
+                      </span>
+                      <span className="drawer-text">
+                        <span className="drawer-label">সিস্টেম তথ্য</span>
+                        <span className="drawer-desc">ভার্সন, থিম ও অ্যাপ সম্পর্কে</span>
+                      </span>
+                    </button>
+                    <div style={{ padding: "2px 4px" }}>
+                      <ShareAndInstallBar C={C} />
+                    </div>
                   </div>
-                ))}
-              </section>
+                )}
+                <div className="drawer-foot">উদ্ভিদ গোয়েন্দা · CABI Plantwise · BRRI · BARI · DAE Bangladesh</div>
+              </aside>
             </>
           )}
 

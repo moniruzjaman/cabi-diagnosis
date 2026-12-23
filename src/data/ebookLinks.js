@@ -41,7 +41,7 @@ export const PLANT_DETECTIVE_LIVE = {
   icon: "🩺",
   titleBn: "উদ্ভিদ গোয়েন্দা (Plant Detective)",
   subtitleBn: "রোগ নির্ণয় ও ব্যবস্থাপনার প্রশিক্ষণ অ্যাপ",
-  url: "https://cabi.krishiai.live",
+  url: "https://cabi-diagnosis.vercel.app",
 };
 
 export default DIAGNOSTIC_FIELD_GUIDE;

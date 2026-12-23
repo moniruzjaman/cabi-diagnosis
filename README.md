@@ -59,7 +59,7 @@ The app is production-hardened with zero-trust API security, HMAC request signin
 - **Diagnosis History** — Saved past reports with crop, district, and date tracking
 
 ### PesticideNext (বালাইনাশক tab)
-- The CABI **নিরাপদ বালাইনাশক** destination opens the standalone [PesticideNext application](https://pesticide.krishiai.live/) inside a responsive portal.
+- The CABI **নিরাপদ বালাইনাশক** destination opens the standalone [PesticideNext application](https://agrichem-guide.vercel.app/) inside a responsive portal.
 - A persistent **"CABI Diagnosis-এ ফিরুন"** control returns users to the CABI home screen; an **"নতুন ট্যাবে খুলুন"** fallback is available if the external host disallows iframe embedding.
 - PesticideNext remains the source of truth for its product catalogue, MoA rotation, dosage, safety and regulatory workflows. CABI keeps its own diagnosis/IPM recommendations and does not duplicate the external app's database.
 

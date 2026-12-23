@@ -63,6 +63,14 @@ export default function DiagnosisResultDashboard({
     },
   ];
 
+  // One dominant next action (plan §7.3 item 5).
+  // URGENCY_TONES maps the urgency key to a valid ActionBlock tone
+  // (danger/warning/success); URGENCY_ACTION_BN holds the Bangla message.
+  // These were swapped before — the Bangla sentence was passed as `tone`,
+  // which made ActionBlock's palette lookup return undefined and crashed the
+  // whole app ("কিছু একটা সমস্যা হয়েছে") the moment a diagnosis returned a
+  // structured result (both the offline rule engine and the online AI path).
+  const urgencyKey = URGENCY_ACTION_BN[structuredResult.urgency] ? structuredResult.urgency : "monitor";
   return (
     <div style={{ animation: "fadeIn .3s ease" }}>
       {/* Urgency banner */}
@@ -85,12 +93,11 @@ export default function DiagnosisResultDashboard({
         </div>
       )}
 
-      {/* One dominant next action (plan §7.3 item 5) */}
       <NextActionBlock
         C={C}
-        tone={URGENCY_ACTION_BN[structuredResult.urgency || "monitor"]}
+        tone={URGENCY_TONES[urgencyKey] || "info"}
         titleBn="এখন যা করবেন"
-        bodyBn={URGENCY_ACTION_BN[structuredResult.urgency || "monitor"]}
+        bodyBn={URGENCY_ACTION_BN[urgencyKey]}
       />
 
       {/* Expandable detail panels */}

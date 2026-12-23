@@ -1,5 +1,5 @@
 // Crop-Specific Disease Database for Bangladesh
-// Covers the top 10 Bangladesh crops with at least 5 diseases each.
+// Covers 11 Bangladesh crop groups with 57 disease entries. This catalogue enriches diagnosis; it is not a required dependency.
 // Symptom arrays are in Bengali for matching against user symptom chips.
 
 import { translateBengaliToEnglish, normalizeSymptomText, tokenizeSymptomText } from "./bengaliKeywords.js";

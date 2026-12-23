@@ -147,14 +147,14 @@ function Pill({ children, bg, fg }) {
 
 // ─── Case list ───────────────────────────────────────────────────────────────
 
-function CaseList({ C, cases, onOpen, onCreate, insightsCount, onRefresh }) {
+function CaseList({ C, cases, diagnosisHistory = [], onOpen, onCreate, insightsCount, onRefresh }) {
   const dueCount = getDueReminders().length;
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-      <Card C={C} icon="📋" title="ক্ষেতের কেস ব্যবস্থাপনা (MONITOR)">
+      <Card C={C} icon="📋" title="আমার রিপোর্ট ও পর্যবেক্ষণ">
         <p style={{ fontSize: 11.5, color: C.textMuted, margin: "0 0 10px", lineHeight: 1.6 }}>
-          প্রতিটি সমস্যার জন্য একটি কেস খুলুন — শনাক্তকরণ, চিকিৎসা, পর্যবেক্ষণ ও ফলাফল এক জায়গায় থাকবে। ফসল সমস্যা ধরা
-          পড়লেই <b>নির্ণয় রিপোর্ট থেকে “কেসে সংরক্ষণ”</b> চাপুন — কেস স্বয়ংক্রিয়ভাবে তৈরি হবে।
+          প্রতিটি ফসল সমস্যার শনাক্তকরণ, করণীয়, পরবর্তী পর্যবেক্ষণ ও ফলাফল এখানে একসঙ্গে রাখুন। নির্ণয় শেষে{" "}
+          <b>“রিপোর্টে সংরক্ষণ”</b> নির্বাচন করলে ফলো-আপ শুরু করতে পারবেন।
         </p>
         <button
           onClick={onCreate}
@@ -170,7 +170,7 @@ function CaseList({ C, cases, onOpen, onCreate, insightsCount, onRefresh }) {
             cursor: "pointer",
           }}
         >
-          ＋ নতুন কেস খুলুন
+          ＋ নতুন রিপোর্ট শুরু করুন
         </button>
         <div style={{ marginTop: 10 }}>
           <SyncStatusChip C={C} />
@@ -188,18 +188,53 @@ function CaseList({ C, cases, onOpen, onCreate, insightsCount, onRefresh }) {
               fontWeight: 600,
             }}
           >
-            ⏰ {dueCount}টি ফলো-আপ রিমাইন্ডার সময় হয়েছে — নিচের কেসগুলো দেখুন
+            ⏰ {dueCount}টি ফলো-আপের সময় হয়েছে — নিচের রিপোর্টগুলো দেখুন
           </div>
         )}
       </Card>
 
+      {diagnosisHistory.length > 0 && (
+        <Card C={C} icon="🗂️" title="সাম্প্রতিক শনাক্তকরণ ইতিহাস">
+          <p style={{ fontSize: 11, color: C.textMuted, lineHeight: 1.6, margin: "0 0 8px" }}>
+            আগের নির্ণয়গুলো এখানে দেখা যাবে। এগুলো ইতিহাসের রেকর্ড; নতুন পর্যবেক্ষণ ও ফলাফল ট্র্যাক করতে আলাদা রিপোর্ট
+            শুরু করুন।
+          </p>
+          <div style={{ display: "flex", flexDirection: "column", gap: 7 }}>
+            {[...diagnosisHistory]
+              .reverse()
+              .slice(0, 8)
+              .map((entry, index) => (
+                <div
+                  key={entry.id || entry.createdAt || `${entry.date || "record"}-${index}`}
+                  style={{
+                    padding: "8px 10px",
+                    borderRadius: 10,
+                    background: C.bgMuted,
+                    border: `1px solid ${C.border}`,
+                  }}
+                >
+                  <div style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
+                    <b style={{ fontSize: 12, color: C.text }}>
+                      {entry.crop?.split("/")[0]?.trim() || "ফসল উল্লেখ নেই"}
+                    </b>
+                    <span style={{ fontSize: 10, color: C.textLight }}>{entry.date || ""}</span>
+                  </div>
+                  <div style={{ fontSize: 11, color: C.textMuted, marginTop: 3 }}>
+                    {entry.resultPreview || entry.diseaseNameBn || entry.diseaseName || "নির্ণয়ের বিবরণ সংরক্ষিত নেই"}
+                    {entry.district ? ` · ${entry.district.split("/")[0].trim()}` : ""}
+                  </div>
+                </div>
+              ))}
+          </div>
+        </Card>
+      )}
       {cases.length === 0 && (
         <EmptyState
           C={C}
           icon="🌱"
-          titleBn="এখনো কোনো কেস নেই"
-          bodyBn="প্রথম কেস তৈরি করুন এবং DETECT → TREAT → PREVENT → MONITOR → EVALUATE → LEARN পূর্ণ কর্মপ্রবাহ অনুসরণ করুন। রোগ নির্ণয়ের পর রিপোর্ট থেকে সরাসরি কেস খোলা যায়।"
-          actionLabelBn="নতুন কেস খুলুন"
+          titleBn="এখনো কোনো রিপোর্ট নেই"
+          bodyBn="প্রথম রিপোর্ট শুরু করুন। শনাক্তকরণ, করণীয়, প্রতিরোধ, পর্যবেক্ষণ ও ফলাফল মূল্যায়নের ধাপগুলো একসঙ্গে অনুসরণ করুন। রোগ নির্ণয়ের পর ফলাফলও এখানে সংরক্ষণ করতে পারবেন।"
+          actionLabelBn="নতুন রিপোর্ট শুরু করুন"
           onAction={onCreate}
         />
       )}
@@ -318,7 +353,7 @@ function CaseList({ C, cases, onOpen, onCreate, insightsCount, onRefresh }) {
 
       {insightsCount > 0 && (
         <div style={{ fontSize: 10.5, color: C.textLight, textAlign: "center", padding: "2px 0 6px" }}>
-          🎓 শেখা কেস-শিক্ষা: {insightsCount}টি — “শিখুন” স্তম্ভে দেখুন
+          🎓 মাঠ-অভিজ্ঞতার শিক্ষা: {insightsCount}টি — “শিখুন” স্তম্ভে দেখুন
         </div>
       )}
 
@@ -368,7 +403,7 @@ function NewCaseForm({ C, onCreated, onCancel, seed }) {
 
   return (
     <form onSubmit={submit} style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-      <Card C={C} icon="🆕" title="নতুন ক্ষেতের কেস">
+      <Card C={C} icon="🆕" title="নতুন সমস্যা নথিভুক্ত করুন">
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
           <div>
             <label style={labelStyle(C)}>ফসল *</label>
@@ -463,7 +498,7 @@ function NewCaseForm({ C, onCreated, onCancel, seed }) {
               cursor: "pointer",
             }}
           >
-            কেস তৈরি করুন
+            সমস্যা নথিভুক্ত করুন
           </button>
           <button
             type="button"
@@ -528,7 +563,7 @@ function CaseDetail({ C, caseId, onBack, onInsightAdded }) {
 
   if (!c) {
     return (
-      <Card C={C} icon="❓" title="কেস পাওয়া যায়নি">
+      <Card C={C} icon="❓" title="রিপোর্ট পাওয়া যায়নি">
         <button onClick={onBack} style={{ ...inputStyle(C), width: "auto", cursor: "pointer" }}>
           ← ফিরে যান
         </button>
@@ -649,7 +684,7 @@ function CaseDetail({ C, caseId, onBack, onInsightAdded }) {
 
       <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
         {/* Header */}
-        <Card C={C} icon="📋" title={`${c.crop || "ফসল"} কেস`} accent={C.borderFocus}>
+        <Card C={C} icon="📋" title={`${c.crop || "ফসল"} সমস্যা`} accent={C.borderFocus}>
           <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap", marginBottom: 8 }}>
             <Pill bg={st.bg} fg={st.fg}>
               {st.icon} {STATUS_LABELS_BN[c.status]}
@@ -868,7 +903,7 @@ function CaseDetail({ C, caseId, onBack, onInsightAdded }) {
         </Card>
 
         {/* Timeline */}
-        <Card C={C} icon="🕘" title="কেস টাইমলাইন">
+        <Card C={C} icon="🕘" title="সমস্যার ইতিহাস">
           {timeline.map((item, i) => (
             <div key={item.id} style={{ display: "flex", gap: 10, marginBottom: i === timeline.length - 1 ? 0 : 10 }}>
               <div
@@ -962,7 +997,6 @@ function CaseDetail({ C, caseId, onBack, onInsightAdded }) {
                   ref={obsFileRef}
                   type="file"
                   accept="image/*"
-                  capture="environment"
                   style={{ ...inputStyle(C), padding: "7px 10px", fontSize: 11 }}
                   onChange={(e) => handleObsPhoto(e.target.files?.[0])}
                 />
@@ -1332,7 +1366,7 @@ function CaseDetail({ C, caseId, onBack, onInsightAdded }) {
               cursor: "pointer",
             }}
           >
-            ← সব কেস
+            ← সব রিপোর্ট
           </button>
           {confirmDelete ? (
             <div style={{ display: "flex", gap: 6 }}>
@@ -1405,7 +1439,7 @@ function buildTimeline(c) {
     id: "created",
     date: c.createdAt,
     icon: "🆕",
-    title: "কেস খোলা হয়েছে",
+    title: "সমস্যা নথিভুক্ত হয়েছে",
     body: `${c.crop}${c.variety ? ` (${c.variety})` : ""} — ${c.district || "অজানা জেলা"}`,
     tint: "#f0fdf4",
   });
@@ -1458,7 +1492,7 @@ function buildTimeline(c) {
 
 // ─── Root export ─────────────────────────────────────────────────────────────
 
-export default function CaseManager({ C, seedCase, openCaseId, onCaseCreated, onInsightAdded }) {
+export default function CaseManager({ C, seedCase, openCaseId, diagnosisHistory = [], onCaseCreated, onInsightAdded }) {
   const [view, setView] = useState("list"); // list | new | detail
   const [openId, setOpenId] = useState(null);
   const [, setTick] = useState(0);
@@ -1510,6 +1544,7 @@ export default function CaseManager({ C, seedCase, openCaseId, onCaseCreated, on
           <CaseList
             C={C}
             cases={cases}
+            diagnosisHistory={diagnosisHistory}
             insightsCount={insights.length}
             onRefresh={refresh}
             onCreate={() => setView("new")}
@@ -1538,6 +1573,7 @@ export default function CaseManager({ C, seedCase, openCaseId, onCaseCreated, on
     <CaseList
       C={C}
       cases={cases}
+      diagnosisHistory={diagnosisHistory}
       insightsCount={insights.length}
       onRefresh={refresh}
       onCreate={() => setView("new")}

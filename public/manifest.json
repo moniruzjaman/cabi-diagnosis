@@ -66,7 +66,7 @@
       "name": "বালাইনাশক ডাটাবেস",
       "short_name": "বালাইনাশক",
       "description": "৫,৬২৪+ নিবন্ধিত বালাইনাশক অনুসন্ধান করুন",
-      "url": "/?tab=agrichem&source=shortcut",
+      "url": "/?tab=pesticide&source=shortcut",
       "icons": [{ "src": "/favicon.png", "sizes": "192x192" }]
     },
     {

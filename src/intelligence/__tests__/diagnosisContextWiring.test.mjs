@@ -119,6 +119,15 @@ const lentilPool = buildCandidatePool({ canonicalId: "lentil", cropDbKey: null }
 assert(lentilPool.cropDbCount === 0, "no crop-database candidates are invented");
 assert(lentilPool.candidates.length === lentilPool.speciesCount, "the pool is the species engine only");
 
+// Even if the optional crop catalogue has no entry for a supported species
+// crop, the independent species engine remains available.
+const missingCropDataPool = buildCandidatePool({ canonicalId: "rice", cropDbKey: "__missing_crop_data__" });
+assert(missingCropDataPool.cropDbCount === 0, "an unavailable crop-database key contributes no candidates");
+assert(
+  missingCropDataPool.candidates.length === missingCropDataPool.speciesCount && missingCropDataPool.speciesCount > 0,
+  "the species engine still supplies candidates when crop-database enrichment is unavailable",
+);
+
 // ── The crop-database scorer ──────────────────────────────────────────────
 const scores = scoreCropDbCandidates("ধান", ["দাগ", "পাতা"]);
 assert(scores.size > 0, "the crop-database matcher returns scores");
