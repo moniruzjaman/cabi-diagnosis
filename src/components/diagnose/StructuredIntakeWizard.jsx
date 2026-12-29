@@ -844,15 +844,27 @@ export default function StructuredIntakeWizard({ C, onCaseCreated, coords, locat
                     background: T.bgMuted,
                   }}
                 >
-                  <div style={{ fontSize: 12, fontWeight: 800, color: T.text }}>📖 পরবর্তী শেখার ধাপ — CABI ফিল্ড গাইড</div>
+                  <div style={{ fontSize: 12, fontWeight: 800, color: T.text }}>
+                    📖 পরবর্তী শেখার ধাপ — CABI ফিল্ড গাইড
+                  </div>
                   <div style={{ fontSize: 11, color: T.textMuted, lineHeight: 1.6, marginTop: 4 }}>
-                    {cropSelection?.labelBn || cropId || "নির্বাচিত ফসল"} · {result.triage?.top?.nameBn || "লক্ষণভিত্তিক মাঠ যাচাই"} — রোগ নিশ্চিত করার আগে কারণ, পরিবেশ ও লক্ষণ মিলিয়ে দেখুন।
+                    {cropSelection?.labelBn || cropId || "নির্বাচিত ফসল"} ·{" "}
+                    {result.triage?.top?.nameBn || "লক্ষণভিত্তিক মাঠ যাচাই"} — রোগ নিশ্চিত করার আগে কারণ, পরিবেশ ও লক্ষণ
+                    মিলিয়ে দেখুন।
                   </div>
                   <a
                     href={DIAGNOSTIC_FIELD_GUIDE.workbenchUrl}
                     target="_blank"
                     rel="noreferrer"
-                    style={{ display: "inline-flex", alignItems: "center", minHeight: 44, marginTop: 6, color: T.primary, fontSize: 12, fontWeight: 800 }}
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      minHeight: 44,
+                      marginTop: 6,
+                      color: T.primary,
+                      fontSize: 12,
+                      fontWeight: 800,
+                    }}
                   >
                     মাঠ-যাচাই চেকলিস্ট খুলুন ↗
                   </a>
