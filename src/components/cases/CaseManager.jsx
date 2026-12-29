@@ -21,7 +21,6 @@ import FieldLocationPicker from "./FieldLocationPicker";
 import SyncStatusChip from "./SyncStatusChip";
 import VerificationPanel from "./VerificationPanel";
 import CaseExportImport from "./CaseExportImport";
-import ConflictResolutionModal from "./ConflictResolutionModal.jsx";
 // Atomic UI kit (UI/UX Enhancement Plan Phase 2).
 import { Badge, StatusBadge, SeverityBadge, EmptyState } from "../ui/index.js";
 
@@ -535,29 +534,7 @@ function CaseDetail({ C, caseId, onBack, onInsightAdded }) {
   const [remForm, setRemForm] = useState({ days: 7, note: "" });
   const [evForm, setEvForm] = useState({ outcome: "improved", note: "", lessons: "", cost: "", verified: false });
   const [confirmDelete, setConfirmDelete] = useState(false);
-  const [syncConflict, setSyncConflict] = useState(null); // { local, server, field }
   const obsFileRef = useRef(null);
-
-  // Check for sync conflicts after case updates (simulated - in real app would compare with server)
-  useEffect(() => {
-    if (!c) return;
-    const checkConflict = () => {
-      const queue = JSON.parse(localStorage.getItem("udh-sync-queue-v1") || "[]");
-      const caseSyncRecords = queue.filter((r) => r.caseId === c.id && r.syncStatus === "failed");
-      if (caseSyncRecords.length > 0) {
-        const latest = caseSyncRecords[caseSyncRecords.length - 1];
-        if (latest.payload && (latest.payload.severity !== c.severity || latest.payload.status !== c.status)) {
-          setSyncConflict({
-            local: c,
-            server: { ...c, ...latest.payload },
-            field: latest.payload.severity !== c.severity ? "severity" : "status",
-          });
-        }
-      }
-    };
-    const timer = setTimeout(checkConflict, 0);
-    return () => clearTimeout(timer);
-  }, [c, tick]);
 
   const refresh = () => setTick((t) => t + 1);
 
@@ -657,31 +634,6 @@ function CaseDetail({ C, caseId, onBack, onInsightAdded }) {
 
   return (
     <>
-      {/* Sync Conflict Resolution Modal */}
-      {syncConflict && (
-        <ConflictResolutionModal
-          C={C}
-          conflict={syncConflict}
-          onResolve={(choice, mergedData) => {
-            if (choice === "local") {
-              // Keep local - just refresh, conflict clears
-              setSyncConflict(null);
-            } else if (choice === "server") {
-              // Take server version
-              updateCase(c.id, mergedData);
-              setSyncConflict(null);
-              refresh();
-            } else if (choice === "merge") {
-              // Smart merge
-              updateCase(c.id, mergedData);
-              setSyncConflict(null);
-              refresh();
-            }
-          }}
-          onDismiss={() => setSyncConflict(null)}
-        />
-      )}
-
       <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
         {/* Header */}
         <Card C={C} icon="📋" title={`${c.crop || "ফসল"} সমস্যা`} accent={C.borderFocus}>
