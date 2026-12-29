@@ -156,6 +156,44 @@ export const darkThemeFull = {
   ...darkTints,
 };
 
+// High-contrast outdoor palette for bright field conditions.
+// Kept light and neutral so inline component styles receive the same contrast boost.
+export const outdoorThemeFull = {
+  ...lightThemeFull,
+  bg: "#ffffff",
+  bgCard: "#ffffff",
+  bgMuted: "#f1f5f2",
+  text: "#101710",
+  textMuted: "#26352b",
+  textLight: "#35483b",
+  primary: "#004d2b",
+  primaryDark: "#00351d",
+  primaryLight: "#006b3c",
+  border: "#52665a",
+  danger: "#a00000",
+  warning: "#744000",
+  success: "#005a28",
+  blue: "#003c8f",
+  accent: "#805500",
+  accentLight: "#f2d27a",
+  accentDark: "#624000",
+  bgDanger: "#fff0f0",
+  bgSuccess: "#eaf7ee",
+  bgWarning: "#fff5df",
+  bgInfo: "#edf4ff",
+  borderDanger: "#a00000",
+  borderSuccess: "#005a28",
+  borderWarning: "#744000",
+  borderInfo: "#003c8f",
+  textSuccess: "#00451e",
+  textDanger: "#850000",
+  textWarning: "#633500",
+  textInfo: "#003477",
+  shadow: "0 1px 3px rgba(0,0,0,0.12)",
+  shadowMd: "0 2px 6px rgba(0,0,0,0.14)",
+  shadowLg: "0 4px 12px rgba(0,0,0,0.16)",
+};
+
 // ─── Structural tokens (Phase 1) ───────────────────────────────────────────────
 // 8-point spacing system and shared scales for the atomic UI kit
 // (src/components/ui). All Bangla-first screens use these so rhythm is
@@ -181,7 +219,7 @@ export const TOUCH_TARGET = { minHeight: 44, minWidth: 44 };
 // Applied via CSS custom property --c-font-scale on :root.
 
 export const FONT_SCALE = {
-  steps: [0.85, 1.0, 1.15, 1.3, 1.5], // 85% → 150%
+  steps: [0.85, 1.0, 1.15, 1.3, 1.5, 2.0], // 85% → 200%
   defaultIndex: 1,
   storageKey: "cabi-font-scale-index",
   cssVar: "--c-font-scale",
