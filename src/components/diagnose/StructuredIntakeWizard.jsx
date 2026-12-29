@@ -33,6 +33,8 @@ import { createCase } from "../../data/cropHealthCases.js";
 import { resolveCanonicalCrop } from "../../data/canonicalCrops.js";
 import { fetchWeather } from "../../intelligence/weatherProvider.js";
 import { buildDiagnosisContext } from "../../intelligence/diagnosisContext.js";
+import { DIAGNOSTIC_FIELD_GUIDE } from "../../data/ebookLinks.js";
+import { clearDiagnosisDraft, readDiagnosisDraft, writeDiagnosisDraft } from "../../intelligence/diagnosisDraft.js";
 import { Button, Badge, EmptyState, ActionBlock } from "../ui/index.js";
 import {
   CROPS,
@@ -107,7 +109,47 @@ export default function StructuredIntakeWizard({ C, onCaseCreated, coords, locat
   const [result, setResult] = useState(null);
   const [showError, setShowError] = useState(false);
   const [analyzing, setAnalyzing] = useState(false);
+  const [draftRestored, setDraftRestored] = useState(false);
+  const draftHydrated = useRef(false);
   const analyzeTimer = useRef(null);
+
+  // Restore an unfinished diagnosis on this device. Drafts deliberately exclude
+  // photos, file names, GPS coordinates, weather and generated predictions.
+  /* eslint-disable react-hooks/set-state-in-effect */
+  useEffect(() => {
+    const draft = readDiagnosisDraft();
+    if (draft) {
+      setStep(draft.step);
+      setCropId(draft.cropId);
+      setCropDisplay(draft.cropDisplay);
+      setPartIds(draft.partIds);
+      setSymptomIds(draft.symptomIds);
+      setLeafPatterns(draft.leafPatterns);
+      setObservation(draft.observation);
+      setDraftRestored(true);
+    }
+    draftHydrated.current = true;
+  }, []);
+  /* eslint-enable react-hooks/set-state-in-effect */
+
+  // Persist only diagnostic selections locally. If storage is unavailable,
+  // diagnosis remains usable and no save operation is blocked.
+  useEffect(() => {
+    if (!draftHydrated.current) return;
+    if (savedCaseId) {
+      clearDiagnosisDraft();
+      return;
+    }
+    writeDiagnosisDraft({
+      step: step === 6 ? 5 : step,
+      cropId,
+      cropDisplay,
+      partIds,
+      symptomIds,
+      leafPatterns,
+      observation,
+    });
+  }, [step, cropId, cropDisplay, partIds, symptomIds, leafPatterns, observation, savedCaseId]);
 
   // Clear any pending analysis timer if the wizard is unmounted mid-run.
   useEffect(() => () => clearTimeout(analyzeTimer.current), []);
@@ -290,6 +332,8 @@ export default function StructuredIntakeWizard({ C, onCaseCreated, coords, locat
   };
 
   const reset = () => {
+    clearDiagnosisDraft();
+    setDraftRestored(false);
     setStep(1);
     setCropId(null);
     setCropDisplay(null);
@@ -426,6 +470,43 @@ export default function StructuredIntakeWizard({ C, onCaseCreated, coords, locat
           {STEP_HELP[step - 1]} · ধাপ {step}/৬
         </div>
       </div>
+
+      {draftRestored && !savedCaseId && (
+        <div
+          role="status"
+          style={{
+            margin: 12,
+            marginBottom: 0,
+            padding: "10px 12px",
+            borderRadius: 12,
+            border: `1px solid ${T.border}`,
+            background: T.bgSuccess || T.bgMuted,
+            color: T.text,
+            fontSize: 12,
+            lineHeight: 1.6,
+          }}
+        >
+          <strong>অসমাপ্ত নির্ণয় ফিরে এসেছে।</strong> এই ডিভাইসে সংরক্ষিত উত্তর থেকে চালিয়ে যেতে পারেন।
+          <button
+            type="button"
+            onClick={reset}
+            style={{
+              display: "block",
+              marginTop: 6,
+              minHeight: 40,
+              padding: "7px 12px",
+              borderRadius: 9,
+              border: `1px solid ${T.border}`,
+              background: T.bgCard,
+              color: T.text,
+              fontWeight: 700,
+              cursor: "pointer",
+            }}
+          >
+            খসড়া মুছে নতুন করে শুরু করুন
+          </button>
+        </div>
+      )}
 
       <div style={{ padding: 16 }}>
         {/* Compact context strip — what the diagnosis is being made against */}
@@ -753,6 +834,41 @@ export default function StructuredIntakeWizard({ C, onCaseCreated, coords, locat
                 {result.triage && (
                   <CauseGroupTriagePanel triage={result.triage} coverage={result.triageCoverage} C={T} />
                 )}
+                {/* CABI field learning matched to the current crop and triage. */}
+                <div
+                  style={{
+                    marginBottom: 10,
+                    padding: 12,
+                    borderRadius: 12,
+                    border: `1px solid ${T.border}`,
+                    background: T.bgMuted,
+                  }}
+                >
+                  <div style={{ fontSize: 12, fontWeight: 800, color: T.text }}>
+                    📖 পরবর্তী শেখার ধাপ — CABI ফিল্ড গাইড
+                  </div>
+                  <div style={{ fontSize: 11, color: T.textMuted, lineHeight: 1.6, marginTop: 4 }}>
+                    {cropSelection?.labelBn || cropId || "নির্বাচিত ফসল"} ·{" "}
+                    {result.triage?.top?.nameBn || "লক্ষণভিত্তিক মাঠ যাচাই"} — রোগ নিশ্চিত করার আগে কারণ, পরিবেশ ও লক্ষণ
+                    মিলিয়ে দেখুন।
+                  </div>
+                  <a
+                    href={DIAGNOSTIC_FIELD_GUIDE.workbenchUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      minHeight: 44,
+                      marginTop: 6,
+                      color: T.primary,
+                      fontSize: 12,
+                      fontWeight: 800,
+                    }}
+                  >
+                    মাঠ-যাচাই চেকলিস্ট খুলুন ↗
+                  </a>
+                </div>
 
                 {!result.top && (
                   <div
