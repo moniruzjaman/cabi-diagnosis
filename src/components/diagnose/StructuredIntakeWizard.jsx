@@ -33,6 +33,7 @@ import { createCase } from "../../data/cropHealthCases.js";
 import { resolveCanonicalCrop } from "../../data/canonicalCrops.js";
 import { fetchWeather } from "../../intelligence/weatherProvider.js";
 import { buildDiagnosisContext } from "../../intelligence/diagnosisContext.js";
+import { clearDiagnosisDraft, readDiagnosisDraft, writeDiagnosisDraft } from "../../intelligence/diagnosisDraft.js";
 import { Button, Badge, EmptyState, ActionBlock } from "../ui/index.js";
 import {
   CROPS,
@@ -107,7 +108,46 @@ export default function StructuredIntakeWizard({ C, onCaseCreated, coords, locat
   const [result, setResult] = useState(null);
   const [showError, setShowError] = useState(false);
   const [analyzing, setAnalyzing] = useState(false);
+  const [draftRestored, setDraftRestored] = useState(false);
+  const draftHydrated = useRef(false);
   const analyzeTimer = useRef(null);
+
+  // Restore an unfinished diagnosis on this device. Drafts deliberately exclude
+  // photos, file names, GPS coordinates, weather and generated predictions.
+  useEffect(() => {
+    const draft = readDiagnosisDraft();
+    if (draft) {
+      setStep(draft.step);
+      setCropId(draft.cropId);
+      setCropDisplay(draft.cropDisplay);
+      setPartIds(draft.partIds);
+      setSymptomIds(draft.symptomIds);
+      setLeafPatterns(draft.leafPatterns);
+      setObservation(draft.observation);
+      setDraftRestored(true);
+    }
+    draftHydrated.current = true;
+  }, []);
+
+  // Persist only diagnostic selections locally. If storage is unavailable,
+  // diagnosis remains usable and no save operation is blocked.
+  useEffect(() => {
+    if (!draftHydrated.current) return;
+    if (savedCaseId) {
+      clearDiagnosisDraft();
+      setDraftRestored(false);
+      return;
+    }
+    writeDiagnosisDraft({
+      step: step === 6 ? 5 : step,
+      cropId,
+      cropDisplay,
+      partIds,
+      symptomIds,
+      leafPatterns,
+      observation,
+    });
+  }, [step, cropId, cropDisplay, partIds, symptomIds, leafPatterns, observation, savedCaseId]);
 
   // Clear any pending analysis timer if the wizard is unmounted mid-run.
   useEffect(() => () => clearTimeout(analyzeTimer.current), []);
@@ -290,6 +330,8 @@ export default function StructuredIntakeWizard({ C, onCaseCreated, coords, locat
   };
 
   const reset = () => {
+    clearDiagnosisDraft();
+    setDraftRestored(false);
     setStep(1);
     setCropId(null);
     setCropDisplay(null);
@@ -426,6 +468,43 @@ export default function StructuredIntakeWizard({ C, onCaseCreated, coords, locat
           {STEP_HELP[step - 1]} · ধাপ {step}/৬
         </div>
       </div>
+
+      {draftRestored && !savedCaseId && (
+        <div
+          role="status"
+          style={{
+            margin: 12,
+            marginBottom: 0,
+            padding: "10px 12px",
+            borderRadius: 12,
+            border: `1px solid ${T.border}`,
+            background: T.bgSuccess || T.bgMuted,
+            color: T.text,
+            fontSize: 12,
+            lineHeight: 1.6,
+          }}
+        >
+          <strong>অসমাপ্ত নির্ণয় ফিরে এসেছে।</strong> এই ডিভাইসে সংরক্ষিত উত্তর থেকে চালিয়ে যেতে পারেন।
+          <button
+            type="button"
+            onClick={reset}
+            style={{
+              display: "block",
+              marginTop: 6,
+              minHeight: 40,
+              padding: "7px 12px",
+              borderRadius: 9,
+              border: `1px solid ${T.border}`,
+              background: T.bgCard,
+              color: T.text,
+              fontWeight: 700,
+              cursor: "pointer",
+            }}
+          >
+            খসড়া মুছে নতুন করে শুরু করুন
+          </button>
+        </div>
+      )}
 
       <div style={{ padding: 16 }}>
         {/* Compact context strip — what the diagnosis is being made against */}
