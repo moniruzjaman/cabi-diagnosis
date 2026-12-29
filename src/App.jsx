@@ -19,7 +19,7 @@ import {
 
 import { diagnoseOffline, enrichDiagnosisWithImages } from "./offline/index";
 import VitSuggestions from "./offline/VitSuggestions";
-import { lightThemeFull, darkThemeFull, getPreferredTheme } from "./data/themes";
+import { lightThemeFull, darkThemeFull, outdoorThemeFull, getPreferredTheme } from "./data/themes";
 import { resolveShellPosition, toDiagnosisPosition } from "./utils/locationPosition.js";
 import { CROP_CALENDAR } from "./data/cropCalendar";
 import {
@@ -721,7 +721,14 @@ export default function UdbhidGoenda() {
       return false;
     }
   });
-  const C = darkMode ? darkThemeFull : lightThemeFull;
+  const [outdoorContrast, setOutdoorContrast] = useState(() => {
+    try {
+      return localStorage.getItem("ud-outdoor-contrast") === "true";
+    } catch {
+      return false;
+    }
+  });
+  const C = outdoorContrast ? outdoorThemeFull : darkMode ? darkThemeFull : lightThemeFull;
 
   // Onboarding
   const [showOnboarding, setShowOnboarding] = useState(() => {
@@ -758,8 +765,10 @@ export default function UdbhidGoenda() {
       localStorage.setItem("ud-dark", String(darkMode));
     } catch {}
     if (typeof document !== "undefined") {
-      document.documentElement.setAttribute("data-theme", darkMode ? "dark" : "light");
-      const theme = darkMode ? darkThemeFull : lightThemeFull;
+      document.documentElement.setAttribute("data-theme", outdoorContrast ? "outdoor" : darkMode ? "dark" : "light");
+      document.documentElement.setAttribute("data-contrast", outdoorContrast ? "outdoor" : "standard");
+      try { localStorage.setItem("ud-outdoor-contrast", String(outdoorContrast)); } catch {}
+      const theme = C;
       const r = document.documentElement.style;
       r.setProperty("--c-bg", theme.bg);
       r.setProperty("--c-bg-card", theme.bgCard);
@@ -809,7 +818,7 @@ export default function UdbhidGoenda() {
       r.setProperty("--c-text-teal", theme.textTeal || "#155e75");
       r.setProperty("--c-text-orange", theme.textOrange || "#9a3412");
     }
-  }, [darkMode]);
+  }, [darkMode, outdoorContrast, C]);
 
   // Initialize font scale from localStorage on mount (Accessibility §8)
   useEffect(() => {
@@ -817,7 +826,7 @@ export default function UdbhidGoenda() {
       try {
         const stored = localStorage.getItem("cabi-font-scale-index");
         const idx = stored ? parseInt(stored, 10) : 1;
-        const steps = [0.85, 1.0, 1.15, 1.3, 1.5];
+        const steps = [0.85, 1.0, 1.15, 1.3, 1.5, 2.0];
         const scale = steps[Math.max(0, Math.min(steps.length - 1, idx))] || 1;
         document.documentElement.style.setProperty("--c-font-scale", String(scale));
       } catch {}
@@ -4336,14 +4345,14 @@ ${offlineResult.ipmRecommendations.prevention.map((item, idx) => `${idx + 1}. ${
                     <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
                       <button
                         type="button"
-                        onClick={() => setDarkMode(false)}
+                        onClick={() => { setOutdoorContrast(false); setDarkMode(false); }}
                         style={{
                           flex: 1,
                           minWidth: 140,
                           padding: "12px 16px",
                           borderRadius: 12,
-                          border: `1.5px solid ${!darkMode ? C.primary : C.border}`,
-                          background: !darkMode ? C.bgCard : C.bgMuted,
+                          border: `1.5px solid ${!darkMode && !outdoorContrast ? C.primary : C.border}`,
+                          background: !darkMode && !outdoorContrast ? C.bgCard : C.bgMuted,
                           color: C.text,
                           fontWeight: 700,
                           fontSize: 13,
@@ -4354,14 +4363,14 @@ ${offlineResult.ipmRecommendations.prevention.map((item, idx) => `${idx + 1}. ${
                       </button>
                       <button
                         type="button"
-                        onClick={() => setDarkMode(true)}
+                        onClick={() => { setOutdoorContrast(false); setDarkMode(true); }}
                         style={{
                           flex: 1,
                           minWidth: 140,
                           padding: "12px 16px",
                           borderRadius: 12,
-                          border: `1.5px solid ${darkMode ? C.primary : C.border}`,
-                          background: darkMode ? C.bgCard : C.bgMuted,
+                          border: `1.5px solid ${darkMode && !outdoorContrast ? C.primary : C.border}`,
+                          background: darkMode && !outdoorContrast ? C.bgCard : C.bgMuted,
                           color: C.text,
                           fontWeight: 700,
                           fontSize: 13,
@@ -4374,6 +4383,42 @@ ${offlineResult.ipmRecommendations.prevention.map((item, idx) => `${idx + 1}. ${
                     <div style={{ marginTop: 8, fontSize: 11, color: C.textMuted }}>
                       সিস্টেম সেটিংস অনুসরণ করতে ব্রাউজার রিফ্রেশ করুন
                     </div>
+                  </div>
+
+                  <div
+                    style={{
+                      marginTop: 16,
+                      background: C.bgCard,
+                      border: `1px solid ${C.border}`,
+                      borderRadius: 16,
+                      padding: 16,
+                    }}
+                  >
+                    <div style={{ fontSize: 13, fontWeight: 700, color: C.text, marginBottom: 6 }}>
+                      মাঠের আলোতে পড়া · Outdoor contrast
+                    </div>
+                    <div style={{ fontSize: 11, color: C.textMuted, lineHeight: 1.6, marginBottom: 12 }}>
+                      রোদে বা উজ্জ্বল আলোতে লেখা ও বাটন আরও স্পষ্ট দেখাতে উচ্চ-কনট্রাস্ট মোড চালু করুন।
+                    </div>
+                    <button
+                      type="button"
+                      aria-pressed={outdoorContrast}
+                      onClick={() => setOutdoorContrast((value) => !value)}
+                      style={{
+                        width: "100%",
+                        minHeight: 48,
+                        padding: "12px 16px",
+                        borderRadius: 12,
+                        border: `2px solid ${outdoorContrast ? C.primary : C.border}`,
+                        background: outdoorContrast ? C.primary : C.bgMuted,
+                        color: outdoorContrast ? "#fff" : C.text,
+                        fontWeight: 800,
+                        fontSize: 13,
+                        cursor: "pointer",
+                      }}
+                    >
+                      {outdoorContrast ? "✓ মাঠের উচ্চ-কনট্রাস্ট চালু" : "মাঠের উচ্চ-কনট্রাস্ট চালু করুন"}
+                    </button>
                   </div>
 
                   <div
