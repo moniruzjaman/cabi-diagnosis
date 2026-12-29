@@ -33,6 +33,25 @@ export default function IPMRecommendations({ recommendations, C = lightThemeFull
         <span style={{ fontSize: 16 }}>🛡️</span>
         <div style={{ fontWeight: 800, fontSize: 13, color: C.primaryDark }}>সমন্বিত বালাই ব্যবস্থাপনা (IPM)</div>
       </div>
+      {sorted.some((r) => r.type === "chemical") && (
+        <div
+          role="note"
+          style={{
+            marginBottom: 8,
+            padding: "9px 11px",
+            borderRadius: 10,
+            border: `1px solid ${C.borderWarning || "#d6a24a"}`,
+            background: C.bgWarning || "#fff8e7",
+            color: C.text,
+            fontSize: 11,
+            lineHeight: 1.65,
+          }}
+        >
+          <strong>রাসায়নিক ব্যবস্থা শেষ বিকল্প।</strong> কেবল রোগ/বালাই মাঠে যাচাই ও প্রয়োজন নিশ্চিত হলে
+          স্থানীয়ভাবে নিবন্ধিত পণ্যের লেবেল অনুসরণ করুন। মাত্রা, অপেক্ষাকাল (PHI), সুরক্ষা সরঞ্জাম (PPE)
+          এবং কার্যপদ্ধতি-গোষ্ঠী (MoA) যাচাই করুন; লেবেলের বাইরে ব্যবহার করবেন না।
+        </div>
+      )}
       {sorted.map((r, i) => {
         const tc = typeCfg[r.type] || typeCfg.monitoring;
         return (
