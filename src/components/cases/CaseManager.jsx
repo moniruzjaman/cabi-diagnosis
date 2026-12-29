@@ -867,14 +867,21 @@ function CaseDetail({ C, caseId, onBack, onInsightAdded }) {
                     src={item.thumbnail}
                     alt={index === 0 ? "প্রথম পর্যবেক্ষণের ছবি" : "সর্বশেষ পর্যবেক্ষণের ছবি"}
                     loading="lazy"
-                    style={{ width: "100%", aspectRatio: "4 / 3", objectFit: "cover", borderRadius: 10, border: `1px solid ${C.border}` }}
+                    style={{
+                      width: "100%",
+                      aspectRatio: "4 / 3",
+                      objectFit: "cover",
+                      borderRadius: 10,
+                      border: `1px solid ${C.border}`,
+                    }}
                   />
                   <div style={{ fontSize: 10, color: C.textMuted, marginTop: 4 }}>{fmtDate(item.date)}</div>
                 </div>
               ))}
             </div>
             <div style={{ fontSize: 10, color: C.textMuted, lineHeight: 1.5, marginTop: 8 }}>
-              একই গাছ বা জমির কাছাকাছি অবস্থান ও কোণ থেকে ছবি তুললে পরিবর্তন তুলনা করা সহজ হয়। ছবি পরিবর্তন একা চিকিৎসার কার্যকারিতা প্রমাণ করে না।
+              একই গাছ বা জমির কাছাকাছি অবস্থান ও কোণ থেকে ছবি তুললে পরিবর্তন তুলনা করা সহজ হয়। ছবি পরিবর্তন একা
+              চিকিৎসার কার্যকারিতা প্রমাণ করে না।
             </div>
           </Card>
         )}
