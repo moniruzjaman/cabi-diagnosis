@@ -13,7 +13,7 @@ export default function IPMRecommendations({ recommendations, C = lightThemeFull
   const typeCfg = {
     cultural: { icon: "🌾", label: "কৃষি ব্যবস্থাপনা", color: "#065f46", bg: "#ecfdf5", border: "#6ee7b7" },
     biological: { icon: "🌿", label: "জৈবিক নিয়ন্ত্রণ", color: "#1e40af", bg: "#eff6ff", border: "#93c5fd" },
-    chemical: { icon: "⚗️", label: "রাসায়নিক (শেষ উপায়)", color: "#92400e", bg: "#fffbeb", border: "#fcd34d" },
+    chemical: { icon: "⚗️", label: "রাসায়নিক (শেষ উপায় — লেবেল, PHI ও PPE যাচাই)", color: "#92400e", bg: "#fffbeb", border: "#fcd34d" },
     monitoring: { icon: "👁️", label: "পর্যবেক্ষণ", color: "#5f6672", bg: "#f9fafb", border: "#e2e5ea" },
   };
   const priorityOrder = ["cultural", "biological", "monitoring", "chemical"];
@@ -33,28 +33,6 @@ export default function IPMRecommendations({ recommendations, C = lightThemeFull
         <span style={{ fontSize: 16 }}>🛡️</span>
         <div style={{ fontWeight: 800, fontSize: 13, color: C.primaryDark }}>সমন্বিত বালাই ব্যবস্থাপনা (IPM)</div>
       </div>
-      {sorted.some((r) => r.type === "chemical") && (
-        <div
-          role="note"
-          style={{
-            marginBottom: 8,
-            padding: "9px 11px",
-            borderRadius: 10,
-            border: `1px solid ${C.borderWarning || "#d6a24a"}`,
-            background: C.bgWarning || "#fff8e7",
-            color: C.text,
-            fontSize: 11,
-            lineHeight: 1.65,
-          }}
-        >
-          <strong>রাসায়নিক ব্যবস্থা শেষ বিকল্প।</strong>
-          <div>
-            কেবল রোগ/বালাই মাঠে যাচাই ও প্রয়োজন নিশ্চিত হলে স্থানীয়ভাবে নিবন্ধিত পণ্যের লেবেল অনুসরণ করুন।
-            মাত্রা, অপেক্ষাকাল (PHI), সুরক্ষা সরঞ্জাম (PPE) এবং কার্যপদ্ধতি-গোষ্ঠী (MoA) যাচাই করুন; লেবেলের বাইরে
-            ব্যবহার করবেন না।
-          </div>
-        </div>
-      )}
       {sorted.map((r, i) => {
         const tc = typeCfg[r.type] || typeCfg.monitoring;
         return (
