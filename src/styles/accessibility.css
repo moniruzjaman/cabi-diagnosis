@@ -122,3 +122,26 @@ body {
   overflow: auto;
   -webkit-overflow-scrolling: touch;
 }
+
+
+/* CABI Plantwise 2.0 — scalable type and outdoor field contrast. */
+html {
+  font-size: calc(16px * var(--c-font-scale, 1));
+}
+
+:root[data-contrast="outdoor"] :focus-visible {
+  outline: 3px solid #00351d;
+  outline-offset: 3px;
+}
+
+:root[data-contrast="outdoor"] button,
+:root[data-contrast="outdoor"] [role="button"],
+:root[data-contrast="outdoor"] a {
+  text-decoration-thickness: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto !important;
+  }
+}
