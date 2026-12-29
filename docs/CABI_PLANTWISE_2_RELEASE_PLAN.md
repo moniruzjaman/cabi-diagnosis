@@ -24,6 +24,8 @@ Improve the existing CABI Plantwise / Plant Detective experience without replaci
 - Metadata-only sync queue with retry and manual recovery.
 - Case JSON export/import for farmer-to-officer transfer; images and precise GPS are stripped.
 - CABI guide sections for diagnostic protocol, ETL, nutrient disorders, IPM and resistance.
+- Diagnosis results link to the contextual CABI field-verification workbench, showing the selected crop and triage category.
+- Case details compare the first and latest consented observation photos side by side when at least two photos exist; the existing timeline remains available.
 - AgriChem portal and product safety tools.
 
 ## Explicit limitation — server conflict review
@@ -34,7 +36,7 @@ The current sync contract is metadata-only POST/upsert and does not provide a co
 - Verify offline diagnosis, draft restore, saved cases, reconnect and sync recovery on real devices.
 - Run lint, formatting, offline model tests, intelligence tests, registry validation and production build.
 - Check the deployed Vercel app and social preview after merge.
-- Add a comparative before/after photo view only after confirming the current thumbnail consent and storage limits on-device.
+- Verify the photo comparison on Android and confirm that observation thumbnails remain consented and device-local.
 
 ## Release guardrails
 - No paid services, paid APIs, or paid asset generation.
