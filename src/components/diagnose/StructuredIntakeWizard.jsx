@@ -114,6 +114,7 @@ export default function StructuredIntakeWizard({ C, onCaseCreated, coords, locat
 
   // Restore an unfinished diagnosis on this device. Drafts deliberately exclude
   // photos, file names, GPS coordinates, weather and generated predictions.
+  /* eslint-disable react-hooks/set-state-in-effect */
   useEffect(() => {
     const draft = readDiagnosisDraft();
     if (draft) {
@@ -128,6 +129,7 @@ export default function StructuredIntakeWizard({ C, onCaseCreated, coords, locat
     }
     draftHydrated.current = true;
   }, []);
+  /* eslint-enable react-hooks/set-state-in-effect */
 
   // Persist only diagnostic selections locally. If storage is unavailable,
   // diagnosis remains usable and no save operation is blocked.
@@ -135,7 +137,6 @@ export default function StructuredIntakeWizard({ C, onCaseCreated, coords, locat
     if (!draftHydrated.current) return;
     if (savedCaseId) {
       clearDiagnosisDraft();
-      setDraftRestored(false);
       return;
     }
     writeDiagnosisDraft({
