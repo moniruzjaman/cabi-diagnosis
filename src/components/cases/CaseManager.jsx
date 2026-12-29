@@ -553,6 +553,7 @@ function CaseDetail({ C, caseId, onBack, onInsightAdded }) {
   const insights = getLearningInsights().filter((i) => i.caseId === c.id);
   const dueReminders = (c.monitoring || []).filter((m) => m.status === "pending");
   const obs = c.observations || [];
+  const photoObservations = obs.filter((item) => item.thumbnail);
   const first = obs[0];
   const last = obs[obs.length - 1];
   const sevFirst = first?.severityPct;
@@ -853,6 +854,30 @@ function CaseDetail({ C, caseId, onBack, onInsightAdded }) {
             </div>
           )}
         </Card>
+
+        {photoObservations.length >= 2 && (
+          <Card C={C} icon="🖼️" title="আগে ও পরে — মাঠের ছবির তুলনা">
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(2,minmax(0,1fr))", gap: 10 }}>
+              {[photoObservations[0], photoObservations[photoObservations.length - 1]].map((item, index) => (
+                <div key={item.id || item.date || index} style={{ minWidth: 0 }}>
+                  <div style={{ fontSize: 11, fontWeight: 800, color: C.text, marginBottom: 5 }}>
+                    {index === 0 ? "প্রথম ছবি" : "সর্বশেষ ছবি"}
+                  </div>
+                  <img
+                    src={item.thumbnail}
+                    alt={index === 0 ? "প্রথম পর্যবেক্ষণের ছবি" : "সর্বশেষ পর্যবেক্ষণের ছবি"}
+                    loading="lazy"
+                    style={{ width: "100%", aspectRatio: "4 / 3", objectFit: "cover", borderRadius: 10, border: `1px solid ${C.border}` }}
+                  />
+                  <div style={{ fontSize: 10, color: C.textMuted, marginTop: 4 }}>{fmtDate(item.date)}</div>
+                </div>
+              ))}
+            </div>
+            <div style={{ fontSize: 10, color: C.textMuted, lineHeight: 1.5, marginTop: 8 }}>
+              একই গাছ বা জমির কাছাকাছি অবস্থান ও কোণ থেকে ছবি তুললে পরিবর্তন তুলনা করা সহজ হয়। ছবি পরিবর্তন একা চিকিৎসার কার্যকারিতা প্রমাণ করে না।
+            </div>
+          </Card>
+        )}
 
         {/* Timeline */}
         <Card C={C} icon="🕘" title="সমস্যার ইতিহাস">
