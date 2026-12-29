@@ -1,0 +1,21 @@
+name: Temporary Prettier diff
+on:
+  push:
+    branches:
+      - release/cabi-plantwise-2-workflow-complete
+permissions:
+  contents: read
+jobs:
+  format-diff:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Format and print exact diff
+        run: |
+          npx prettier --write src/components/cases/CaseManager.jsx src/components/diagnose/StructuredIntakeWizard.jsx
+          git diff --no-color --unified=3 -- src/components/cases/CaseManager.jsx src/components/diagnose/StructuredIntakeWizard.jsx
