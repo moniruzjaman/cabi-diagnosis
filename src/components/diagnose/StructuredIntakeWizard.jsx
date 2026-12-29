@@ -33,6 +33,7 @@ import { createCase } from "../../data/cropHealthCases.js";
 import { resolveCanonicalCrop } from "../../data/canonicalCrops.js";
 import { fetchWeather } from "../../intelligence/weatherProvider.js";
 import { buildDiagnosisContext } from "../../intelligence/diagnosisContext.js";
+import { DIAGNOSTIC_FIELD_GUIDE } from "../../data/ebookLinks.js";
 import { clearDiagnosisDraft, readDiagnosisDraft, writeDiagnosisDraft } from "../../intelligence/diagnosisDraft.js";
 import { Button, Badge, EmptyState, ActionBlock } from "../ui/index.js";
 import {
@@ -833,6 +834,29 @@ export default function StructuredIntakeWizard({ C, onCaseCreated, coords, locat
                 {result.triage && (
                   <CauseGroupTriagePanel triage={result.triage} coverage={result.triageCoverage} C={T} />
                 )}
+                {/* CABI field learning matched to the current crop and triage. */}
+                <div
+                  style={{
+                    marginBottom: 10,
+                    padding: 12,
+                    borderRadius: 12,
+                    border: `1px solid ${T.border}`,
+                    background: T.bgMuted,
+                  }}
+                >
+                  <div style={{ fontSize: 12, fontWeight: 800, color: T.text }}>📖 পরবর্তী শেখার ধাপ — CABI ফিল্ড গাইড</div>
+                  <div style={{ fontSize: 11, color: T.textMuted, lineHeight: 1.6, marginTop: 4 }}>
+                    {cropSelection?.labelBn || cropId || "নির্বাচিত ফসল"} · {result.triage?.top?.nameBn || "লক্ষণভিত্তিক মাঠ যাচাই"} — রোগ নিশ্চিত করার আগে কারণ, পরিবেশ ও লক্ষণ মিলিয়ে দেখুন।
+                  </div>
+                  <a
+                    href={DIAGNOSTIC_FIELD_GUIDE.workbenchUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    style={{ display: "inline-flex", alignItems: "center", minHeight: 44, marginTop: 6, color: T.primary, fontSize: 12, fontWeight: 800 }}
+                  >
+                    মাঠ-যাচাই চেকলিস্ট খুলুন ↗
+                  </a>
+                </div>
 
                 {!result.top && (
                   <div
