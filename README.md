@@ -1,5 +1,7 @@
 # উদ্ভিদ গোয়েন্দা (Plant Detective)
 
+![উদ্ভিদ গোয়েন্দা — Bengali social preview](https://cabi-diagnosis.vercel.app/og-image.png)
+
 > AI-powered CABI diagnostic process trainer for Bangladesh farmers — learn crop problem identification through guided steps, interactive games, and hands-on diagnosis.
 
 ![Smart Agri EcoSystem](https://img.shields.io/badge/Bangladesh-Extension%20Tool-green)
