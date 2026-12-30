@@ -162,6 +162,16 @@ export default function AboutPanel({ open, onClose, C, darkMode }) {
         </div>
 
         <div style={{ padding: "6px 18px 18px" }}>
+          {/* Use the raster PNG so Bengali lettering is rendered consistently across browsers. */}
+          <img
+            src="/og-image.png"
+            alt="উদ্ভিদ গোয়েন্দা — ফসলের সমস্যা চিনুন, সমাধানের পথ জানুন"
+            width="1200"
+            height="630"
+            loading="lazy"
+            decoding="async"
+            style={{ display: "block", width: "100%", height: "auto", aspectRatio: "1200 / 630", objectFit: "contain", borderRadius: 12, margin: "10px 0 14px", background: C.bgMuted }}
+          />
           {/* Build identity */}
           <div style={{ fontSize: 11, fontWeight: 700, color: C.textMuted, margin: "12px 0 2px", letterSpacing: 0.4 }}>
             বিল্ড তথ্য · BUILD
