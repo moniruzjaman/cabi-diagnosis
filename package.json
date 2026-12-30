@@ -48,7 +48,8 @@
     "test": "node scripts/run-tests.mjs",
     "validate:registry": "node scripts/validate_registry.mjs",
     "validate:registry:check": "node scripts/validate_registry.mjs --check",
-    "extract:alerts": "node scripts/extract_regulatory_alerts.mjs"
+    "extract:alerts": "node scripts/extract_regulatory_alerts.mjs",
+    "prebuild": "npx --yes sharp-cli@6.1.2 --input public/og-share.svg --output public/og-share.png --format png"
   },
   "dependencies": {
     "@libsql/client": "^0.17.3",

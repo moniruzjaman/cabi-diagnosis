@@ -177,12 +177,24 @@ function findRegistryEntry(cropId, season, variant) {
  * @param {string[]} candidates
  * @returns {string|null}
  */
+function safeGetCropDiseases(cropDbKey) {
+  if (!cropDbKey) return [];
+  try {
+    const diseases = getDiseasesForCrop(cropDbKey);
+    return Array.isArray(diseases) ? diseases : [];
+  } catch {
+    // The crop-disease catalogue is enrichment, never a hard dependency.
+    // Species-engine candidates and cause-group triage must still work.
+    return [];
+  }
+}
+
 function strictCropDbKey(candidates) {
   for (const candidate of candidates) {
     if (!candidate || typeof candidate !== "string") continue;
     if (!Object.prototype.hasOwnProperty.call(CROP_NAME_MAP, candidate)) continue;
     const key = CROP_NAME_MAP[candidate];
-    if (key && getDiseasesForCrop(key).length > 0) return key;
+    if (key && safeGetCropDiseases(key).length > 0) return key;
   }
   return null;
 }
@@ -347,7 +359,9 @@ export function buildCandidatePool(input = {}) {
   const cropDbKey = source.cropDbKey || null;
 
   const species = canonicalId ? getDiseasesByCrop(canonicalId) : [];
-  const db = cropDbKey ? getDiseasesForCrop(cropDbKey) : [];
+  // Optional enrichment: a missing/empty/unreadable crop catalogue must
+  // never suppress the independent species engine or the triage result.
+  const db = safeGetCropDiseases(cropDbKey);
 
   /** @type {Map<string, Object>} */
   const byName = new Map();

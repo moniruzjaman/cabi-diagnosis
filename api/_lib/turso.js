@@ -213,6 +213,43 @@ export async function ensureSchema() {
       CREATE INDEX IF NOT EXISTS idx_users_google_sub ON users(google_sub)
     `);
 
+    // ─── Anonymous-first CABI identity ───────────────────────────────
+    // Profiles are optional. A persistent device token (stored hashed here)
+    // keeps a device linked without expiring browser sessions. A high-entropy
+    // recovery code lets the user link additional devices.
+    await db.execute(`
+      CREATE TABLE IF NOT EXISTS cabi_users (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        public_id TEXT NOT NULL UNIQUE,
+        display_name TEXT NOT NULL,
+        role TEXT DEFAULT 'farmer',
+        district TEXT DEFAULT '',
+        phone TEXT DEFAULT '',
+        email TEXT DEFAULT '',
+        recovery_code_hash TEXT NOT NULL,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        last_seen_at TEXT NOT NULL
+      )
+    `);
+    await db.execute(`
+      CREATE TABLE IF NOT EXISTS cabi_user_devices (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id INTEGER NOT NULL REFERENCES cabi_users(id) ON DELETE CASCADE,
+        token_hash TEXT NOT NULL UNIQUE,
+        device_label TEXT DEFAULT '',
+        created_at TEXT NOT NULL,
+        last_seen_at TEXT NOT NULL,
+        revoked_at TEXT
+      )
+    `);
+    await db.execute(`
+      CREATE INDEX IF NOT EXISTS idx_cabi_users_public_id ON cabi_users(public_id)
+    `);
+    await db.execute(`
+      CREATE INDEX IF NOT EXISTS idx_cabi_devices_user ON cabi_user_devices(user_id)
+    `);
+
     // ─── Crop health case metadata sync ─────────────────────────────
     // Local-first cases (src/data/cropHealthCases.js) flush metadata-only
     // sync records here via POST /api/community?resource=cases. Photos,

@@ -251,4 +251,4 @@ export const CROP_REGISTRY = {
 
 // Flat list (for search).
 export const CROP_FLAT = Object.values(CROP_REGISTRY).flat();
-// 205 crops across 19 groups.
+// 203 crops across 19 groups.

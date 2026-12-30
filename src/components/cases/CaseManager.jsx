@@ -21,7 +21,6 @@ import FieldLocationPicker from "./FieldLocationPicker";
 import SyncStatusChip from "./SyncStatusChip";
 import VerificationPanel from "./VerificationPanel";
 import CaseExportImport from "./CaseExportImport";
-import ConflictResolutionModal from "./ConflictResolutionModal.jsx";
 // Atomic UI kit (UI/UX Enhancement Plan Phase 2).
 import { Badge, StatusBadge, SeverityBadge, EmptyState } from "../ui/index.js";
 
@@ -147,14 +146,14 @@ function Pill({ children, bg, fg }) {
 
 // ─── Case list ───────────────────────────────────────────────────────────────
 
-function CaseList({ C, cases, onOpen, onCreate, insightsCount, onRefresh }) {
+function CaseList({ C, cases, diagnosisHistory = [], onOpen, onCreate, insightsCount, onRefresh }) {
   const dueCount = getDueReminders().length;
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-      <Card C={C} icon="📋" title="ক্ষেতের কেস ব্যবস্থাপনা (MONITOR)">
+      <Card C={C} icon="📋" title="আমার রিপোর্ট ও পর্যবেক্ষণ">
         <p style={{ fontSize: 11.5, color: C.textMuted, margin: "0 0 10px", lineHeight: 1.6 }}>
-          প্রতিটি সমস্যার জন্য একটি কেস খুলুন — শনাক্তকরণ, চিকিৎসা, পর্যবেক্ষণ ও ফলাফল এক জায়গায় থাকবে। ফসল সমস্যা ধরা
-          পড়লেই <b>নির্ণয় রিপোর্ট থেকে “কেসে সংরক্ষণ”</b> চাপুন — কেস স্বয়ংক্রিয়ভাবে তৈরি হবে।
+          প্রতিটি ফসল সমস্যার শনাক্তকরণ, করণীয়, পরবর্তী পর্যবেক্ষণ ও ফলাফল এখানে একসঙ্গে রাখুন। নির্ণয় শেষে{" "}
+          <b>“রিপোর্টে সংরক্ষণ”</b> নির্বাচন করলে ফলো-আপ শুরু করতে পারবেন।
         </p>
         <button
           onClick={onCreate}
@@ -170,7 +169,7 @@ function CaseList({ C, cases, onOpen, onCreate, insightsCount, onRefresh }) {
             cursor: "pointer",
           }}
         >
-          ＋ নতুন কেস খুলুন
+          ＋ নতুন রিপোর্ট শুরু করুন
         </button>
         <div style={{ marginTop: 10 }}>
           <SyncStatusChip C={C} />
@@ -188,18 +187,53 @@ function CaseList({ C, cases, onOpen, onCreate, insightsCount, onRefresh }) {
               fontWeight: 600,
             }}
           >
-            ⏰ {dueCount}টি ফলো-আপ রিমাইন্ডার সময় হয়েছে — নিচের কেসগুলো দেখুন
+            ⏰ {dueCount}টি ফলো-আপের সময় হয়েছে — নিচের রিপোর্টগুলো দেখুন
           </div>
         )}
       </Card>
 
+      {diagnosisHistory.length > 0 && (
+        <Card C={C} icon="🗂️" title="সাম্প্রতিক শনাক্তকরণ ইতিহাস">
+          <p style={{ fontSize: 11, color: C.textMuted, lineHeight: 1.6, margin: "0 0 8px" }}>
+            আগের নির্ণয়গুলো এখানে দেখা যাবে। এগুলো ইতিহাসের রেকর্ড; নতুন পর্যবেক্ষণ ও ফলাফল ট্র্যাক করতে আলাদা রিপোর্ট
+            শুরু করুন।
+          </p>
+          <div style={{ display: "flex", flexDirection: "column", gap: 7 }}>
+            {[...diagnosisHistory]
+              .reverse()
+              .slice(0, 8)
+              .map((entry, index) => (
+                <div
+                  key={entry.id || entry.createdAt || `${entry.date || "record"}-${index}`}
+                  style={{
+                    padding: "8px 10px",
+                    borderRadius: 10,
+                    background: C.bgMuted,
+                    border: `1px solid ${C.border}`,
+                  }}
+                >
+                  <div style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
+                    <b style={{ fontSize: 12, color: C.text }}>
+                      {entry.crop?.split("/")[0]?.trim() || "ফসল উল্লেখ নেই"}
+                    </b>
+                    <span style={{ fontSize: 10, color: C.textLight }}>{entry.date || ""}</span>
+                  </div>
+                  <div style={{ fontSize: 11, color: C.textMuted, marginTop: 3 }}>
+                    {entry.resultPreview || entry.diseaseNameBn || entry.diseaseName || "নির্ণয়ের বিবরণ সংরক্ষিত নেই"}
+                    {entry.district ? ` · ${entry.district.split("/")[0].trim()}` : ""}
+                  </div>
+                </div>
+              ))}
+          </div>
+        </Card>
+      )}
       {cases.length === 0 && (
         <EmptyState
           C={C}
           icon="🌱"
-          titleBn="এখনো কোনো কেস নেই"
-          bodyBn="প্রথম কেস তৈরি করুন এবং DETECT → TREAT → PREVENT → MONITOR → EVALUATE → LEARN পূর্ণ কর্মপ্রবাহ অনুসরণ করুন। রোগ নির্ণয়ের পর রিপোর্ট থেকে সরাসরি কেস খোলা যায়।"
-          actionLabelBn="নতুন কেস খুলুন"
+          titleBn="এখনো কোনো রিপোর্ট নেই"
+          bodyBn="প্রথম রিপোর্ট শুরু করুন। শনাক্তকরণ, করণীয়, প্রতিরোধ, পর্যবেক্ষণ ও ফলাফল মূল্যায়নের ধাপগুলো একসঙ্গে অনুসরণ করুন। রোগ নির্ণয়ের পর ফলাফলও এখানে সংরক্ষণ করতে পারবেন।"
+          actionLabelBn="নতুন রিপোর্ট শুরু করুন"
           onAction={onCreate}
         />
       )}
@@ -318,7 +352,7 @@ function CaseList({ C, cases, onOpen, onCreate, insightsCount, onRefresh }) {
 
       {insightsCount > 0 && (
         <div style={{ fontSize: 10.5, color: C.textLight, textAlign: "center", padding: "2px 0 6px" }}>
-          🎓 শেখা কেস-শিক্ষা: {insightsCount}টি — “শিখুন” স্তম্ভে দেখুন
+          🎓 মাঠ-অভিজ্ঞতার শিক্ষা: {insightsCount}টি — “শিখুন” স্তম্ভে দেখুন
         </div>
       )}
 
@@ -368,7 +402,7 @@ function NewCaseForm({ C, onCreated, onCancel, seed }) {
 
   return (
     <form onSubmit={submit} style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-      <Card C={C} icon="🆕" title="নতুন ক্ষেতের কেস">
+      <Card C={C} icon="🆕" title="নতুন সমস্যা নথিভুক্ত করুন">
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
           <div>
             <label style={labelStyle(C)}>ফসল *</label>
@@ -463,7 +497,7 @@ function NewCaseForm({ C, onCreated, onCancel, seed }) {
               cursor: "pointer",
             }}
           >
-            কেস তৈরি করুন
+            সমস্যা নথিভুক্ত করুন
           </button>
           <button
             type="button"
@@ -500,35 +534,13 @@ function CaseDetail({ C, caseId, onBack, onInsightAdded }) {
   const [remForm, setRemForm] = useState({ days: 7, note: "" });
   const [evForm, setEvForm] = useState({ outcome: "improved", note: "", lessons: "", cost: "", verified: false });
   const [confirmDelete, setConfirmDelete] = useState(false);
-  const [syncConflict, setSyncConflict] = useState(null); // { local, server, field }
   const obsFileRef = useRef(null);
-
-  // Check for sync conflicts after case updates (simulated - in real app would compare with server)
-  useEffect(() => {
-    if (!c) return;
-    const checkConflict = () => {
-      const queue = JSON.parse(localStorage.getItem("udh-sync-queue-v1") || "[]");
-      const caseSyncRecords = queue.filter((r) => r.caseId === c.id && r.syncStatus === "failed");
-      if (caseSyncRecords.length > 0) {
-        const latest = caseSyncRecords[caseSyncRecords.length - 1];
-        if (latest.payload && (latest.payload.severity !== c.severity || latest.payload.status !== c.status)) {
-          setSyncConflict({
-            local: c,
-            server: { ...c, ...latest.payload },
-            field: latest.payload.severity !== c.severity ? "severity" : "status",
-          });
-        }
-      }
-    };
-    const timer = setTimeout(checkConflict, 0);
-    return () => clearTimeout(timer);
-  }, [c, tick]);
 
   const refresh = () => setTick((t) => t + 1);
 
   if (!c) {
     return (
-      <Card C={C} icon="❓" title="কেস পাওয়া যায়নি">
+      <Card C={C} icon="❓" title="রিপোর্ট পাওয়া যায়নি">
         <button onClick={onBack} style={{ ...inputStyle(C), width: "auto", cursor: "pointer" }}>
           ← ফিরে যান
         </button>
@@ -541,6 +553,7 @@ function CaseDetail({ C, caseId, onBack, onInsightAdded }) {
   const insights = getLearningInsights().filter((i) => i.caseId === c.id);
   const dueReminders = (c.monitoring || []).filter((m) => m.status === "pending");
   const obs = c.observations || [];
+  const photoObservations = obs.filter((item) => item.thumbnail);
   const first = obs[0];
   const last = obs[obs.length - 1];
   const sevFirst = first?.severityPct;
@@ -622,34 +635,9 @@ function CaseDetail({ C, caseId, onBack, onInsightAdded }) {
 
   return (
     <>
-      {/* Sync Conflict Resolution Modal */}
-      {syncConflict && (
-        <ConflictResolutionModal
-          C={C}
-          conflict={syncConflict}
-          onResolve={(choice, mergedData) => {
-            if (choice === "local") {
-              // Keep local - just refresh, conflict clears
-              setSyncConflict(null);
-            } else if (choice === "server") {
-              // Take server version
-              updateCase(c.id, mergedData);
-              setSyncConflict(null);
-              refresh();
-            } else if (choice === "merge") {
-              // Smart merge
-              updateCase(c.id, mergedData);
-              setSyncConflict(null);
-              refresh();
-            }
-          }}
-          onDismiss={() => setSyncConflict(null)}
-        />
-      )}
-
       <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
         {/* Header */}
-        <Card C={C} icon="📋" title={`${c.crop || "ফসল"} কেস`} accent={C.borderFocus}>
+        <Card C={C} icon="📋" title={`${c.crop || "ফসল"} সমস্যা`} accent={C.borderFocus}>
           <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap", marginBottom: 8 }}>
             <Pill bg={st.bg} fg={st.fg}>
               {st.icon} {STATUS_LABELS_BN[c.status]}
@@ -867,8 +855,39 @@ function CaseDetail({ C, caseId, onBack, onInsightAdded }) {
           )}
         </Card>
 
+        {photoObservations.length >= 2 && (
+          <Card C={C} icon="🖼️" title="আগে ও পরে — মাঠের ছবির তুলনা">
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(2,minmax(0,1fr))", gap: 10 }}>
+              {[photoObservations[0], photoObservations[photoObservations.length - 1]].map((item, index) => (
+                <div key={item.id || item.date || index} style={{ minWidth: 0 }}>
+                  <div style={{ fontSize: 11, fontWeight: 800, color: C.text, marginBottom: 5 }}>
+                    {index === 0 ? "প্রথম ছবি" : "সর্বশেষ ছবি"}
+                  </div>
+                  <img
+                    src={item.thumbnail}
+                    alt={index === 0 ? "প্রথম পর্যবেক্ষণের ছবি" : "সর্বশেষ পর্যবেক্ষণের ছবি"}
+                    loading="lazy"
+                    style={{
+                      width: "100%",
+                      aspectRatio: "4 / 3",
+                      objectFit: "cover",
+                      borderRadius: 10,
+                      border: `1px solid ${C.border}`,
+                    }}
+                  />
+                  <div style={{ fontSize: 10, color: C.textMuted, marginTop: 4 }}>{fmtDate(item.date)}</div>
+                </div>
+              ))}
+            </div>
+            <div style={{ fontSize: 10, color: C.textMuted, lineHeight: 1.5, marginTop: 8 }}>
+              একই গাছ বা জমির কাছাকাছি অবস্থান ও কোণ থেকে ছবি তুললে পরিবর্তন তুলনা করা সহজ হয়। ছবি পরিবর্তন একা
+              চিকিৎসার কার্যকারিতা প্রমাণ করে না।
+            </div>
+          </Card>
+        )}
+
         {/* Timeline */}
-        <Card C={C} icon="🕘" title="কেস টাইমলাইন">
+        <Card C={C} icon="🕘" title="সমস্যার ইতিহাস">
           {timeline.map((item, i) => (
             <div key={item.id} style={{ display: "flex", gap: 10, marginBottom: i === timeline.length - 1 ? 0 : 10 }}>
               <div
@@ -962,7 +981,6 @@ function CaseDetail({ C, caseId, onBack, onInsightAdded }) {
                   ref={obsFileRef}
                   type="file"
                   accept="image/*"
-                  capture="environment"
                   style={{ ...inputStyle(C), padding: "7px 10px", fontSize: 11 }}
                   onChange={(e) => handleObsPhoto(e.target.files?.[0])}
                 />
@@ -1332,7 +1350,7 @@ function CaseDetail({ C, caseId, onBack, onInsightAdded }) {
               cursor: "pointer",
             }}
           >
-            ← সব কেস
+            ← সব রিপোর্ট
           </button>
           {confirmDelete ? (
             <div style={{ display: "flex", gap: 6 }}>
@@ -1405,7 +1423,7 @@ function buildTimeline(c) {
     id: "created",
     date: c.createdAt,
     icon: "🆕",
-    title: "কেস খোলা হয়েছে",
+    title: "সমস্যা নথিভুক্ত হয়েছে",
     body: `${c.crop}${c.variety ? ` (${c.variety})` : ""} — ${c.district || "অজানা জেলা"}`,
     tint: "#f0fdf4",
   });
@@ -1458,7 +1476,7 @@ function buildTimeline(c) {
 
 // ─── Root export ─────────────────────────────────────────────────────────────
 
-export default function CaseManager({ C, seedCase, openCaseId, onCaseCreated, onInsightAdded }) {
+export default function CaseManager({ C, seedCase, openCaseId, diagnosisHistory = [], onCaseCreated, onInsightAdded }) {
   const [view, setView] = useState("list"); // list | new | detail
   const [openId, setOpenId] = useState(null);
   const [, setTick] = useState(0);
@@ -1510,6 +1528,7 @@ export default function CaseManager({ C, seedCase, openCaseId, onCaseCreated, on
           <CaseList
             C={C}
             cases={cases}
+            diagnosisHistory={diagnosisHistory}
             insightsCount={insights.length}
             onRefresh={refresh}
             onCreate={() => setView("new")}
@@ -1538,6 +1557,7 @@ export default function CaseManager({ C, seedCase, openCaseId, onCaseCreated, on
     <CaseList
       C={C}
       cases={cases}
+      diagnosisHistory={diagnosisHistory}
       insightsCount={insights.length}
       onRefresh={refresh}
       onCreate={() => setView("new")}

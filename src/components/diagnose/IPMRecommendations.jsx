@@ -13,7 +13,13 @@ export default function IPMRecommendations({ recommendations, C = lightThemeFull
   const typeCfg = {
     cultural: { icon: "🌾", label: "কৃষি ব্যবস্থাপনা", color: "#065f46", bg: "#ecfdf5", border: "#6ee7b7" },
     biological: { icon: "🌿", label: "জৈবিক নিয়ন্ত্রণ", color: "#1e40af", bg: "#eff6ff", border: "#93c5fd" },
-    chemical: { icon: "⚗️", label: "রাসায়নিক (শেষ উপায়)", color: "#92400e", bg: "#fffbeb", border: "#fcd34d" },
+    chemical: {
+      icon: "⚗️",
+      label: "রাসায়নিক (শেষ উপায় — লেবেল, PHI ও PPE যাচাই)",
+      color: "#92400e",
+      bg: "#fffbeb",
+      border: "#fcd34d",
+    },
     monitoring: { icon: "👁️", label: "পর্যবেক্ষণ", color: "#5f6672", bg: "#f9fafb", border: "#e2e5ea" },
   };
   const priorityOrder = ["cultural", "biological", "monitoring", "chemical"];

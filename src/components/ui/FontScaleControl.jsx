@@ -22,7 +22,7 @@ export default function FontScaleControl({ C = lightThemeFull }) {
     setFontScaleIndex(newIndex);
   }
 
-  const percents = ["85%", "100%", "115%", "130%", "150%"];
+  const percents = ["85%", "100%", "115%", "130%", "150%", "200%"];
 
   return (
     <div
@@ -34,7 +34,7 @@ export default function FontScaleControl({ C = lightThemeFull }) {
     >
       <div style={{ fontSize: 13, fontWeight: 700, color: C.text, marginBottom: 10 }}>লেখার আকার · Font Size</div>
       <div style={{ fontSize: 11, color: C.textMuted, marginBottom: 12 }}>
-        বাংলা পাঠ সুবিধাজনক পড়ার জন্য আকার বাড়ান
+        বাংলা লেখা সহজে পড়তে আকার ছোট বা বড় করুন
       </div>
 
       {/* Stepper buttons */}
@@ -137,13 +137,13 @@ export default function FontScaleControl({ C = lightThemeFull }) {
       >
         <div style={{ fontSize: 13.5, fontWeight: 600, color: C.text, marginBottom: 4 }}>উদাহরণ পাঠ · Preview</div>
         <div style={{ fontSize: 13.5, color: C.text, lineHeight: 1.6, fontFamily: "var(--c-font-sans)" }}>
-          ধান পাতায় করদুশ بيضاء রোগ দেখা গেছে। তৎক্ষণে ক কি করবেন?
+          ধানের পাতায় দাগ দেখা গেলে প্রথমে লক্ষণ ভালোভাবে পর্যবেক্ষণ করুন।
         </div>
       </div>
 
       {/* Reset hint */}
       <div style={{ marginTop: 8, fontSize: 10, color: C.textLight, textAlign: "center" }}>
-        ডিফল্টে ফিরতে "নিয়মিত" বেছে নিন
+        স্বাভাবিক আকারে ফিরতে ১০০% নির্বাচন করুন
       </div>
     </div>
   );

@@ -33,6 +33,8 @@ import { createCase } from "../../data/cropHealthCases.js";
 import { resolveCanonicalCrop } from "../../data/canonicalCrops.js";
 import { fetchWeather } from "../../intelligence/weatherProvider.js";
 import { buildDiagnosisContext } from "../../intelligence/diagnosisContext.js";
+import { DIAGNOSTIC_FIELD_GUIDE } from "../../data/ebookLinks.js";
+import { clearDiagnosisDraft, readDiagnosisDraft, writeDiagnosisDraft } from "../../intelligence/diagnosisDraft.js";
 import { Button, Badge, EmptyState, ActionBlock } from "../ui/index.js";
 import {
   CROPS,
@@ -96,11 +98,58 @@ export default function StructuredIntakeWizard({ C, onCaseCreated, coords, locat
     onset: null,
   });
   const [photoName, setPhotoName] = useState("");
+  // Photo input: camera AND gallery. A single shared input with `capture`
+  // forces the camera on Android and blocks picking an existing photo from
+  // the gallery — farmers most often already have one — so each source gets
+  // its own input: the gallery one WITHOUT `capture`.
+  const cameraInputRef = useRef(null);
+  const galleryInputRef = useRef(null);
+  const handlePhotoPicked = (e) => setPhotoName(e.target.files?.[0]?.name || "");
   const [savedCaseId, setSavedCaseId] = useState(null);
   const [result, setResult] = useState(null);
   const [showError, setShowError] = useState(false);
   const [analyzing, setAnalyzing] = useState(false);
+  const [draftRestored, setDraftRestored] = useState(false);
+  const draftHydrated = useRef(false);
   const analyzeTimer = useRef(null);
+
+  // Restore an unfinished diagnosis on this device. Drafts deliberately exclude
+  // photos, file names, GPS coordinates, weather and generated predictions.
+  /* eslint-disable react-hooks/set-state-in-effect */
+  useEffect(() => {
+    const draft = readDiagnosisDraft();
+    if (draft) {
+      setStep(draft.step);
+      setCropId(draft.cropId);
+      setCropDisplay(draft.cropDisplay);
+      setPartIds(draft.partIds);
+      setSymptomIds(draft.symptomIds);
+      setLeafPatterns(draft.leafPatterns);
+      setObservation(draft.observation);
+      setDraftRestored(true);
+    }
+    draftHydrated.current = true;
+  }, []);
+  /* eslint-enable react-hooks/set-state-in-effect */
+
+  // Persist only diagnostic selections locally. If storage is unavailable,
+  // diagnosis remains usable and no save operation is blocked.
+  useEffect(() => {
+    if (!draftHydrated.current) return;
+    if (savedCaseId) {
+      clearDiagnosisDraft();
+      return;
+    }
+    writeDiagnosisDraft({
+      step: step === 6 ? 5 : step,
+      cropId,
+      cropDisplay,
+      partIds,
+      symptomIds,
+      leafPatterns,
+      observation,
+    });
+  }, [step, cropId, cropDisplay, partIds, symptomIds, leafPatterns, observation, savedCaseId]);
 
   // Clear any pending analysis timer if the wizard is unmounted mid-run.
   useEffect(() => () => clearTimeout(analyzeTimer.current), []);
@@ -283,6 +332,8 @@ export default function StructuredIntakeWizard({ C, onCaseCreated, coords, locat
   };
 
   const reset = () => {
+    clearDiagnosisDraft();
+    setDraftRestored(false);
     setStep(1);
     setCropId(null);
     setCropDisplay(null);
@@ -419,6 +470,43 @@ export default function StructuredIntakeWizard({ C, onCaseCreated, coords, locat
           {STEP_HELP[step - 1]} · ধাপ {step}/৬
         </div>
       </div>
+
+      {draftRestored && !savedCaseId && (
+        <div
+          role="status"
+          style={{
+            margin: 12,
+            marginBottom: 0,
+            padding: "10px 12px",
+            borderRadius: 12,
+            border: `1px solid ${T.border}`,
+            background: T.bgSuccess || T.bgMuted,
+            color: T.text,
+            fontSize: 12,
+            lineHeight: 1.6,
+          }}
+        >
+          <strong>অসমাপ্ত নির্ণয় ফিরে এসেছে।</strong> এই ডিভাইসে সংরক্ষিত উত্তর থেকে চালিয়ে যেতে পারেন।
+          <button
+            type="button"
+            onClick={reset}
+            style={{
+              display: "block",
+              marginTop: 6,
+              minHeight: 40,
+              padding: "7px 12px",
+              borderRadius: 9,
+              border: `1px solid ${T.border}`,
+              background: T.bgCard,
+              color: T.text,
+              fontWeight: 700,
+              cursor: "pointer",
+            }}
+          >
+            খসড়া মুছে নতুন করে শুরু করুন
+          </button>
+        </div>
+      )}
 
       <div style={{ padding: 16 }}>
         {/* Compact context strip — what the diagnosis is being made against */}
@@ -601,12 +689,62 @@ export default function StructuredIntakeWizard({ C, onCaseCreated, coords, locat
           <div>
             <StepHeader T={T} title="৫. ছবি (ঐচ্ছিক)" required={STEP_REQUIRED[4]} why={STEP_WHY[4]} />
             <input
+              ref={cameraInputRef}
               type="file"
               accept="image/*"
               capture="environment"
-              onChange={(e) => setPhotoName(e.target.files?.[0]?.name || "")}
-              style={{ fontSize: 13, width: "100%" }}
+              onChange={handlePhotoPicked}
+              style={{ display: "none" }}
             />
+            <input
+              ref={galleryInputRef}
+              type="file"
+              accept="image/*"
+              onChange={handlePhotoPicked}
+              style={{ display: "none" }}
+            />
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+              <button
+                type="button"
+                onClick={() => cameraInputRef.current?.click()}
+                style={{
+                  flex: 1,
+                  minWidth: 150,
+                  padding: "10px 8px",
+                  borderRadius: 12,
+                  border: "none",
+                  background: `linear-gradient(135deg,${T.primaryXDark},${T.primary})`,
+                  color: "#fff",
+                  cursor: "pointer",
+                  fontWeight: 700,
+                  fontSize: 13,
+                }}
+              >
+                📸 ক্যামেরা দিয়ে তুলুন
+              </button>
+              <button
+                type="button"
+                onClick={() => galleryInputRef.current?.click()}
+                style={{
+                  flex: 1,
+                  minWidth: 150,
+                  padding: "10px 8px",
+                  borderRadius: 12,
+                  border: `1.5px solid ${T.border}`,
+                  background: T.bgMuted,
+                  color: T.primary,
+                  cursor: "pointer",
+                  fontWeight: 700,
+                  fontSize: 13,
+                }}
+              >
+                🖼️ গ্যালারি থেকে দিন
+              </button>
+            </div>
+            <div style={{ fontSize: 10.5, color: T.textMuted, marginTop: 6 }}>
+              ছবি নির্বাচন করা যায়, তবে এই সংস্করণে ছবি স্বয়ংক্রিয়ভাবে বিশ্লেষণ হয় না; লক্ষণ ও মাঠের তথ্য দিয়েই
+              প্রাথমিক যাচাই হয়.
+            </div>
             {photoName && (
               <div
                 style={{
@@ -650,7 +788,7 @@ export default function StructuredIntakeWizard({ C, onCaseCreated, coords, locat
         {step === 6 && (
           <div>
             <StepHeader T={T} title="৬. নির্ণয় ফলাফল" required={STEP_REQUIRED[5]} why={STEP_WHY[5]} />
-            {!result || !result.top ? (
+            {!result ? (
               <EmptyState
                 C={T}
                 icon="🌱"
@@ -695,6 +833,64 @@ export default function StructuredIntakeWizard({ C, onCaseCreated, coords, locat
                 {/* Cause-group triage — the upstream "what KIND of cause?" screen */}
                 {result.triage && (
                   <CauseGroupTriagePanel triage={result.triage} coverage={result.triageCoverage} C={T} />
+                )}
+                {/* CABI field learning matched to the current crop and triage. */}
+                <div
+                  style={{
+                    marginBottom: 10,
+                    padding: 12,
+                    borderRadius: 12,
+                    border: `1px solid ${T.border}`,
+                    background: T.bgMuted,
+                  }}
+                >
+                  <div style={{ fontSize: 12, fontWeight: 800, color: T.text }}>
+                    📖 পরবর্তী শেখার ধাপ — CABI ফিল্ড গাইড
+                  </div>
+                  <div style={{ fontSize: 11, color: T.textMuted, lineHeight: 1.6, marginTop: 4 }}>
+                    {cropSelection?.labelBn || cropId || "নির্বাচিত ফসল"} ·{" "}
+                    {result.triage?.top?.nameBn || "লক্ষণভিত্তিক মাঠ যাচাই"} — রোগ নিশ্চিত করার আগে কারণ, পরিবেশ ও লক্ষণ
+                    মিলিয়ে দেখুন।
+                  </div>
+                  <a
+                    href={DIAGNOSTIC_FIELD_GUIDE.workbenchUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      minHeight: 44,
+                      marginTop: 6,
+                      color: T.primary,
+                      fontSize: 12,
+                      fontWeight: 800,
+                    }}
+                  >
+                    মাঠ-যাচাই চেকলিস্ট খুলুন ↗
+                  </a>
+                </div>
+
+                {!result.top && (
+                  <div
+                    role="status"
+                    style={{
+                      marginTop: 10,
+                      padding: 12,
+                      borderRadius: 10,
+                      border: `1px solid ${T.warning}66`,
+                      background: `${T.warning}0d`,
+                      color: T.text,
+                      fontSize: 12,
+                      lineHeight: 1.7,
+                    }}
+                  >
+                    <b>নির্দিষ্ট রোগের নাম মেলেনি — তবে প্রাথমিক কারণ যাচাই করা হয়েছে।</b>
+                    <div>
+                      এই ফসলের জন্য নির্বাচিত লক্ষণের সঙ্গে মেলে এমন প্রজাতি-স্তরের রোগ ডাটাবেসে নেই বা প্রমাণ যথেষ্ট
+                      নয়। উপরের কারণগোষ্ঠী ও মাঠ-যাচাই ধাপ অনুসরণ করুন। ছবি এই সংস্করণে স্বয়ংক্রিয়ভাবে বিশ্লেষিত হয়
+                      না.
+                    </div>
+                  </div>
                 )}
 
                 {/* Uncertainty (Phase 1): level + Bangla reasons */}
@@ -764,55 +960,59 @@ export default function StructuredIntakeWizard({ C, onCaseCreated, coords, locat
                   </div>
                 )}
 
-                {/* One dominant next action (plan §7.3 "Immediate action") */}
-                <ActionBlock
-                  C={T}
-                  tone={result.merged.confidence >= 55 ? "info" : "warning"}
-                  titleBn="এখন যা করবেন"
-                  bodyBn={
-                    result.top.greenList && result.top.greenList.length > 0
-                      ? `প্রথম পদক্ষেপ: ${result.top.greenList[0]} — এটি নিরাপদ ব্যবস্থা। রাসায়নিকের আগে এটি চেষ্টা করুন।`
-                      : "মাঠে লক্ষণ মিলিয়ে নিশ্চিত করুন, তারপর নিরাপদ ব্যবস্থা থেকে শুরু করুন।"
-                  }
-                />
+                {result.top && (
+                  <>
+                    {/* One dominant next action (plan §7.3 "Immediate action") */}
+                    <ActionBlock
+                      C={T}
+                      tone={result.merged.confidence >= 55 ? "info" : "warning"}
+                      titleBn="এখন যা করবেন"
+                      bodyBn={
+                        result.top.greenList && result.top.greenList.length > 0
+                          ? `প্রথম পদক্ষেপ: ${result.top.greenList[0]} — এটি নিরাপদ ব্যবস্থা। রাসায়নিকের আগে এটি চেষ্টা করুন।`
+                          : "মাঠে লক্ষণ মিলিয়ে নিশ্চিত করুন, তারপর নিরাপদ ব্যবস্থা থেকে শুরু করুন।"
+                      }
+                    />
 
-                {/* Top disease card with enriched fields */}
-                <DiseaseResultCard d={result.top} conf={result.merged.confidence} C={T} top />
+                    {/* Top disease card with enriched fields */}
+                    <DiseaseResultCard d={result.top} conf={result.merged.confidence} C={T} top />
 
-                {/* Alternatives */}
-                {result.alternatives.length > 0 && (
-                  <div style={{ marginTop: 12 }}>
-                    <div style={{ fontSize: 12, fontWeight: 700, color: T.textMuted, marginBottom: 6 }}>
-                      সম্ভাব্য বিকল্প
+                    {/* Alternatives */}
+                    {result.alternatives.length > 0 && (
+                      <div style={{ marginTop: 12 }}>
+                        <div style={{ fontSize: 12, fontWeight: 700, color: T.textMuted, marginBottom: 6 }}>
+                          সম্ভাব্য বিকল্প
+                        </div>
+                        {result.alternatives.map((d) => (
+                          <DiseaseResultCard key={d.id} d={d} conf={0} C={T} />
+                        ))}
+                      </div>
+                    )}
+
+                    {/* modelLimitations */}
+                    <div
+                      style={{
+                        fontSize: 10,
+                        color: T.textLight,
+                        marginTop: 12,
+                        padding: 8,
+                        background: T.bgMuted,
+                        borderRadius: 8,
+                        lineHeight: 1.5,
+                      }}
+                    >
+                      ⚠ সীমাবদ্ধতা: {result.merged.modelLimitations.join(" · ")}
                     </div>
-                    {result.alternatives.map((d) => (
-                      <DiseaseResultCard key={d.id} d={d} conf={0} C={T} />
-                    ))}
-                  </div>
+
+                    {/* Save case button */}
+                    <div style={{ marginTop: 12, display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+                      <Button C={T} variant="primary" disabled={!!savedCaseId} onClick={saveCase}>
+                        {savedCaseId ? "✓ কেস সংরক্ষিত হয়েছে" : "এই কেসটি সংরক্ষণ করুন"}
+                      </Button>
+                      {savedCaseId && <span style={{ fontSize: 11, color: T.success }}>আইডি: {savedCaseId}</span>}
+                    </div>
+                  </>
                 )}
-
-                {/* modelLimitations */}
-                <div
-                  style={{
-                    fontSize: 10,
-                    color: T.textLight,
-                    marginTop: 12,
-                    padding: 8,
-                    background: T.bgMuted,
-                    borderRadius: 8,
-                    lineHeight: 1.5,
-                  }}
-                >
-                  ⚠ সীমাবদ্ধতা: {result.merged.modelLimitations.join(" · ")}
-                </div>
-
-                {/* Save case button */}
-                <div style={{ marginTop: 12, display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-                  <Button C={T} variant="primary" disabled={!!savedCaseId} onClick={saveCase}>
-                    {savedCaseId ? "✓ কেস সংরক্ষিত হয়েছে" : "এই কেসটি সংরক্ষণ করুন"}
-                  </Button>
-                  {savedCaseId && <span style={{ fontSize: 11, color: T.success }}>আইডি: {savedCaseId}</span>}
-                </div>
               </>
             )}
           </div>
